@@ -18,6 +18,7 @@ SRC = REPO_ROOT / "src"
 LAUNCHER = SPECDIR / "launcher.py"
 STATIC = SRC / "storningsverket" / "static"
 EXAMPLE_CONFIG = REPO_ROOT / "config.example.yaml"
+ICON = SPECDIR / "icon.ico"
 
 datas: list = []
 binaries: list = []
@@ -156,7 +157,7 @@ exe = EXE(
     console=True,
     disable_windowed_traceback=False,
     argv_emulation=False,
-    icon=None,
+    icon=str(ICON) if ICON.is_file() else None,
 )
 
 coll = COLLECT(

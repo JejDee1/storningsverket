@@ -211,6 +211,7 @@ Detta är *inte* något slutanvändaren behöver köra.
 - `packaging/launcher.py` — startpunkt som förbereder användarkatalog, startar servern och öppnar webbläsaren
 - `packaging/storningsverket.spec` — PyInstaller-specifikation (onedir)
 - `packaging/installer.iss` — Inno Setup-skript (per användare, ingen admin)
+- `packaging/icon.ico` — programikonen (16–256 px) för exe-filen, installationsprogrammet och genvägarna; byggs från `packaging/icon-source.png` med `python scripts/make_icon.py`, som också skriver favikonen till instrumentpanelen
 - `config.example.yaml` — förlagan som kopieras vid första körningen
 
 ## Nytt i 0.2.1
