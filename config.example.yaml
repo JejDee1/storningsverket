@@ -128,6 +128,11 @@ ais:
   # coverage box is used, otherwise aisstream_bbox below.
   # Key from aisstream_key below, or env AISSTREAM_API_KEY (preferred on Windows).
   # Never commit a real key. Without a key aisstream is disabled.
+  # Easiest: enter keys in the app (INSTÄLLNINGAR, key O) -> saved masked in keys.json
+  # next to this file (DPAPI on Windows), never here. See docs/sensorer.md.
+  # BarentsWatch (Norway, OAuth client) and AISHub (needs a shared station):
+  #   barentswatch: true, env BARENTSWATCH_CLIENT_ID / BARENTSWATCH_CLIENT_SECRET
+  #   aishub: true, env AISHUB_USERNAME
   enabled: true
   digitraffic: true
   kystverket: true
@@ -138,3 +143,21 @@ ais:
   kystverket_seconds: 8
   # Wider than the ADS-B 250 NM cap so Finnish AIS can reach the map from Fotskäl.
   radius_nm: 400
+
+# Sensorer = optional own receivers (set in the app: INSTÄLLNINGAR, key O). See docs/sensorer.md.
+# adsb kind: av | beast (TCP 30005) | sbs (TCP 30003) | json (url to aircraft.json)
+# ais kind:  av | tcp (NMEA, connect) | udp (NMEA, listen; e.g. AIS-catcher -u 127.0.0.1 10110)
+# position: hem = samma som pejlplatsen (följer den), egen = egen sensorplats (name/lat/lon)
+receivers:
+  adsb:
+    kind: av
+    host: "127.0.0.1"
+    port: 30005
+    url: ""
+    position: hem
+  ais:
+    kind: av
+    host: "127.0.0.1"
+    port: 10110
+    url: ""
+    position: hem

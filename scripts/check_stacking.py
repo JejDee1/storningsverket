@@ -63,7 +63,7 @@ ITEMS = [
      "STV.setControlsOpen(false)", True, None),
     ("hjälp (?)", "#help .help-card", "STV.runAction('help')", "STV.runAction('help')", True, None),
     ("trendpanel", "#trend-panel .help-card", "STV.runAction('trend')", "STV.runAction('trend')", True, None),
-    ("SÄTT HEM-dialog", "#home-dlg .home-card", "STV.openHomeDialog(null)", "document.getElementById('home-cancel').click()", True, None),
+    ("ANGE HEM-dialog", "#home-dlg .home-card", "STV.openHomeDialog(null)", "document.getElementById('home-cancel').click()", True, None),
     ("kartmeny (högerklick)", "#ctx-menu",
      f"(() => {{ const m = {MAP_EL}; STV.openCtxMenu(m.left + m.width / 2, m.top + m.height / 2, 57.7, 12.4); }})()",
      "document.getElementById('ctx-menu').classList.add('hidden')", True, None),

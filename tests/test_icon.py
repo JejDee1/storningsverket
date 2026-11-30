@@ -3,6 +3,8 @@
 import struct
 from pathlib import Path
 
+import re
+
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -67,10 +69,9 @@ def test_installer_wizard_images_wired_and_sized():
             w, h = (int(v) for v in path.stem.split("-")[1].split("x"))
             assert im.size == (w, h)
             px = im.convert("RGBA").getpixel((0, 0))
-            if "wizard" in f:
-                assert px[:3] == (11, 31, 58)  # navy from the logo sheet, not white
-            else:
-                assert px[3] == 0  # symbol on transparent background
+            assert px[:3] == (14, 14, 14)  # near-black: only the black-and-white dark logo (v0.3.1)
+            c = im.convert("RGB").getpixel((w // 2, h // 2 if "small" in path.stem else round(h * 0.3)))
+            assert c[0] > 200 or c == (14, 14, 14)  # white marks or tile, no colour
     assert (ROOT / "packaging" / "logo-overview.png").is_file()
 
 
@@ -80,19 +81,29 @@ def test_small_icon_sizes_use_simplified_symbol_and_brand_assets_exist():
     im16 = ico.ico.getimage((16, 16)).convert("RGBA")
     assert im16.getpixel((0, 0))[3] == 0 and im16.getpixel((8, 8))[3] == 255  # round symbol, transparent corners
     static = ROOT / "src" / "storningsverket" / "static"
-    for rel in ("brand/wordmark-white-1x.png", "brand/wordmark-white-2x.png", "brand/lockup-horizontal-dark.png", "favicon.png", "favicon.ico"):
+    for rel in ("favicon.png", "favicon.ico"):
         assert (static / rel).is_file(), rel
     html = (static / "index.html").read_text(encoding="utf-8")
-    # Help header uses the same mono white wordmark as the top bar (v0.3.1), not the navy lockup box
+    # v0.3.1: ONLY the dark horizontal logo in the program, 1x/2x/3x, never upscaled
+    assert "wordmark-white" not in html and "lockup-horizontal" not in html
+    assert not list((static / "brand").glob("wordmark-white*"))
     help_head = html.split('id="help"', 1)[1].split("</h1>", 1)[0]
-    assert "wordmark-white-1x.png" in help_head and "lockup-horizontal-dark" not in help_head
-    # Header: white mono wordmark (1x + 2x), transparent background, replaces symbol + text title
-    assert "wordmark-white-1x.png 1x, /static/brand/wordmark-white-2x.png 2x" in html
+    # vector logo in the UI (crisp at 100/200/300 %), PNG fallbacks rendered from the vector
+    assert 'src="/static/brand/logo-dark.svg" width="152" height="40"' in help_head
+    assert html.count('src="/static/brand/logo-dark.svg" width="121" height="32"') == 2  # top bar + RUTNÄT/DELAD panel
     assert "STÖRNINGSVERKET</span>" not in html.split('class="brand"', 1)[1][:600]
-    wm1 = Image.open(static / "brand" / "wordmark-white-1x.png")
-    wm2 = Image.open(static / "brand" / "wordmark-white-2x.png")
-    assert wm1.height == 32 and wm2.height == 64 and abs(wm2.width - 2 * wm1.width) <= 1
-    assert wm2.convert("RGBA").getpixel((0, 0))[3] == 0
+    svg = (static / "brand" / "logo-dark.svg").read_text(encoding="utf-8")
+    assert svg.startswith("<svg") and 'fill="#ffffff"' in svg and "#0e0e0e" in svg
+    colours = set(re.findall(r'fill="(#[0-9a-fA-F]{6})"', svg))
+    assert colours <= {"#ffffff", "#0e0e0e"}  # black and white only
+    for css_h in (32, 40, 56):
+        ims = [Image.open(static / "brand" / f"logo-dark-{css_h}-{k}x.png") for k in (1, 2, 3)]
+        for k, im in enumerate(ims, 1):
+            assert im.height == css_h * k
+            assert abs(im.width / im.height - 836 / 221) < 0.02  # aspect kept
+            rgb = im.convert("RGB")
+            assert rgb.getpixel((im.width // 2, 1)) == (14, 14, 14)
+            assert all(abs(p[0] - p[1]) < 3 and abs(p[1] - p[2]) < 3 for p in rgb.getdata())  # monochrome
     assert (ROOT / "docs" / "brand.md").is_file()
     assert (ROOT / "docs" / "brand" / "lockup-horizontal-dark.png").is_file()
 

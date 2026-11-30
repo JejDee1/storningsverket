@@ -193,6 +193,7 @@ EXTRA_COLUMNS: dict[str, list[tuple[str, str]]] = {
         ("operator", "TEXT"),
         ("squawk", "TEXT"),
         ("category", "TEXT"),
+        ("db_flags", "INTEGER"),
     ],
     "ais_observations": [
         ("callsign", "TEXT"),
@@ -243,7 +244,7 @@ OBSERVATION_COLUMNS = [
     "nic", "nac_p", "sil", "rc", "gps_ok_before", "degraded", "low_nic",
     "low_nacp", "integrity_unknown", "excluded_reason", "h3_cell",
     "gs", "track", "ac_type", "nic_basis", "nic_floor",
-    "reg", "ac_desc", "operator", "squawk", "category",
+    "reg", "ac_desc", "operator", "squawk", "category", "db_flags",
 ]
 
 

@@ -39,7 +39,7 @@ def process_payload(
     ts_iso = _ts_iso(payload)
     flagged: list[dict[str, Any]] = []
     for raw in extract_aircraft_list(payload):
-        obs = normalize_aircraft(raw, source=source, ts_iso=ts_iso)
+        obs = normalize_aircraft(raw, source=raw.get("_src") or source, ts_iso=ts_iso)
         obs = flag_observation(obs, settings.flagging, baseline_lookup(baselines, obs))
         if raw.get("_stale"):
             # Carried from a tile fetched in an earlier cycle: map only, never analysed.
@@ -73,6 +73,7 @@ def process_payload(
                 "operator": obs.get("operator"),
                 "squawk": obs.get("squawk"),
                 "category": obs.get("category"),
+                "db_flags": obs.get("db_flags"),
                 "nic_basis": obs.get("nic_basis"),
                 "nic_floor": obs.get("nic_floor"),
                 "nic": obs.get("nic"),
@@ -102,10 +103,49 @@ def process_payload(
     }
 
 
+def merge_local(payload: dict[str, Any] | None, local: list[dict[str, Any]]) -> dict[str, Any]:
+    """Own receiver wins on the same ICAO hex (fresher, our own antenna). Network data only
+    fills fields the receiver does not send (type, registration, operator ...). An SBS feed
+    has no NIC/NACp, so the network's integrity values are not mixed into it either."""
+    out = dict(payload) if payload else {"now": time.time(), "_meta": {"source": "egen"}}
+    key = "aircraft" if isinstance(out.get("aircraft"), list) and not isinstance(out.get("ac"), list) else "ac"
+    by: dict[str, dict[str, Any]] = {}
+    for a in extract_aircraft_list(out):
+        hx = str(a.get("hex") or "").lower()
+        if hx:
+            by[hx] = a
+    for rec in local:
+        hx = str(rec.get("hex") or "").lower()
+        if not hx:
+            continue
+        net = by.get(hx)
+        if net is None:
+            by[hx] = dict(rec)
+            continue
+        merged = {k: v for k, v in net.items() if k not in ("lat", "lon", "lastPosition", "seen_pos", "nic", "nac_p", "sil", "rc", "mlat", "tisb", "type", "_stale")}
+        merged.update({k: v for k, v in rec.items() if v is not None})
+        by[hx] = merged
+    out[key] = list(by.values())
+    return out
+
+
+def _local_aircraft(settings: Settings) -> tuple[list[dict[str, Any]], str]:
+    try:
+        from storningsverket.receivers.manager import get_manager
+
+        mgr = get_manager()
+        if mgr is not None and mgr.adsb.kind != "av":
+            return mgr.aircraft(), "egen:" + mgr.adsb.kind
+    except Exception:  # noqa: BLE001 - own receiver is optional
+        pass
+    return [], ""
+
+
 def ingest_once(settings: Settings, *, prefer_readsb: bool = True) -> dict[str, Any]:
     error = None
     source = "none"
     payload: dict[str, Any] | None = None
+    local, local_label = _local_aircraft(settings)
     if prefer_readsb and settings.adsb.readsb_url:
         try:
             payload = fetch_readsb(settings.adsb.readsb_url)
@@ -129,17 +169,24 @@ def ingest_once(settings: Settings, *, prefer_readsb: bool = True) -> dict[str, 
                     payload.setdefault("_meta", {})
                     payload["_meta"]["opensky_error"] = str(exc)
         except AdsbFetchError as exc:
-            with session(settings.db_path) as conn:
-                record_run(
-                    conn,
-                    source="failed",
-                    n_aircraft=0,
-                    n_degraded=0,
-                    n_excluded=0,
-                    ok=False,
-                    error=str(exc),
-                )
-            raise
+            if not local:
+                with session(settings.db_path) as conn:
+                    record_run(
+                        conn,
+                        source="failed",
+                        n_aircraft=0,
+                        n_degraded=0,
+                        n_excluded=0,
+                        ok=False,
+                        error=str(exc),
+                    )
+                raise
+            # network down: the own receiver alone keeps the picture alive
+            payload, source, error = None, "none", f"nätkällor: {exc}"
+    net_source = source
+    if local_label:
+        payload = merge_local(payload, local)
+        source = (local_label if source == "none" else f"{source}+{local_label}")
     baselines = None
     if settings.flagging.baseline:
         with session(settings.db_path) as conn:
@@ -148,7 +195,9 @@ def ingest_once(settings: Settings, *, prefer_readsb: bool = True) -> dict[str, 
                 min_icao=settings.flagging.baseline_min_icao,
                 min_type=settings.flagging.baseline_min_type,
             )
-    result = process_payload(payload, settings, source, baselines)
+    # per aircraft: own-sensor targets carry "_src" (egen:<typ>); the rest keep the network name
+    result = process_payload(payload, settings, net_source if net_source != "none" else source, baselines)
+    result["source"] = source
     with session(settings.db_path) as conn:
         insert_observations(conn, result["observations"])
         upsert_hex_stats(conn, result["hexes"])

@@ -27,3 +27,6 @@ config.yaml
 # Wine / Windows packaging (local prefix and downloaded official installers)
 .wine-build/
 .cache-winbuild/
+
+# INSTÄLLNINGAR: lokalt sparade AIS-nycklar
+keys.json

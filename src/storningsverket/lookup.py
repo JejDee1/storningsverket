@@ -113,7 +113,45 @@ def flag_from_mmsi(mmsi: Any) -> str | None:
 def enrich_aircraft(props: dict[str, Any]) -> dict[str, Any]:
     props["type_label"] = aircraft_type_label(props.get("ac_type"), props.get("ac_desc"))
     props["icon"] = aircraft_icon(props.get("ac_type"), props.get("category"), props.get("ac_desc"))
+    props["owner"] = owner_category(props.get("db_flags"), props.get("flight"), props.get("operator"))
+    props["owner_label"] = OWNER_LABELS_SV[props["owner"]]
     return props
+
+
+# ---- Civil / military / government (state) operators ----
+OWNER_LABELS_SV = {"civ": "Civil", "mil": "Militär", "gov": "Statlig"}
+# Words in the operator name (feed field ownOp). Lower case, matched as substrings.
+_MIL_OPERATOR = (
+    "air force", "flygvapnet", "försvarsmakt", "forsvarsmakt", "navy", "marinen", "army", "armée", "luftwaffe",
+    "ilmavoimat", "puolustusvoimat", "luftforsvaret", "forsvaret", "flyvevåbnet", "flyvevabnet", "nato",
+    "military", "militär", "wojsk", "siły powietrzne", "karinės", "gaisa spēki", "õhuvägi", " raf ", "royal air",
+)
+_GOV_OPERATOR = (
+    "kustbevakning", "coast guard", "coastguard", "kystvakt", "rajavartio", "grenzschutz", "bundespolizei", "polis",
+    "police", "politi", "poliisi", "sjöfartsverket", "sjofartsverket", "rescue", "räddning", "redning",
+    "border guard", "straż graniczna", "government", "regering", "statens", "luftfartsverket", "transportstyrelsen",
+    "civil aviation authority", "fire service",
+)
+# ICAO 3-letter telephony prefixes of state (non-military) operators in the region
+_GOV_CALLSIGN = ("KBV", "POLIS", "SWECG", "SAR")
+_MIL_CALLSIGN = ("SVF", "SWAF", "NATO", "RRR", "RCH", "CFC", "GAF", "NAF", "FAF", "BAF", "PLF", "HKY", "IAM", "LAGR", "ASCOT")
+
+
+def owner_category(db_flags: Any, flight: Any = None, operator: Any = None) -> str:
+    """'mil' (feed flag bit 0 or a military operator/callsign), 'gov' (police, coast guard,
+    rescue, authorities) or 'civ'. The feed flag is authoritative; names are a fallback."""
+    try:
+        if db_flags is not None and int(db_flags) & 1:
+            return "mil"
+    except (TypeError, ValueError):
+        pass
+    op = f" {str(operator or '').lower()} "
+    cs = str(flight or "").strip().upper()
+    if any(w in op for w in _MIL_OPERATOR) or any(cs.startswith(p) for p in _MIL_CALLSIGN):
+        return "mil"
+    if any(w in op for w in _GOV_OPERATOR) or any(cs.startswith(p) for p in _GOV_CALLSIGN):
+        return "gov"
+    return "civ"
 
 
 def enrich_vessel(props: dict[str, Any]) -> dict[str, Any]:

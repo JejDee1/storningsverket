@@ -13,8 +13,8 @@ from storningsverket.geo import cell_to_h3
 
 
 def _merge(batches: list[list[dict[str, Any]]]) -> list[dict[str, Any]]:
-    """Last source wins on MMSI only when the earlier record has no name and the new one does;
-    otherwise first-seen keeps the position (Digitraffic first, then Kystverket, then aisstream).
+    """Dedupe on MMSI. First-seen keeps the position (own receiver first, then Digitraffic,
+    Kystverket, BarentsWatch, AISHub, aisstream); later sources only fill missing static fields.
     """
     by: dict[str, dict[str, Any]] = {}
     for batch in batches:
@@ -28,8 +28,9 @@ def _merge(batches: list[list[dict[str, Any]]]) -> list[dict[str, Any]]:
                 continue
             if not existing.get("name") and rec.get("name"):
                 existing["name"] = rec["name"]
-            if existing.get("ship_type") is None and rec.get("ship_type") is not None:
-                existing["ship_type"] = rec["ship_type"]
+            for k in ("ship_type", "callsign", "imo", "destination"):
+                if existing.get(k) is None and rec.get(k) is not None:
+                    existing[k] = rec[k]
     return list(by.values())
 
 
@@ -38,6 +39,18 @@ def ingest_ais_once(settings: Settings) -> dict[str, Any]:
     batches: list[list[dict[str, Any]]] = []
     used: list[str] = []
     ais = settings.ais
+    try:
+        from storningsverket.receivers.manager import get_manager
+
+        mgr = get_manager()
+        if mgr is not None and mgr.ais.kind != "av":
+            rows = mgr.vessels()
+            batches.append(rows)
+            used.append(f"egen:{len(rows)}")
+            if not rows and mgr.ais.error:
+                errors.append(f"egen mottagare: {mgr.ais.error}")
+    except Exception as exc:  # noqa: BLE001 - own receiver is optional
+        errors.append(f"egen mottagare: {type(exc).__name__}")
     if ais.digitraffic:
         try:
             rows = fetch_digitraffic(settings)
@@ -52,6 +65,22 @@ def ingest_ais_once(settings: Settings) -> dict[str, Any]:
             used.append(f"kystverket:{len(rows)}")
         except Exception as exc:  # noqa: BLE001
             errors.append(f"kystverket: {exc}")
+    from storningsverket.ais.keyed import aishub_configured, barentswatch_configured, fetch_aishub, fetch_barentswatch
+
+    if barentswatch_configured(settings):
+        try:
+            rows = fetch_barentswatch(settings)
+            batches.append(rows)
+            used.append(f"barentswatch:{len(rows)}")
+        except Exception as exc:  # noqa: BLE001
+            errors.append(f"barentswatch: {type(exc).__name__}: {str(exc)[:160]}")
+    if aishub_configured(settings):
+        try:
+            rows = fetch_aishub(settings)
+            batches.append(rows)
+            used.append(f"aishub:{len(rows)}")
+        except Exception as exc:  # noqa: BLE001
+            errors.append(f"aishub: {str(exc)[:160]}")
     if resolve_key(settings):
         try:
             collector = get_collector()

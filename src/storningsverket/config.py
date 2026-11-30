@@ -55,6 +55,35 @@ class AisConfig:
     poll_seconds: int = 60
     kystverket_seconds: float = 8.0
     radius_nm: float = 400.0
+    # Key-based sources (free registration). Keys are best entered in the app
+    # (INSTÄLLNINGAR) - they are then kept in keys.json, not in this file.
+    barentswatch: bool = True  # used only when a client id + secret exist
+    barentswatch_client_id: str = ""
+    barentswatch_client_secret: str = ""
+    aishub: bool = True  # used only when a username exists
+    aishub_username: str = ""
+
+
+@dataclass
+class ReceiverInput:
+    """One optional own receiver. kind 'av' = off."""
+
+    kind: str = "av"
+    host: str = "127.0.0.1"
+    port: int = 0
+    url: str = ""
+    # Antenna position: "hem" = same as home (follows home when it changes), "egen" = below
+    position: str = "hem"
+    name: str = ""
+    lat: float | None = None
+    lon: float | None = None
+    alt_m: float | None = None
+
+
+@dataclass
+class ReceiversConfig:
+    adsb: ReceiverInput = field(default_factory=ReceiverInput)  # av | beast | sbs | json
+    ais: ReceiverInput = field(default_factory=ReceiverInput)  # av | tcp | udp
 
 
 @dataclass
@@ -163,6 +192,7 @@ class Settings:
     notifications: NotifyConfig = field(default_factory=NotifyConfig)
     reports: ReportConfig = field(default_factory=ReportConfig)
     coverage: CoverageConfig = field(default_factory=CoverageConfig)
+    receivers: ReceiversConfig = field(default_factory=ReceiversConfig)
     config_path: Path | None = None
 
     @property
@@ -239,6 +269,36 @@ class Settings:
                 "radius_nm": self.ais.radius_nm,
             },
         }
+
+
+def _receiver_input(raw: Any) -> ReceiverInput:
+    raw = raw if isinstance(raw, dict) else {}
+    try:
+        port = int(raw.get("port") or 0)
+    except (TypeError, ValueError):
+        port = 0
+    def num(v: Any) -> float | None:
+        try:
+            return None if v is None or v == "" else float(v)
+        except (TypeError, ValueError):
+            return None
+
+    pos = str(raw.get("position") or "hem").strip().lower()
+    pos = {"pejlplats": "hem", "sensorplats": "egen"}.get(pos, pos)
+    lat, lon = num(raw.get("lat")), num(raw.get("lon"))
+    if pos != "egen" or lat is None or lon is None:
+        pos = "hem"
+    return ReceiverInput(
+        kind=str(raw.get("kind") or "av").strip().lower(),
+        host=str(raw.get("host") or "127.0.0.1").strip(),
+        port=port,
+        url=str(raw.get("url") or "").strip(),
+        position=pos,
+        name=str(raw.get("name") or "").strip(),
+        lat=lat,
+        lon=lon,
+        alt_m=num(raw.get("alt_m")),
+    )
 
 
 def _dataclass_from(cls: Any, raw: dict[str, Any]) -> Any:
@@ -368,6 +428,16 @@ def load_settings(explicit: str | Path | None = None) -> Settings:
         poll_seconds=int(ais.get("poll_seconds", 60)),
         kystverket_seconds=float(ais.get("kystverket_seconds", 8.0)),
         radius_nm=float(ais.get("radius_nm", 400.0)),
+        barentswatch=bool(ais.get("barentswatch", True)),
+        barentswatch_client_id=str(ais.get("barentswatch_client_id") or "").strip(),
+        barentswatch_client_secret=str(ais.get("barentswatch_client_secret") or "").strip(),
+        aishub=bool(ais.get("aishub", True)),
+        aishub_username=str(ais.get("aishub_username") or "").strip(),
+    )
+    rc = raw.get("receivers") or {}
+    settings.receivers = ReceiversConfig(
+        adsb=_receiver_input(rc.get("adsb")),
+        ais=_receiver_input(rc.get("ais")),
     )
     env_data = os.environ.get("STV_DATA_DIR")
     if env_data:

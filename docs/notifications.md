@@ -1,6 +1,6 @@
 # Windows-notiser för P1-larm
 
-STV kan visa en vanlig Windows-notis (toast) när ett **P1-larm** inträffar inom en vald radie runt hempositionen (standard Fotskäl, 57,70° N 12,40° E). Du behöver inte ha instrumentpanelen öppen; det räcker att STV körs.
+STV kan visa en vanlig Windows-notis (toast) när ett **P1-larm** inträffar inom en vald radie runt pejlplatsen (standard Fotskäl, 57,70° N 12,40° E). Du behöver inte ha instrumentpanelen öppen; det räcker att STV körs.
 
 - **Gratis och lokalt.** Notisen visas via Windows PowerShell 5.1, som finns i alla Windows 10/11, och Windows egna notissystem. Ingen molntjänst, inget konto, inget extra program.
 - **Linux/macOS:** ingenting händer (tyst no-op).

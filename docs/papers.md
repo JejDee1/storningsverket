@@ -85,7 +85,7 @@ Det är *inte* en identifiering av sändartyp, vågform eller typbeteckning, och
 
 ## Sannolikhetskarta (i stället för en punkt)
 
-`localize/heatmap.py` behåller hela kostnadsytan från horisontanpassningen och den Liu-inspirerade NLS:en i stället för bara minimum. För varje 10 km-ruta i ett 500 × 500 km-rutnät runt hempositionen:
+`localize/heatmap.py` behåller hela kostnadsytan från horisontanpassningen och den Liu-inspirerade NLS:en i stället för bara minimum. För varje 10 km-ruta i ett 500 × 500 km-rutnät runt pejlplatsen:
 
 \[
 \log L_m = -\tfrac12\, n_\mathrm{eff}\, \frac{c_m - c_{m,\min}}{\sigma_m^2},\qquad

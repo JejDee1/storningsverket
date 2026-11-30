@@ -74,31 +74,37 @@ py -3.12 -m venv .venv
 | Datakatalog | `data/` eller `STV_DATA_DIR` |
 | SQLite | `data/stv.sqlite` |
 | PID-fil | `data/stv.pid` |
-| Hemposition / avståndsringar | `home` i config, standard Fotskäl 57.70°N 12.40°E |
+| Pejlplats / avståndsringar | `home` i config, standard Fotskäl 57.70°N 12.40°E |
 
 Docker (`Dockerfile`, `docker-compose.yml`) finns som **valfritt** alternativ, inte som rekommenderad körning.
 
 ## Dashboard (kort)
 
-Mörk C2-/radar-yta, tangentbordsstyrd. `1`–`6` zoomar 5/20/50/100/200/500 km runt hempositionen, `7` visar hela bevakningsområdet (REGION) och `C` växlar ringcentrum mellan hemmet (Fotskäl) och kartans mitt. Pilar och `W`/`S`/`D` panorera, `H` hem, `Tab` bladlar larm, `Enter` detalj, `Esc` tillbaka. `?` eller knappen `?` intill vyväxlaren öppnar hjälprutan. **Utan tangentbord:** knappen **REGLAGE** intill vyväxlaren (eller tangenten `B`) öppnar en flyttbar knappanel med *alla* tangentbordsfunktioner — se nedan. Statusraden visar feedhälsa, senaste uppdatering, luftfartyg (`AC`), fartyg (`VS`) och larmantal. Larmnivåer: **P1** (röd hex), **P2** (gul hex), **P3** (enskilt luftfartyg) — utan blink.
+Mörk C2-/radar-yta, tangentbordsstyrd. `1`–`6` zoomar 5/20/50/100/200/500 km runt pejlplatsen, `7` visar hela bevakningsområdet (REGION) och `C` växlar ringcentrum mellan pejlplatsen (Fotskäl) och kartans mitt. Pilar och `W`/`A`/`S`/`D` panorerar, `H` pejlplats, `Tab` bladlar larm, `Enter` detalj, `Esc` tillbaka. `?` eller knappen `?` intill vyväxlaren öppnar hjälprutan. **Utan tangentbord:** knappen **REGLAGE** intill vyväxlaren (eller tangenten `B`) öppnar en flyttbar knappanel med *alla* tangentbordsfunktioner — se nedan. Statusraden visar feedhälsa, senaste uppdatering, luftfartyg (`AC`), fartyg (`VS`) och larmantal. Larmnivåer: **P1** (röd hex), **P2** (gul hex), **P3** (enskilt luftfartyg) — utan blink.
 
 **Vyväxling:** en segmenterad kontroll i mitten av topplisten (C2 / RUTNÄT / DELAD) och tangenten `V` stegar mellan lägena. C2 är den militärinspirerade radarytan (ringar, H3-hex, NIC-flaggade luftfartyg). RUTNÄT är den alternativa Leaflet-vyn (rutnätsvy med GPSJAM-liknande andel störda flygplan: rektangulärt rutnät, flygplanssilhuetter, tidsfönster). DELAD visar båda sida vid sida med synkad mitt och zoom. `F` växlar AIS-fartygslagret i C2-vyn.
 
 **REGLAGE (knappanel, v0.2.1):** ett eget flytande fönster med stora knappar för allt som annars görs med tangentbordet, så att mus eller pekskärm räcker:
 
 - **VY** — C2, RUTNÄT, DELAD, VÄXLA VY (`V`)
-- **ZOOM** — 5/20/50/100/200/500 KM (`1`–`6`), REGION (`7`), RINGCENTRUM: HEM / KARTA (`C`), ZOOMA IN (`+`), ZOOMA UT (`-`), HEM (`H`)
-- **PANORERA** — UPP, VÄNSTER, HÖGER, NER (pilar, `W`/`S`/`D`)
-- **LAGER** — LUFTFARTYG (`Q`), FARTYG (AIS) (`F`), H3-HEX (`X`), RINGAR (`R`), SVEP / RUTNÄT (`G`), LARMMARKÖRER (`L`), SPOOFING (`P`), SANNOLIKHET (`K`), RÄKNA OM (`Shift+K`)
+- **ZOOM** — 5/20/50/100/200/500 KM (`1`–`6`), REGION (`7`), ZOOMA IN (`+`), ZOOMA UT (`-`), PEJLPLATS (`H`), RINGCENTRUM: PEJLPLATS / KARTA (`C`), ANGE PEJLPLATS (`Shift+H`), PEJLPLATS: FOTSKÄL (STANDARD)
+- **PANORERA** — UPP, VÄNSTER, HÖGER, NER (pilar, `W`/`A`/`S`/`D`)
+- **LAGER** — LUFTFARTYG (`Q`), FARTYG (AIS) (`F`), H3-HEX (`X`), RINGAR (`R`), SVEP / RUTNÄT (`G`), LARMMARKÖRER (`L`), SPOOFING (`P`), SANNOLIKHET (`K`), VISA: ALLA / MILITÄRA / STATLIGA / CIVILA (`J`), RÄKNA OM (`Shift+K`)
 - **LARM OCH MÅL** — FÖREGÅENDE (`Shift+Tab`), NÄSTA (`Tab`), DETALJ (`Enter`), STÄNG (`Esc`)
 - **UPPSPELNING** — HISTORIK (`Y`), SPELA/PAUSA (mellanslag), HAST 1×/10×/60× (`M`), FÖRSTA (`Home`), -10 STEG (`[`), -1 STEG (`,`), +1 STEG (`.`), +10 STEG (`]`), SISTA (`End`)
-- **DATA** — HÄMTA NU (`I`), TREND (`T`), GEOJSON (`E`), KML (`Shift+E`), HJÄLP (`?`)
+- **DATA** — HÄMTA NU (`I`), TREND (`T`), GEOJSON (`E`), KML (`Shift+E`), HJÄLP (`?`), SENSORER, INSTÄLLNINGAR (`O`)
 
 Knapparna och tangenterna anropar samma funktioner, så av/på-lägen (lager, vy, zoomförval, uppspelning, trend, hjälp) visas alltid lika oavsett väg. Uppspelningsknapparna är gråa tills HISTORIK är på. Dra i rubriken för att flytta panelen; den håller sig inom fönstret och kommer ihåg både läge och om den var öppen (webbläsarens `localStorage`).
 
 ### Nytt i v0.3.1
 
-- **SÄTT HEM** (Shift+H, REGLAGE, högerklick eller långt tryck på kartan): byt hemposition i programmet. Den gäller direkt och sparas i `%LOCALAPPDATA%\Storningsverket\config.yaml`. Se [docs/home.md](docs/home.md).
+- **PEJLPLATS** (tidigare ”hem”): högerklicka på kartan → **Ange pejlplats här**, eller Shift+H / REGLAGE → ANGE PEJLPLATS. Gäller direkt och sparas i `%LOCALAPPDATA%\Storningsverket\config.yaml`. Se [docs/home.md](docs/home.md).
+- **INSTÄLLNINGAR** (`O`, knapp i topplisten och REGLAGE): AIS-nycklar för aisstream.io, BarentsWatch och AISHub – testa, spara, ta bort – sparade lokalt och maskerade. Miljövariabeln `AISSTREAM_API_KEY` fungerar som förut.
+- **Egna sensorer** (valfritt): ADS-B från readsb/dump1090 (BEAST 30005, SBS 30003, aircraft.json) och AIS NMEA över TCP/UDP (AIS-catcher, rtl-ais), med anslutningstest, statusrad och sammanslagning med nätkällorna. Varje sensor har en **sensorplats** (standard: samma som pejlplats) som kan sättas med högerklick på kartan, och visas på kartan i alla vyer. Se [docs/sensorer.md](docs/sensorer.md).
+- **Militära och statliga flygplan** färgas (mörkröd/rosa resp. mörkblå/blå) och kan filtreras med `J`.
+- **Skarpa flygplanssymboler**: vektorsiluetter i rätt storlek för skärmens DPI, i C2 och RUTNÄT/DELAD.
+- **Bara den svartvita mörka logotypen**, som vektor (SVG) – skarp i alla skärmskalor – i topplisten, hjälprutan, RUTNÄT-/DELAD-panelen och installationsprogrammet. Se [docs/brand.md](docs/brand.md).
+- WASD-panorering (`A` = vänster; flygplanslagret ligger nu på `Q`).
 - REGLAGE, hjälp och övriga paneler ligger alltid överst, även i RUTNÄT och DELAD.
 - Genvägen på skrivbordet och i Start-menyn har programikonen (tidigare blev den en mapp).
 
@@ -109,7 +115,7 @@ Knapparna och tangenterna anropar samma funktioner, så av/på-lägen (lager, vy
 | Hela Östersjöregionen | ADS-B och AIS över 53–71,5° N, 4–32° Ö (Norden, Baltikum, Skagerrak, Bottenviken, Finska viken) i stället för 250 NM runt Fotskäl. Fotskäl är fortfarande hem. | `6` (500 km), `7` (REGION) | [docs/coverage.md](docs/coverage.md) |
 | Infokort vid hovring | Håll muspekaren över ett flygplan eller fartyg – i C2, RUTNÄT och DELAD – för typ (t.ex. ”A320 – Airbus A320”), registrering, anrop, operatör, höjd, fart, kurs, squawk, NIC/NACp och källa, respektive namn, fartygstyp på svenska, MMSI, flagga, anrop/IMO, fart, kurs och destination. Tryck/klick låser kortet (pekskärm). | mus/tryck, `Esc` | [docs/style.md](docs/style.md) |
 | Flygplanssymboler | Siluetter efter typ (tungt, jet, affärsjet, propeller, helikopter, segel, UAV, militärt, markfordon, okänt), roterade efter kurs. Grön/orange kontur som tidigare. | — | hjälprutan (`?`) |
-| Ringcentrum | Ringar, svep och BRG/RNG antingen fast på Fotskäl (HEM) eller efter kartans mitt (KARTA). Sparas i webbläsaren, visas i statusraden. | `C` | [docs/style.md](docs/style.md) |
+| Ringcentrum | Ringar, svep och BRG/RNG antingen fast på pejlplats (PEJLPLATS) eller efter kartans mitt (KARTA). Sparas i webbläsaren, visas i statusraden. | `C` | [docs/style.md](docs/style.md) |
 | Fartyg i RUTNÄT | AIS-fartyg visas nu också i den alternativa vyn. | — | — |
 | Ny logotyp och ikon | Programikon, installationsbilder och logotyp ur den officiella logotypöversikten. | — | [docs/brand.md](docs/brand.md) |
 
@@ -134,7 +140,8 @@ Se [docs/style.md](docs/style.md), [docs/forsvarsmakten-ui.md](docs/forsvarsmakt
 - [docs/ais.md](docs/ais.md) — AIS från Digitraffic, Kystverket och aisstream.io (gratis nyckel)
 - [docs/coverage.md](docs/coverage.md) — bevakningsområdet (hela Östersjöregionen), rutnät av ADS-B-frågor, gränser, lagringstid
 - [docs/brand.md](docs/brand.md) — logotyp, färger och typsnitt
-- [docs/home.md](docs/home.md) — hemposition: var `config.yaml` ligger och hur hemmet ändras
+- [docs/home.md](docs/home.md) — pejlplats: var `config.yaml` ligger och hur pejlplatsen ändras
+- [docs/sensorer.md](docs/sensorer.md) — INSTÄLLNINGAR: AIS-nycklar, egna sensorer och sensorplats, flygplansfärger
 - [docs/papers.md](docs/papers.md) — artiklar, lokalisering, rättelser och syntetisk validering
 - [docs/notam.md](docs/notam.md) — NOTAM-import och korrelation
 - [docs/confidence.md](docs/confidence.md) — konfidensformel 0–1, NIC-baslinje och korsvalidering

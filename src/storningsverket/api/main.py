@@ -108,6 +108,16 @@ def spoof_geojson(events: list[dict[str, Any]], settings: Settings) -> dict[str,
     return {"type": "FeatureCollection", "features": feats}
 
 
+def _receiver_status() -> dict[str, Any] | None:
+    try:
+        from storningsverket.receivers.manager import get_manager
+
+        mgr = get_manager()
+        return mgr.status() if mgr else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     settings.resolved_data_dir.mkdir(parents=True, exist_ok=True)
@@ -183,6 +193,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             ais_thread = threading.Thread(target=ais_runner, name="stv-ais-ingest", daemon=True)
             app.state.ais_thread = ais_thread
             ais_thread.start()
+        try:  # optional own receivers (no-op when none is configured)
+            from storningsverket.receivers.manager import start_manager
+
+            app.state.receivers = start_manager(settings)
+        except Exception as exc:  # noqa: BLE001 - must never stop the app
+            app.state.receivers_error = str(exc)
 
     @app.on_event("shutdown")
     def _shutdown() -> None:
@@ -190,6 +206,123 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         from storningsverket.ais.aisstream import stop_collector
 
         stop_collector()
+        from storningsverket.receivers.manager import stop_manager
+
+        stop_manager()
+
+    def _foreign(request: Request) -> JSONResponse | None:
+        """Changing settings is only allowed from the dashboard itself (same host)."""
+        from urllib.parse import urlparse
+
+        origin = request.headers.get("origin")
+        if origin:
+            o = urlparse(origin)
+            host = (request.headers.get("host") or "").split(":")[0]
+            if o.hostname not in ("127.0.0.1", "localhost", "::1", host):
+                return JSONResponse({"ok": False, "error": "Fel ursprung."}, status_code=403)
+        return None
+
+    @app.get("/api/settings")
+    def api_settings() -> dict[str, Any]:
+        from storningsverket.settingsconf import public_settings
+
+        return public_settings(settings)
+
+    @app.post("/api/settings/keys")
+    def api_settings_keys(request: Request, body: dict[str, Any] = Body(...)) -> JSONResponse:
+        """Save or remove AIS keys. Values are never echoed back."""
+        if (bad := _foreign(request)) is not None:
+            return bad
+        from storningsverket import keystore
+        from storningsverket.ais.keyed import forget_tokens
+        from storningsverket.settingsconf import SOURCES, public_settings
+
+        source = str(body.get("source") or "")
+        if source not in SOURCES:
+            return JSONResponse({"ok": False, "error": "Okänd källa."}, status_code=400)
+        try:
+            if body.get("remove"):
+                for f in SOURCES[source]:
+                    keystore.remove_key(settings, f)
+            else:
+                vals = body.get("values") or {}
+                if not all(str(vals.get(f) or "").strip() for f in SOURCES[source]):
+                    return JSONResponse({"ok": False, "error": "Fyll i alla fält för källan."}, status_code=400)
+                for f in SOURCES[source]:
+                    keystore.set_key(settings, f, vals.get(f))
+        except keystore.KeyError_ as exc:
+            return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
+        except OSError as exc:
+            return JSONResponse({"ok": False, "error": f"Kunde inte skriva nyckelfilen: {exc.strerror or type(exc).__name__}"}, status_code=500)
+        forget_tokens()
+        if source == "aisstream" and settings.ais.enabled:
+            from storningsverket.ais.aisstream import restart_collector
+
+            app.state.aisstream = restart_collector(settings)
+        return JSONResponse({"ok": True, **public_settings(settings)})
+
+    @app.post("/api/settings/test-key")
+    def api_settings_test_key(request: Request, body: dict[str, Any] = Body(...)) -> JSONResponse:
+        if (bad := _foreign(request)) is not None:
+            return bad
+        from storningsverket.settingsconf import test_source
+
+        return JSONResponse(test_source(settings, str(body.get("source") or ""), body.get("values") or {}))
+
+    @app.post("/api/settings/receivers")
+    def api_settings_receivers(request: Request, body: dict[str, Any] = Body(...)) -> JSONResponse:
+        if (bad := _foreign(request)) is not None:
+            return bad
+        from storningsverket.receivers.manager import ReceiverError, start_manager
+        from storningsverket.settingsconf import public_settings, save_receivers
+
+        try:
+            save_receivers(settings, body.get("adsb") or {}, body.get("ais") or {})
+        except ReceiverError as exc:
+            return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
+        except OSError as exc:
+            return JSONResponse({"ok": False, "error": f"Kunde inte skriva config.yaml: {exc.strerror or type(exc).__name__}"}, status_code=500)
+        app.state.receivers = start_manager(settings)
+        return JSONResponse({"ok": True, **public_settings(settings)})
+
+    @app.get("/api/sensors")
+    def api_sensors() -> dict[str, Any]:
+        from storningsverket.receivers.manager import sensors
+
+        return {"sensors": sensors(settings)}
+
+    @app.post("/api/settings/sensor-position")
+    def api_sensor_position(request: Request, body: dict[str, Any] = Body(...)) -> JSONResponse:
+        """Set a sensor's sensorplats (right-click on the map, or 'kartans mitt'); no restart."""
+        if (bad := _foreign(request)) is not None:
+            return bad
+        from storningsverket.receivers.manager import ReceiverError, sensors, start_manager
+        from storningsverket.settingsconf import public_settings, set_sensor_position
+
+        try:
+            set_sensor_position(settings, str(body.get("family") or ""), body)
+        except ReceiverError as exc:
+            return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
+        except OSError as exc:
+            return JSONResponse({"ok": False, "error": f"Kunde inte skriva config.yaml: {exc.strerror or type(exc).__name__}"}, status_code=500)
+        app.state.receivers = start_manager(settings)
+        return JSONResponse({"ok": True, "sensors": sensors(settings), **public_settings(settings)})
+
+    @app.post("/api/settings/test-receiver")
+    def api_settings_test_receiver(request: Request, body: dict[str, Any] = Body(...)) -> JSONResponse:
+        if (bad := _foreign(request)) is not None:
+            return bad
+        from storningsverket.receivers.manager import ReceiverError, get_manager, probe_input, validate_input
+
+        fam = "ais" if body.get("family") == "ais" else "adsb"
+        try:
+            cfg = validate_input(fam, body.get("input") or {})
+        except ReceiverError as exc:
+            return JSONResponse({"ok": False, "detail": str(exc)}, status_code=400)
+        mgr = get_manager()
+        running = getattr(mgr, fam) if mgr else None
+        secs = float(body.get("seconds") or 6.0)
+        return JSONResponse(probe_input(fam, cfg, seconds=max(1.0, min(secs, 15.0)), ref=(settings.home.lat, settings.home.lon), running=running))
 
     @app.get("/api/health")
     def health() -> dict[str, Any]:
@@ -213,16 +346,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.post("/api/home")
     def api_set_home(request: Request, body: dict[str, Any] = Body(...)) -> JSONResponse:
         """Set (or reset) home; written to the user's config.yaml and applied at once."""
-        from urllib.parse import urlparse
 
         from storningsverket.homeconf import DEFAULT_HOME, HomeError, set_home
 
-        origin = request.headers.get("origin")
-        if origin:
-            o = urlparse(origin)
-            host = (request.headers.get("host") or "").split(":")[0]
-            if o.hostname not in ("127.0.0.1", "localhost", "::1", host):
-                return JSONResponse({"ok": False, "error": "Fel ursprung."}, status_code=403)
+        if (bad := _foreign(request)) is not None:
+            return bad
         try:
             if body.get("reset"):
                 res = set_home(settings, DEFAULT_HOME["name"], DEFAULT_HOME["lat"], DEFAULT_HOME["lon"])
@@ -268,6 +396,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "error": getattr(app.state, "last_ais_error", None) or (ais_run or {}).get("error"),
                 "aisstream": _aisstream_status(settings),
             },
+            "receivers": _receiver_status(),
             "crosscheck": cross_source_term(aircraft) | {"agreement": _xs_agreement(aircraft)},
             "counts": {
                 "aircraft": len(aircraft),

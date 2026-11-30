@@ -72,6 +72,7 @@ def normalize_aircraft(raw: dict[str, Any], *, source: str, ts_iso: str) -> dict
         "operator": _trim(raw.get("ownOp")),
         "squawk": _trim(raw.get("squawk")),
         "category": _trim(raw.get("category")),
+        "db_flags": _as_int(raw.get("dbFlags")),  # adsb.fi / airplanes.live: bit 0 = military
         "nic": _as_int(raw.get("nic") if raw.get("nic") is not None else last.get("nic")),
         "nac_p": _as_int(raw.get("nac_p")),
         "sil": _as_int(raw.get("sil")),

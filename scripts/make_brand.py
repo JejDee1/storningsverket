@@ -8,8 +8,8 @@ ratios are kept and only Lanczos scaling is used. Outputs:
 
 - packaging/icon.ico (16-256) + packaging/icon.png: navy app icon; the small
   sizes 16/24/32 use the sheet's simplified small-scale symbol (reads better)
-- packaging/installer/wizard-*.png: stacked dark (navy) lockup, Inno sizes
-- packaging/installer/small-*.png: colour symbol with transparency
+- packaging/installer/wizard-*.png: stacked black-and-white dark logo (vector), Inno sizes
+- packaging/installer/small-*.png: black-and-white emblem on near-black (vector)
 - src/storningsverket/static/brand/*.png + favicon.png/.ico: dashboard
 - docs/brand/*.png: lockups for README and docs/brand.md
 """
@@ -128,14 +128,27 @@ def app_icon(emblem: Image.Image, size: int, radius_frac: float, emblem_frac: fl
 
 def fit_on(bg, img: Image.Image, size, *, max_w=0.9, max_h=0.9, anchor_y=0.5) -> Image.Image:
     w, h = size
-    k = min(w * max_w / img.width, h * max_h / img.height)
+    k = min(w * max_w / img.width, h * max_h / img.height, 1.0)  # never upscale: no blur
     sc = img.resize((max(1, round(img.width * k)), max(1, round(img.height * k))), Image.Resampling.LANCZOS)
     out = Image.new("RGBA", size, bg)
     out.alpha_composite(sc.convert("RGBA"), ((w - sc.width) // 2, round((h - sc.height) * anchor_y)))
     return out
 
 
-HEADER_PX = 32  # CSS height of the wordmark in the 44 px top bar
+HEADER_PX = 32  # CSS height of the logo in the 44 px top bar
+MONO_BG = (14, 14, 14)  # same near-black as the logo tile (make_mono_logo.BG)
+
+
+def render_svg(path: Path, *, width: int = 0, height: int = 0) -> Image.Image:
+    """Rasterise an SVG at an exact pixel size with rsvg-convert (vector -> crisp, no upscaling)."""
+    import io
+    import subprocess
+
+    args = ["rsvg-convert", "-f", "png"] + (["-w", str(width)] if width else []) + (["-h", str(height)] if height else []) + [str(path)]
+    return Image.open(io.BytesIO(subprocess.run(args, check=True, capture_output=True).stdout)).convert("RGBA")
+
+
+DARK_HEIGHTS = (32, 40, 56)  # CSS heights: top bar, help header, RUTNÄT side panel
 
 
 def white_wordmark(path: Path) -> Image.Image:
@@ -191,33 +204,47 @@ def build() -> dict:
     fav = [small[16].resize((16, 16), Image.Resampling.LANCZOS), small[32].resize((32, 32), Image.Resampling.LANCZOS),
            emblem.resize((48, 48), Image.Resampling.LANCZOS)]
     fav[-1].save(static / "favicon.ico", format="ICO", sizes=[(16, 16), (32, 32), (48, 48)], append_images=fav[:-1])
-    emblem.resize((96, 96), Image.Resampling.LANCZOS).save(brand_static / "symbol-96.png")
     hdark = crop_navy(sheet, "horizontal_dark")
-    hdark.save(brand_static / "lockup-horizontal-dark.png")
 
+    # v0.3.1: the program uses ONLY the black-and-white dark logo (Joel), traced to vector
+    # by scripts/make_mono_logo.py and rasterised here at the exact pixel size (never scaled up).
+    mono = pk / "brand"
+    if not (mono / "logo-dark.svg").is_file():
+        raise SystemExit("run scripts/make_mono_logo.py first")
     inst = pk / "installer"
     inst.mkdir(exist_ok=True)
-    stacked = crop_navy(sheet, "stacked_dark")
     for w, h in WIZARD_SIZES:
-        fit_on((*NAVY, 255), stacked, (w, h), max_w=0.96, max_h=0.9, anchor_y=0.42).convert("RGB").save(inst / f"wizard-{w}x{h}.png")
+        panel = Image.new("RGB", (w, h), MONO_BG)
+        lw = round(w * 0.86)
+        logo = render_svg(mono / "logo-dark-stacked.svg", width=lw)
+        panel.paste(logo.convert("RGB"), ((w - logo.width) // 2, round((h - logo.height) * 0.42)), logo)
+        panel.save(inst / f"wizard-{w}x{h}.png")
     for w, h in SMALL_SIZES:
-        fit_on((0, 0, 0, 0), emblem, (w, h), max_w=0.9, max_h=0.9).save(inst / f"small-{w}x{h}.png")
+        panel = Image.new("RGB", (w, h), MONO_BG)
+        side = min(w, h)
+        logo = render_svg(mono / "emblem-dark.svg", width=side)
+        panel.paste(logo.convert("RGB"), ((w - logo.width) // 2, (h - logo.height) // 2), logo)
+        panel.save(inst / f"small-{w}x{h}.png")
 
-    # Header: Joel's monochrome white wordmark (packaging/logo-source.png), grey background
-    # removed so it sits on the dark top bar; 1x and 2x for high-DPI screens.
-    mono = white_wordmark(pk / "logo-source.png")
-    for scale in (1, 2):
-        hh = HEADER_PX * scale
-        mono.resize((round(mono.width * hh / mono.height), hh), Image.Resampling.LANCZOS).save(brand_static / f"wordmark-white-{scale}x.png")
+    # Dashboard (top bar, help header, RUTNÄT/DELAD panel): the SVG itself (crisp at any DPI)
+    # plus 1x/2x/3x PNG fallbacks rendered straight from the vector at each CSS height.
+    (brand_static / "logo-dark.svg").write_bytes((mono / "logo-dark.svg").read_bytes())
+    for css_h in DARK_HEIGHTS:
+        for scale in (1, 2, 3):
+            render_svg(mono / "logo-dark.svg", height=css_h * scale).save(brand_static / f"logo-dark-{css_h}-{scale}x.png", optimize=True)
+    for old in ("wordmark-white-1x.png", "wordmark-white-2x.png", "lockup-horizontal-dark.png", "symbol-96.png"):
+        (brand_static / old).unlink(missing_ok=True)
 
     docs = ROOT / "docs" / "brand"
     docs.mkdir(parents=True, exist_ok=True)
-    hdark.save(docs / "lockup-horizontal-dark.png")
-    crop_on_cream(sheet, "horizontal_light").save(docs / "lockup-horizontal-light.png")
-    stacked.save(docs / "lockup-stacked-dark.png")
+    render_svg(mono / "logo-dark.svg", height=221).save(docs / "lockup-horizontal-dark.png")
+    (docs / "lockup-horizontal-light.png").unlink(missing_ok=True)
+    render_svg(mono / "logo-dark-stacked.svg", width=321).save(docs / "lockup-stacked-dark.png")
     emblem.save(docs / "symbol.png")
     frames[-1].save(docs / "app-icon-256.png")
-    mono.save(docs / "wordmark-white.png")
+    Image.open(inst / "small-138x140.png").save(docs / "installer-small.png")
+    hdark = Image.open(docs / "lockup-horizontal-dark.png")
+    stacked = Image.open(docs / "lockup-stacked-dark.png")
     return {"app_icon_px": app.size, "radius_frac": radius, "emblem_frac": round(emblem_frac, 3), "emblem_px": emblem.size,
             "stacked_px": stacked.size, "horizontal_dark_px": hdark.size}
 

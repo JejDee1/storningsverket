@@ -91,6 +91,14 @@ def apply_home(settings: Settings, h: dict[str, Any]) -> None:
     # The single-query ADS-B/AIS area (used when coverage is off) followed the old home: move it too.
     if (round(settings.region.lat, 4), round(settings.region.lon, 4)) == (round(old[0], 4), round(old[1], 4)):
         settings.region.lat, settings.region.lon = h["lat"], h["lon"]
+    try:  # own receivers at "samma som hem" follow the new home
+        from storningsverket.receivers.manager import get_manager
+
+        mgr = get_manager()
+        if mgr is not None:
+            mgr.follow_home()
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def set_home(settings: Settings, name: Any, lat: Any, lon: Any, *, persist: bool = True) -> dict[str, Any]:

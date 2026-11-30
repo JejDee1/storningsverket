@@ -16,7 +16,7 @@ def _help_rows():
 
 def test_ring_mode_key_button_status_and_storage():
     assert '"c": "ring-mode"' in JS
-    assert 'data-act="ring-mode"' in HTML and "RINGCENTRUM: HEM" in HTML
+    assert 'data-act="ring-mode"' in HTML and "RINGCENTRUM: PEJLPLATS" in HTML
     assert 'id="st-ring"' in HTML
     assert 'RING_KEY = "stv.ring.mode"' in JS
     assert "localStorage.setItem(RING_KEY" in JS
@@ -71,4 +71,5 @@ def test_degraded_aircraft_layer_has_valid_zoom_expression():
     # MapLibre rejects ["*", k, ["interpolate", ..., ["zoom"], ...]]: the ac-deg layer was never added,
     # so GNSS-degraded aircraft were invisible in C2 (found live before v0.3.0).
     assert not re.search(r'\["\*",[^\]]*AC_ICON_SIZE', JS)
-    assert "acIconSize(" in JS
+    # v0.3.1: vector icons pre-rendered per zoom bucket; zoom only in a top-level step
+    assert '"icon-image": ["step", ["zoom"]' in JS and '"icon-size": 1,' in JS

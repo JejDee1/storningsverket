@@ -1,6 +1,6 @@
 # Bevakningsområde – hela Östersjöregionen (v0.3)
 
-Från v0.3.0 bevakar STV hela regionen kring Östersjön, inte bara 250 NM runt Fotskäl. **Fotskäl är fortfarande hemposition**: avståndsringar (i läge HEM), BRG/RNG, Windows-notiser och P3-larmradien räknas därifrån.
+Från v0.3.0 bevakar STV hela regionen kring Östersjön, inte bara 250 NM runt Fotskäl. **Fotskäl är fortfarande pejlplats** (ändras med Ange pejlplats här): avståndsringar (i läge PEJLPLATS), BRG/RNG, Windows-notiser och P3-larmradien räknas därifrån.
 
 ## Rutan
 
@@ -20,7 +20,7 @@ coverage:
 
 Det täcker Sverige, Norge, Finland, Danmark, Estland, Lettland, Litauen, Kaliningrad och norra Polen/Tyskland samt Skagerrak, Kattegatt, Bottenviken och Finska viken.
 
-Tangent **7** (eller REGLAGE → REGION) visar hela rutan. Tangent **6** zoomar 500 km runt hempositionen.
+Tangent **7** (eller REGLAGE → REGION) visar hela rutan. Tangent **6** zoomar 500 km runt pejlplatsen.
 
 ## ADS-B – rutnät av punktfrågor
 

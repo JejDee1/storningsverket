@@ -58,8 +58,8 @@ canvas { image-rendering: auto; }
 .clock { justify-self: end; }
 .brand { display: flex; flex-direction: row; align-items: center; gap: 9px; }
 .brand-title { margin: 0; font-size: 0; line-height: 0; }
-.brand-wordmark { height: 32px; width: auto; display: block; }
-.help-lockup { height: 32px; width: auto; display: block; }
+.brand-logo { height: 32px; width: auto; display: block; image-rendering: auto; border-radius: 2px; }
+.help-lockup { height: 40px; width: auto; display: block; border-radius: 2px; }
 .callsign { color: var(--cyan); font-weight: 600; font-size: 14px; letter-spacing: 0.1em; }
 .sub { color: var(--text-dim); font-size: 10px; letter-spacing: 0.08em; }
 .clock { text-align: right; font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
@@ -298,7 +298,7 @@ canvas { image-rendering: auto; }
 .status-bar .pb { color: var(--cyan); }
 
 /* REGLAGE: floating on-screen control panel. Same type, no transitions, state painted on the shared tick. */
-.reglage-btn { letter-spacing: 0.12em; font-size: 11px; padding: 5px 10px; }
+.reglage-btn, .settings-btn { letter-spacing: 0.12em; font-size: 11px; padding: 5px 10px; }
 .reglage-btn.active { color: var(--cyan); background: #162019; }
 .reglage { position: fixed; z-index: var(--z-reglage); width: 548px; max-width: calc(100vw - 8px); max-height: calc(100vh - 16px); display: flex; flex-direction: column; background: rgba(12,16,14,0.96); border: 1px solid var(--cyan); color: var(--text); box-shadow: 0 0 0 1px #000, 0 6px 24px rgba(0,0,0,0.6); font-size: 11px; }
 .reglage.hidden { display: none; }
@@ -378,3 +378,43 @@ canvas { image-rendering: auto; }
 .home-actions .primary { border-color: var(--green-dim); color: var(--green); }
 .home-actions kbd { font-family: inherit; font-size: 9px; color: var(--text-dim); margin-left: 4px; }
 .home-path { margin-top: 8px; color: var(--text-dim); font-size: 10px; word-break: break-all; }
+
+/* INSTÄLLNINGAR (v0.3.1): same radar card as ANGE PEJLPLATS, wider and scrollable */
+.set-card { width: 620px; max-height: calc(100vh - 40px); display: flex; flex-direction: column; }
+.set-body { overflow-y: auto; overflow-x: hidden; padding-right: 4px; min-height: 0; }
+.set-body h2 { color: var(--cyan); font-size: 11px; letter-spacing: 0.16em; margin: 10px 0 4px; font-weight: 600; }
+.set-body h2 em, .set-title em { font-style: normal; color: var(--text-dim); font-size: 10px; letter-spacing: 0.04em; font-weight: 400; }
+.set-note { color: var(--text-dim); font-size: 10px; line-height: 1.45; margin: 0 0 6px; }
+.set-note code, .set-path code { color: var(--text); }
+.set-src { border: 1px solid var(--panel-edge); padding: 6px 10px 6px; margin: 6px 0; }
+.set-title { display: flex; align-items: baseline; gap: 8px; color: var(--green); letter-spacing: 0.12em; }
+.set-title b { font-weight: 600; }
+.set-state { margin-left: auto; color: var(--text-dim); font-size: 10px; letter-spacing: 0.1em; }
+.set-state.ok { color: var(--green); }
+.set-state.bad { color: var(--danger); }
+.set-src .home-row { grid-template-columns: 90px 1fr; margin: 4px 0; }
+.set-src .home-row.hidden { display: none; }
+.set-src select { background: #070908; border: 1px solid var(--panel-edge); color: var(--text); font-family: inherit; font-size: 11px; padding: 4px 6px; }
+.set-src select:focus { outline: 1px solid var(--cyan); border-color: var(--cyan); }
+.set-btns { display: flex; gap: 6px; justify-content: flex-end; margin-top: 4px; }
+.set-btns button { background: transparent; border: 1px solid var(--panel-edge); color: var(--text); font-family: inherit; font-size: 10px; letter-spacing: 0.1em; padding: 4px 8px; cursor: default; }
+.set-btns button:hover, .set-btns button:focus-visible { border-color: var(--cyan); color: var(--cyan); outline: none; }
+.set-btns button.primary { border-color: var(--green-dim); color: var(--green); }
+.set-btns button:disabled { opacity: 0.35; }
+.set-res { min-height: 13px; font-size: 10px; color: var(--text-dim); margin-top: 3px; }
+.set-res.ok { color: var(--green); }
+.set-res.bad { color: var(--danger); }
+.status-bar .ok { color: var(--green); }
+.rx-pos-now { color: var(--text-dim); font-size: 10px; margin: 0 0 2px 100px; font-variant-numeric: tabular-nums; }
+.hover-card .hc-tag.own-mil { background: #ff5c8a; }
+.hover-card .hc-tag.own-gov { background: #5cb8ff; }
+.hover-card .hc-tag.sn { background: #ffd84a; }
+.stv-toast { position: fixed; left: 50%; bottom: 40px; transform: translateX(-50%); z-index: var(--z-help); background: var(--panel); border: 1px solid var(--cyan); color: var(--text); font-size: 11px; letter-spacing: 0.06em; padding: 7px 12px; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+.stv-toast.show { opacity: 1; }
+.sensor-icon { background: none; border: none; }
+.sensor-icon .sn-lbl { position: absolute; top: 24px; left: 50%; transform: translateX(-50%); white-space: nowrap; color: #ffd84a; font-size: 11px; letter-spacing: 0.08em; text-shadow: 0 0 2px #070908, 0 0 3px #070908; pointer-events: none; }
+.plane-icon { background: none; border: none; }
+.plane-icon svg { display: block; overflow: visible; }
+.alt-brand { display: flex; align-items: center; gap: 8px; padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid var(--line, #1d2a24); }
+.alt-brand .alt-logo { height: 32px; width: auto; display: block; border-radius: 2px; }
+.alt-brand span { font-size: 10px; letter-spacing: 0.14em; color: var(--text-dim); }

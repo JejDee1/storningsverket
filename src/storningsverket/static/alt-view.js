@@ -27,18 +27,42 @@
   let syncing = false;
   let ready = false;
 
+  // Same vector silhouettes and colours as C2 (acicons.js), as inline SVG: crisp at any zoom / DPI.
+  function acSizePx(zoom) { return zoom >= 9.5 ? 28 : zoom >= 6.5 ? 21 : 15; }
   function iconFor(a) {
-    const flagged = !!a.degraded;
-    const assessable = !a.integrity_unknown && a.nic != null;
-    const col = flagged ? "#ff3b30" : (assessable ? "#3fa7ff" : "#8b949e");
-    const s = flagged ? 26 : 20;
+    const I = window.STV_ICONS;
+    const st = a.degraded ? "d" : "n";
+    const s = Math.round(acSizePx(altMap ? altMap.getZoom() : 8) * (st === "d" ? 1.2 : 1));
     const track = a.track || a.heading || 0;
-    return L.divIcon({
+    const key = `${a.icon || "unknown"}|${st}|${a.owner || "civ"}|${s}|${Math.round(track)}`;
+    if (a._altIconKey === key && a._altIcon) return a._altIcon;
+    const icon = L.divIcon({
       className: "plane-icon",
       iconSize: [s, s],
       iconAnchor: [s / 2, s / 2],
-      html: `<svg width="${s}" height="${s}" viewBox="0 0 100 100" style="transform:rotate(${track}deg)"><path d="M50 5l7 30 38 25v10l-38-9v17l11 8v7l-18-4-18 4v-7l11-8V61l-38 9V60l38-25z" fill="${col}" stroke="#000" stroke-width="4"/></svg>`,
+      html: I ? I.svg(a.icon || "unknown", st, a.owner || "civ", s, track) : "",
     });
+    a._altIconKey = key; a._altIcon = icon;
+    return icon;
+  }
+  const SENSOR_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 40 40" shape-rendering="geometricPrecision"><path d="M20,4L34,32L6,32Z" fill="rgba(40,32,4,0.92)"/><path d="M20,4L34,32L6,32Z M20,14L20,26 M14,22L26,22" fill="none" stroke="#ffd84a" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/></svg>';
+  let snLayer = null;
+  const snMarkers = {};
+  function renderSensors(list) {
+    if (!snLayer) return;
+    const stv = window.STV;
+    const seen = new Set();
+    for (const x of list || []) {
+      const k = String(x.id);
+      seen.add(k);
+      const T = window.STV_TERMS || { sensor: "SENSOR" };
+      const label = x.follows_home ? (x.family === "ais" ? "AIS-" : "ADS-B-") + T.sensor : (x.name || (x.family === "ais" ? "AIS-" : "ADS-B-") + T.sensor);
+      const icon = L.divIcon({ className: "sensor-icon", iconSize: [22, 22], iconAnchor: [11, 13], html: SENSOR_SVG + `<span class="sn-lbl">${esc(label)}</span>` });
+      const html = stv && stv.hoverHtml ? `<div class="hover-card alt">${stv.hoverHtml({ kind: "sn" }, x)}</div>` : esc(label);
+      if (snMarkers[k]) snMarkers[k].setLatLng([x.lat, x.lon]).setIcon(icon).setTooltipContent(html).setPopupContent(html);
+      else snMarkers[k] = L.marker([x.lat, x.lon], { icon, zIndexOffset: 2000 }).bindTooltip(html, { className: "stv-tip", direction: "auto", offset: [12, 0] }).bindPopup(html, { className: "stv-popup" }).addTo(snLayer);
+    }
+    for (const k of Object.keys(snMarkers)) if (!seen.has(k)) { snLayer.removeLayer(snMarkers[k]); delete snMarkers[k]; }
   }
 
   // Same info card as C2 (hover = tooltip, click/tap = popup).
@@ -74,6 +98,7 @@
     altMap.getPane("stv-vessels").style.zIndex = 450;
     acLayer = L.layerGroup().addTo(altMap);
     vsLayer = L.layerGroup().addTo(altMap);
+    snLayer = L.layerGroup().addTo(altMap);
     gridLayer = L.layerGroup().addTo(altMap);
     altMap.on("moveend", () => {
       if (syncing) return;
@@ -88,7 +113,7 @@
       stv.map.jumpTo({ center: [c.lng, c.lat], zoom: altMap.getZoom() });
       syncing = false;
     });
-    // Right-click / long-press: same "SÄTT HEM HÄR" menu as in C2.
+    // Right-click / long-press: same ANGE PEJLPLATS / ANGE SENSORPLATS menu as in C2.
     altMap.on("contextmenu", (e) => {
       const stv = window.STV;
       const oe = e.originalEvent || {};
@@ -98,6 +123,7 @@
     });
     // Only markers inside the (padded) view are drawn, so a whole-region feed stays fast.
     altMap.on("moveend", () => { renderAircraft(lastAircraft); renderVessels(lastVessels); });
+    altMap.on("zoomend", () => { for (const k of Object.keys(markers)) delete markers[k]; acLayer.clearLayers(); renderAircraft(lastAircraft); });
     ready = true;
     return altMap;
   }
@@ -132,6 +158,7 @@
     for (const a of lastAircraft) {
       if (a._lat == null || a._lng == null) continue;
       if (flagOnly && !a.degraded) continue;
+      if (window.STV && window.STV.ownerPass && !window.STV.ownerPass(a)) continue;
       if (view && !view.contains([a._lat, a._lng])) continue;
       seen.add(a.icao);
       const m = markers[a.icao];
@@ -248,6 +275,7 @@
     if (!altMap) ensureMap();
     renderAircraft(stv.state.aircraft || []);
     renderVessels(stv.state.vessels || []);
+    renderSensors(stv.state.sensors || []);
     const grid = await refreshGrid();
     renderStats(stv.state.lastStatus, grid);
   }

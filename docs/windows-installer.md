@@ -34,7 +34,7 @@ Ingår:
 - **Standardkonfiguration** kopierad från `config.example.yaml` vid första körningen:
   - primär ADS-B-källa: **adsb.fi** (öppen data, ingen nyckel)
   - reserver: **adsb.lol** och **airplanes.live**
-  - hemposition Fotskäl (`57.70 N, 12.40 E`), zoomnivåerna 5/20/50/100/200 km
+  - pejlplats Fotskäl (`57.70 N, 12.40 E`), zoomnivåerna 5/20/50/100/200 km
 - **Launcher** (`StorningsverketPejl.exe`) som startar servern och öppnar instrumentpanelen i standardwebbläsaren.
 
 Ingår **inte**:
@@ -131,7 +131,7 @@ Programkatalogen (under `%LOCALAPPDATA%\Programs\Storningsverket`) behandlas som
         storningsverket.log
 ```
 
-Befintlig `config.yaml` skrivs aldrig över av en uppgradering eller en ny start. Redigera den filen för att byta port eller källor (kräver omstart). Hempositionen ändras enklast i programmet med **SÄTT HEM** (Shift+H, REGLAGE eller högerklick på kartan) – den sparas i samma fil och gäller direkt. Se [home.md](home.md).
+Befintlig `config.yaml` skrivs aldrig över av en uppgradering eller en ny start. Redigera den filen för att byta port eller källor (kräver omstart). Pejlplatsen (din plats, `home:` i filen) ändras enklast i programmet med **ANGE PEJLPLATS** (Shift+H, REGLAGE eller högerklick på kartan → Ange pejlplats här) – den sparas i samma fil och gäller direkt. Se [home.md](home.md).
 
 Miljövariabler som launchern sätter (du behöver normalt inte röra dem):
 
@@ -218,7 +218,7 @@ Detta är *inte* något slutanvändaren behöver köra.
 
 - **Genvägen på skrivbordet visade en mapp.** Genvägens namn innehöll ”Pejl m/26”, och Windows tolkar ”/” som mappavskiljare. Installationsprogrammet skapade därför en *mapp* ”Störningsverket – Pejl m” med en genväg ”26” i, både på skrivbordet och i Start-menyn. Från 0.3.1 heter genvägen **Störningsverket – Pejl m-26**, pekar på `StorningsverketPejl.exe` och har programikonen. Installationsprogrammet tar bort den gamla mappen (om den bara innehåller den gamla genvägen) och ber Utforskaren uppdatera ikonerna. Syns ändå en gammal ikon: ta bort den för hand och logga ut och in igen.
 - **REGLAGE, hjälprutan och trendpanelen hamnade bakom kartan i RUTNÄT och DELAD.** Kartorna är nu egna staplingslager, så inget i kartan kan lägga sig över paneler och dialoger. Tidslinjen för uppspelning syns nu i alla vyer.
-- **SÄTT HEM** i programmet: Shift+H, knapp i REGLAGE, högerklick eller långt tryck på kartan. Gäller direkt och sparas i `config.yaml`. Se [home.md](home.md).
+- **ANGE PEJLPLATS** i programmet: Shift+H, knapp i REGLAGE, högerklick eller långt tryck på kartan. Gäller direkt och sparas i `config.yaml`. Se [home.md](home.md).
 
 ## Nytt i 0.3.0
 

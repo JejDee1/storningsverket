@@ -1,8 +1,9 @@
-"""aisstream.io: free AIS WebSocket for the Swedish west coast.
+"""aisstream.io: free AIS WebSocket over the monitored area.
 
 aisstream.io is free (sign in with GitHub, create an API key). The key is
-read, in this order, from ``ais.aisstream_key`` in config.yaml, the
-environment variable ``AISSTREAM_API_KEY`` or the older ``STV_AISSTREAM_KEY``.
+read, in this order, from the app's own key file (INSTÄLLNINGAR, keys.json),
+``ais.aisstream_key`` in config.yaml, the environment variable
+``AISSTREAM_API_KEY`` or the older ``STV_AISSTREAM_KEY``.
 Without a key this module does nothing. The key is never logged, never
 returned by the API and never written to the database.
 
@@ -37,11 +38,17 @@ STATIC_TYPES = ("ShipStaticData", "StaticDataReport")
 
 
 def resolve_key(settings: Any) -> str:
-    return (
-        str(getattr(settings.ais, "aisstream_key", "") or "")
-        or os.environ.get("AISSTREAM_API_KEY", "")
-        or os.environ.get("STV_AISSTREAM_KEY", "")
-    ).strip()
+    """Saved in the app (keys.json) -> config.yaml -> AISSTREAM_API_KEY / STV_AISSTREAM_KEY."""
+    try:
+        from storningsverket.keystore import get
+
+        return get(settings, "aisstream_key")
+    except Exception:  # noqa: BLE001 - unreadable key file must not stop the env var path
+        return (
+            str(getattr(settings.ais, "aisstream_key", "") or "")
+            or os.environ.get("AISSTREAM_API_KEY", "")
+            or os.environ.get("STV_AISSTREAM_KEY", "")
+        ).strip()
 
 
 def bbox(settings: Any) -> list[list[float]]:
@@ -309,6 +316,12 @@ def start_collector(settings: Any, **kw: Any) -> AisStreamCollector | None:
         _COLLECTOR = AisStreamCollector(settings, **kw)
     _COLLECTOR.start()
     return _COLLECTOR
+
+
+def restart_collector(settings: Any) -> AisStreamCollector | None:
+    """New key / removed key: drop the old connection and start again (no app restart)."""
+    stop_collector()
+    return start_collector(settings)
 
 
 def stop_collector() -> None:

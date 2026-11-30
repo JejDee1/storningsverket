@@ -1,4 +1,4 @@
-"""SÄTT HEM: change home from the dashboard, persisted in config.yaml, applied without restart."""
+"""ANGE PEJLPLATS (home): change home from the dashboard, persisted in config.yaml, applied without restart."""
 
 import yaml
 from fastapi.testclient import TestClient
@@ -122,7 +122,7 @@ def test_ui_has_set_home_button_key_dialog_and_context_menu():
     alt = (static / "alt-view.js").read_text(encoding="utf-8")
     assert 'data-act="home-set"' in html and 'data-act="home-reset"' in html
     assert 'id="home-dlg"' in html and 'id="home-lat"' in html and 'id="home-lon"' in html and 'id="home-name"' in html
-    assert "SÄTT HEM HÄR" in html and "<td>Shift+H</td>" in html
+    assert "ANGE PEJLPLATS HÄR" in html and "<td>Shift+H</td>" in html
     assert 'if (k === "h" && e.shiftKey) return "home-set"' in js
     assert 'map.on("contextmenu"' in js and "touchstart" in js  # right-click + long-press in C2
     assert 'altMap.on("contextmenu"' in alt  # RUTNÄT / DELAD

@@ -122,7 +122,7 @@ Lokalt FastAPI:
 
 1. Ska airplanes.live-åtkomst sökas via mejl så att den källan kan användas regelbundet, eller räcker adsb.lol + ev. egen feeder?
 2. Är H3-resolution 5 och 15-minutershink rätt för sydvästra Sverige, eller vill du ha GPSJAM-lik resolution 4 / 24 h som standardvy?
-3. Hemposition är satt till Fotskäl 57,70°N 12,40°E — bekräfta koordinaten om den ska vara mer exakt.
+3. Pejlplatsen är satt till Fotskäl 57,70°N 12,40°E — bekräfta koordinaten om den ska vara mer exakt.
 
 ## Källor (urval)
 

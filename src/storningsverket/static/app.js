@@ -1,5 +1,7 @@
 /* Störningsverket C2 display — keyboard-first, dark-only, no official insignia. */
 (() => {
+  // Benämningar (pejlplats, sensor, sensorplats) kommer från terms.js – ändras där.
+  const TERMS = window.STV_TERMS || { place: "PEJLPLATS", placeLc: "pejlplats", placeDef: "pejlplatsen", sensor: "SENSOR", sensorLc: "sensor", sensors: "SENSORER", sensorsLc: "sensorer", sensorPlace: "SENSORPLATS", sensorPlaceLc: "sensorplats" };
   const PRESETS = [5, 20, 50, 100, 200, 500];
   const VIEWS = ["c2", "alt", "split"];
   const VIEW_LABEL = { c2: "C2", alt: "RUTNÄT", split: "DELAD" };
@@ -136,6 +138,26 @@
     return coords;
   }
 
+  /* ---- Civil / militär / statlig: filter on the aircraft layers (J cycles) ---- */
+  const OWNER_FILTERS = ["all", "mil", "gov", "civ"];
+  const OWNER_FILTER_TXT = { all: "ALLA", mil: "MILITÄRA", gov: "STATLIGA", civ: "CIVILA" };
+  state.ownerFilter = (() => { try { const v = localStorage.getItem("stv.owner.filter"); return OWNER_FILTERS.includes(v) ? v : "all"; } catch (_) { return "all"; } })();
+  function ownerPass(a) { return state.ownerFilter === "all" || (a.owner || "civ") === state.ownerFilter; }
+  function applyOwnerFilter() {
+    const own = state.ownerFilter === "all" ? null : ["==", ["coalesce", ["get", "owner"], "civ"], state.ownerFilter];
+    const f = (base) => (own ? ["all", base, own] : base);
+    if (map.getLayer("ac-dot")) map.setFilter("ac-dot", f(["!=", ["get", "degraded"], 1]));
+    if (map.getLayer("ac-deg")) map.setFilter("ac-deg", f(["==", ["get", "degraded"], 1]));
+    setText("st-owner", "VISA " + OWNER_FILTER_TXT[state.ownerFilter]);
+    setClass("st-owner", state.ownerFilter === "all" ? "" : "warn");
+    setText("ctl-owner-label", "VISA: " + OWNER_FILTER_TXT[state.ownerFilter]);
+  }
+  function cycleOwnerFilter() {
+    state.ownerFilter = OWNER_FILTERS[(OWNER_FILTERS.indexOf(state.ownerFilter) + 1) % OWNER_FILTERS.length];
+    try { localStorage.setItem("stv.owner.filter", state.ownerFilter); } catch (_) { /* private mode */ }
+    applyOwnerFilter();
+    window.dispatchEvent(new Event("stv:data"));
+  }
   function applyLayerVisibility() {
     const set = (id, on) => {
       if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", on ? "visible" : "none");
@@ -144,6 +166,9 @@
     set("hex-line", state.layers.hex);
     set("ac-dot", state.layers.aircraft);
     set("ac-deg", state.layers.aircraft);
+    set("sensor-pt", true);
+    set("sensor-lbl", true);
+    applyOwnerFilter();
     set("vs-dot", state.layers.vessels);
     set("rings-line", state.layers.rings);
     set("home-pt", state.layers.rings);
@@ -158,81 +183,33 @@
     document.getElementById("st-layers").textContent = "LAGER " + on.join(" ");
   }
 
-  /* ---- Aircraft silhouettes per type class (like ADSBexchange), drawn once on a canvas.
-     Dark fill + radar-colour outline; green = normal, orange = GNSS-degraded. ---- */
-  const AC_ICON_CLASSES = ["heavy", "jet", "bizjet", "prop", "heli", "glider", "uav", "mil", "ground", "unknown"];
-  const AC_ICON_STATES = { n: "#7cff6b", d: "#ff7a18" };
-  const AC_ICON_PX = 40;
-  function acIconPath(ctx, kind) {
-    // Shapes on a 40x40 box, nose up (north); MapLibre rotates by track.
-    const P = (pts) => { ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); };
-    switch (kind) {
-      case "heavy": // wide body, long swept wings, 4-engine feel
-        P([[20, 2], [22.5, 6], [23, 15], [38, 24], [38, 27], [23, 22], [22.5, 31], [28, 35], [28, 37.5], [20, 35.5], [12, 37.5], [12, 35], [17.5, 31], [17, 22], [2, 27], [2, 24], [17, 15], [17.5, 6]]);
-        break;
-      case "jet": // narrow body
-        P([[20, 3], [21.8, 7], [22, 15], [35, 23], [35, 25.5], [22, 21.5], [21.6, 30], [26, 33.5], [26, 35.5], [20, 34], [14, 35.5], [14, 33.5], [18.4, 30], [18, 21.5], [5, 25.5], [5, 23], [18, 15], [18.2, 7]]);
-        break;
-      case "bizjet": // small, rear engines, T-tail
-        P([[20, 5], [21.4, 9], [21.6, 17], [31, 23], [31, 25], [21.6, 22], [22.8, 27], [22.4, 30], [26, 33], [26, 34.5], [20, 33.5], [14, 34.5], [14, 33], [17.6, 30], [17.2, 27], [18.4, 22], [9, 25], [9, 23], [18.4, 17], [18.6, 9]]);
-        break;
-      case "prop": // straight wings
-        P([[20, 4], [21.5, 8], [21.5, 14], [36, 15], [36, 19], [21.5, 19.5], [21, 30], [26.5, 31], [26.5, 34], [20, 34], [13.5, 34], [13.5, 31], [19, 30], [18.5, 19.5], [4, 19], [4, 15], [18.5, 14], [18.5, 8]]);
-        break;
-      case "heli": // body + tail boom; rotor drawn as a separate stroke
-        ctx.beginPath();
-        ctx.ellipse(20, 17, 6, 8.5, 0, 0, Math.PI * 2);
-        ctx.moveTo(21.2, 24.5); ctx.lineTo(21, 36); ctx.lineTo(25, 37.5); ctx.lineTo(25, 39); ctx.lineTo(15, 39); ctx.lineTo(15, 37.5); ctx.lineTo(19, 36); ctx.lineTo(18.8, 24.5);
-        ctx.closePath();
-        break;
-      case "glider": // very long thin wings
-        P([[20, 6], [21, 9], [21, 16], [39, 17.5], [39, 19.5], [21, 19.5], [20.7, 31], [24, 32], [24, 33.5], [16, 33.5], [16, 32], [19.3, 31], [19, 19.5], [1, 19.5], [1, 17.5], [19, 16], [19, 9]]);
-        break;
-      case "uav": // X-frame drone
-        ctx.beginPath();
-        ctx.moveTo(20, 13); ctx.lineTo(27, 7); ctx.lineTo(30, 10); ctx.lineTo(24, 17); ctx.lineTo(24, 23); ctx.lineTo(30, 30);
-        ctx.lineTo(27, 33); ctx.lineTo(20, 27); ctx.lineTo(13, 33); ctx.lineTo(10, 30); ctx.lineTo(16, 23); ctx.lineTo(16, 17);
-        ctx.lineTo(10, 10); ctx.lineTo(13, 7); ctx.closePath();
-        break;
-      case "mil": // delta fighter
-        P([[20, 2], [21.6, 9], [22, 16], [34, 30], [34, 32.5], [22.5, 29], [23.5, 35], [20, 34], [16.5, 35], [17.5, 29], [6, 32.5], [6, 30], [18, 16], [18.4, 9]]);
-        break;
-      case "ground": // vehicle box
-        P([[14, 10], [26, 10], [26, 30], [14, 30]]);
-        break;
-      default: // unknown: diamond with a nose tick
-        P([[20, 6], [29, 20], [20, 34], [11, 20]]);
-    }
-  }
+  /* ---- Aircraft silhouettes per type class (vector shapes in acicons.js).
+     Each icon is rasterised once per size bucket at exactly its display size × screen density,
+     so MapLibre never scales a bitmap (no jagged or blurry edges at any zoom / on HiDPI).
+     Outline: green normal, orange GNSS-degraded; military / government have their own colours. ---- */
+  const ICONS = window.STV_ICONS;
+  const AC_ICON_CLASSES = ICONS.CLASSES;
+  const AC_SIZES = { s: 15, m: 21, l: 28 }; // css px per zoom bucket (degraded: +20 %)
+  const AC_ZOOM_STEPS = [6.5, 9.5];
   function addAircraftIcons() {
-    const dpr = 2;
+    const dpr = Math.max(2, Math.ceil(window.devicePixelRatio || 1));
     for (const kind of AC_ICON_CLASSES) {
-      for (const [st, color] of Object.entries(AC_ICON_STATES)) {
-        const c = document.createElement("canvas");
-        c.width = c.height = AC_ICON_PX * dpr;
-        const g = c.getContext("2d");
-        g.scale(dpr, dpr);
-        g.lineJoin = "round";
-        acIconPath(g, kind);
-        g.fillStyle = st === "d" ? "rgba(70,30,6,0.92)" : "rgba(10,28,14,0.92)";
-        g.fill();
-        g.strokeStyle = color;
-        g.lineWidth = 1.6;
-        g.stroke();
-        if (kind === "heli") {
-          g.beginPath();
-          g.moveTo(6, 6); g.lineTo(34, 28); g.moveTo(34, 6); g.lineTo(6, 28);
-          g.lineWidth = 1.4;
-          g.stroke();
+      for (const st of ["n", "d"]) {
+        for (const owner of ["civ", "mil", "gov"]) {
+          for (const [sz, base] of Object.entries(AC_SIZES)) {
+            const px = Math.round(base * (st === "d" ? 1.2 : 1));
+            const c = document.createElement("canvas");
+            c.width = c.height = px * dpr;
+            const g = c.getContext("2d");
+            ICONS.draw(g, kind, st, owner, px, dpr);
+            const name = `ac-${kind}-${st}-${owner}-${sz}`;
+            if (!map.hasImage(name)) map.addImage(name, { width: c.width, height: c.height, data: g.getImageData(0, 0, c.width, c.height).data }, { pixelRatio: dpr });
+          }
         }
-        const img = g.getImageData(0, 0, c.width, c.height);
-        const name = `ac-${kind}-${st}`;
-        if (!map.hasImage(name)) map.addImage(name, { width: c.width, height: c.height, data: img.data }, { pixelRatio: dpr });
       }
     }
   }
-  // "zoom" may only be the input of a top-level interpolate, so the degraded (larger) size is its own curve.
-  const acIconSize = (k) => ["interpolate", ["linear"], ["zoom"], 4, 0.32 * k, 7, 0.46 * k, 10, 0.62 * k, 13, 0.8 * k];
+  const acImage = (st, sz) => ["concat", "ac-", ["coalesce", ["get", "icon"], "unknown"], "-", st, "-", ["coalesce", ["get", "owner"], "civ"], "-", sz];
   function acSymbolLayer(id, state, extraFilter) {
     return {
       id,
@@ -240,8 +217,9 @@
       source: "aircraft",
       filter: extraFilter,
       layout: {
-        "icon-image": ["concat", "ac-", ["coalesce", ["get", "icon"], "unknown"], "-", state],
-        "icon-size": acIconSize(state === "d" ? 1.15 : 1),
+        // "zoom" only as the input of a top-level step: pick the bitmap drawn for that size
+        "icon-image": ["step", ["zoom"], acImage(state, "s"), AC_ZOOM_STEPS[0], acImage(state, "m"), AC_ZOOM_STEPS[1], acImage(state, "l")],
+        "icon-size": 1,
         "icon-rotate": ["coalesce", ["get", "track"], 0],
         "icon-rotation-alignment": "map",
         "icon-allow-overlap": true,
@@ -250,6 +228,32 @@
     };
   }
 
+  /* ---- Sensors (own receivers): own marker + name label, hover card ---- */
+  const SENSOR_COLOR = "#ffd84a";
+  function sensorSvgPath() { return "M20,4L34,32L6,32Z M20,14L20,26 M14,22L26,22"; } // mast in a triangle
+  function addSensorIcons() {
+    const dpr = Math.max(2, Math.ceil(window.devicePixelRatio || 1));
+    const px = 22;
+    const c = document.createElement("canvas");
+    c.width = c.height = px * dpr;
+    const g = c.getContext("2d");
+    g.setTransform((px * dpr) / 40, 0, 0, (px * dpr) / 40, 0, 0);
+    g.lineJoin = "round"; g.lineCap = "round";
+    g.fillStyle = "rgba(40,32,4,0.92)";
+    g.fill(new Path2D("M20,4L34,32L6,32Z"));
+    g.strokeStyle = SENSOR_COLOR; g.lineWidth = 2.6;
+    g.stroke(new Path2D(sensorSvgPath()));
+    if (!map.hasImage("sensor")) map.addImage("sensor", { width: c.width, height: c.height, data: g.getImageData(0, 0, c.width, c.height).data }, { pixelRatio: dpr });
+  }
+  function setSensors(list) {
+    state.sensors = list;
+    const fc = { type: "FeatureCollection", features: list.map((x) => ({
+      type: "Feature",
+      properties: { id: x.id, label: x.follows_home ? sensorTitle(x) : (x.name || sensorTitle(x)) },
+      geometry: { type: "Point", coordinates: [x.lon, x.lat] },
+    })) };
+    if (map.getSource("sensors")) map.getSource("sensors").setData(fc);
+  }
   map.on("load", () => {
     map.addSource("hexes", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
     map.addSource("aircraft", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
@@ -259,6 +263,7 @@
     map.addSource("vessels", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
     map.addSource("heat", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
     map.addSource("spoof", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+    map.addSource("sensors", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
 
     map.addLayer({
       id: "hex-fill",
@@ -314,6 +319,7 @@
       paint: { "circle-radius": 4, "circle-color": "#3dffc8", "circle-stroke-width": 1, "circle-stroke-color": "#070908" },
     });
     addAircraftIcons();
+    addSensorIcons();
     map.addLayer(acSymbolLayer("ac-dot", "n", ["!=", ["get", "degraded"], 1]));
     map.addLayer(acSymbolLayer("ac-deg", "d", ["==", ["get", "degraded"], 1]));
     map.addLayer({
@@ -321,6 +327,15 @@
       type: "circle",
       source: "vessels",
       paint: { "circle-radius": 3.2, "circle-color": "#4ad4e8", "circle-stroke-width": 0.5, "circle-stroke-color": "#070908" },
+    });
+    map.addLayer({
+      id: "sensor-pt", type: "symbol", source: "sensors",
+      layout: { "icon-image": "sensor", "icon-size": 1, "icon-allow-overlap": true, "icon-ignore-placement": true },
+    });
+    map.addLayer({
+      id: "sensor-lbl", type: "symbol", source: "sensors",
+      layout: { "text-field": ["get", "label"], "text-font": ["Noto Sans Regular"], "text-size": 11, "text-offset": [0, 1.5], "text-anchor": "top", "text-allow-overlap": true, "text-letter-spacing": 0.08 },
+      paint: { "text-color": SENSOR_COLOR, "text-halo-color": "#070908", "text-halo-width": 1.4 },
     });
     map.addLayer({
       id: "alert-pt",
@@ -531,15 +546,17 @@
   async function refresh() {
     if (state.playback.active) return;
     try {
-      const [st, hex, ac, vs, al, sp] = await Promise.all([
+      const [st, hex, ac, vs, al, sp, sn] = await Promise.all([
         fetch("/api/status").then((r) => r.json()),
         fetch("/api/hexes").then((r) => r.json()),
         fetch("/api/aircraft").then((r) => r.json()),
         fetch("/api/vessels").then((r) => r.json()),
         fetch("/api/alerts").then((r) => r.json()),
         fetch("/api/spoofing").then((r) => r.json()),
+        fetch("/api/sensors").then((r) => r.json()).catch(() => ({ sensors: [] })),
       ]);
       state.spoof = sp;
+      setSensors(sn.sensors || []);
       if (map.getSource("spoof")) map.getSource("spoof").setData({ type: "FeatureCollection", features: sp.features || [] });
       state.lastStatus = st;
       state.alerts = al.alerts || [];
@@ -587,6 +604,7 @@
     const p1 = st.counts?.p1 || 0;
     setText("st-alert", `LARM ${n}` + (p1 ? `  P1 ${p1}` : ""));
     setClass("st-alert", p1 ? "warn" : "");
+    if (typeof paintRx === "function") paintRx(st.receivers);
   }
 
   function renderAlerts() {
@@ -792,7 +810,7 @@
   }
 
   /* ---- Hover / tap info card for aircraft and vessels (painted on the shared tick) ---- */
-  const HOVER_LAYERS = ["ac-deg", "ac-dot", "vs-dot"];
+  const HOVER_LAYERS = ["sensor-pt", "ac-deg", "ac-dot", "vs-dot"];
   function pickFeature(point, tol) {
     const layers = HOVER_LAYERS.filter((id) => map.getLayer(id) && map.getLayoutProperty(id, "visibility") !== "none");
     if (!layers.length || !point) return null;
@@ -806,26 +824,36 @@
       if (d < bestD) { bestD = d; best = f; }
     }
     if (!best) return null;
+    if (best.layer.id === "sensor-pt") return { kind: "sn", key: String(best.properties.id) };
     const isVs = best.layer.id === "vs-dot";
     return { kind: isVs ? "vs" : "ac", key: String(isVs ? best.properties.mmsi : best.properties.icao) };
   }
   function hoverRecord(h) {
     if (!h) return null;
     if (h.kind === "ac") return state.aircraft.find((a) => String(a.icao) === h.key) || null;
+    if (h.kind === "sn") { const x = (state.sensors || []).find((y) => String(y.id) === h.key); return x ? { ...x, _lng: x.lon, _lat: x.lat } : null; }
     return state.vessels.find((v) => String(v.mmsi) === h.key) || null;
   }
   const fmtNum = (v, d = 0) => (v == null || v === "" || Number.isNaN(Number(v)) ? null : Number(v).toFixed(d));
   function row(k, v) {
     return v == null || v === "" ? "" : `<span>${k}</span><span>${escapeHtml(String(v))}</span>`;
   }
+  function sensorTitle(r) { return (r.family === "ais" ? "AIS-" : "ADS-B-") + TERMS.sensor; }
   function hoverHtml(h, r) {
+    if (h.kind === "sn") {
+      const st = r.receiving ? `TAR EMOT · ${r.targets} MÅL` : r.connected ? "ANSLUTEN, VÄNTAR PÅ DATA" : r.error ? "FEL: " + r.error : "ANSLUTER …";
+      const plats = r.follows_home ? `samma som ${TERMS.placeLc}` : (r.name || "egen");
+      return `<div class="hc-head"><span class="hc-tag sn">${TERMS.sensor}</span><span class="hc-title">${escapeHtml(r.follows_home ? sensorTitle(r) : (r.name || sensorTitle(r)))}</span></div>
+        <div class="hc-type">${escapeHtml(sensorTitle(r) + " · " + r.kind_label)}</div>
+        <div class="kv">${row("STATUS", st)}${row(TERMS.sensorPlace, plats)}${row("POSITION", `${fmtDeg(r.lat)} N ${fmtDeg(r.lon)} E`)}${row("ANTENNHÖJD", r.alt_m == null ? null : r.alt_m + " m")}${row("KÄLLA", r.target)}${row("MEDDELANDEN", r.messages)}</div>`;
+    }
     if (h.kind === "ac") {
       const title = r.flight || r.reg || (r.icao || "").toUpperCase();
       const alt = r.alt_baro == null ? null : Number(r.alt_baro) <= 0 ? "MARK" : `${Math.round(r.alt_baro)} ft`;
       const integ = r.nic == null && r.nac_p == null ? null : `${r.nic ?? "—"} / ${r.nac_p ?? "—"}`;
-      return `<div class="hc-head"><span class="hc-tag">FLYG</span><span class="hc-title">${escapeHtml(title)}</span>${r.degraded ? '<span class="hc-warn">GNSS-STÖRD</span>' : ""}</div>
+      return `<div class="hc-head"><span class="hc-tag ${r.owner && r.owner !== "civ" ? "own-" + r.owner : ""}">${r.owner === "mil" ? "MIL" : r.owner === "gov" ? "STAT" : "FLYG"}</span><span class="hc-title">${escapeHtml(title)}</span>${r.degraded ? '<span class="hc-warn">GNSS-STÖRD</span>' : ""}</div>
         <div class="hc-type">${escapeHtml(r.type_label || "Okänd typ")}</div>
-        <div class="kv">${row("REG", r.reg)}${row("ANROP", r.flight)}${row("OPERATÖR", r.operator)}${row("ICAO", (r.icao || "").toUpperCase())}${row("HÖJD", alt)}${row("FART", fmtNum(r.gs) && fmtNum(r.gs) + " kt")}${row("KURS", fmtNum(r.track) && fmtNum(r.track).padStart(3, "0") + "°")}${row("SQUAWK", r.squawk)}${row("NIC/NACP", integ)}${row("KÄLLA", r.source)}</div>`;
+        <div class="kv">${row("KATEGORI", r.owner_label)}${row("REG", r.reg)}${row("ANROP", r.flight)}${row("OPERATÖR", r.operator)}${row("ICAO", (r.icao || "").toUpperCase())}${row("HÖJD", alt)}${row("FART", fmtNum(r.gs) && fmtNum(r.gs) + " kt")}${row("KURS", fmtNum(r.track) && fmtNum(r.track).padStart(3, "0") + "°")}${row("SQUAWK", r.squawk)}${row("NIC/NACP", integ)}${row("KÄLLA", r.source)}</div>`;
     }
     const title = r.name || r.mmsi;
     return `<div class="hc-head"><span class="hc-tag vs">FARTYG</span><span class="hc-title">${escapeHtml(String(title))}</span></div>
@@ -895,8 +923,8 @@
     paintRingMode();
   }
   function paintRingMode() {
-    setText("st-ring", state.ringMode === "map" ? "RING KARTA" : "RING HEM");
-    setText("home-label-k", state.ringMode === "map" ? "MITT" : "HEM");
+    setText("st-ring", state.ringMode === "map" ? "RING KARTA" : "RING " + TERMS.place);
+    setText("home-label-k", state.ringMode === "map" ? "MITT" : TERMS.place);
     setText("home-label", state.ringMode === "map" ? "KARTA" : (home().name || "FOTSKAL").toUpperCase());
   }
   function ringTick() {
@@ -916,7 +944,7 @@
     updateRings();
   }
 
-  /* ---- SÄTT HEM: change home in the app (saved to config.yaml, applied at once) ---- */
+  /* ---- ANGE PEJLPLATS: change home (pejlplats) in the app (saved to config.yaml, applied at once) ---- */
   const homeDlg = document.getElementById("home-dlg");
   const ctxMenu = document.getElementById("ctx-menu");
   state.homeDlg = false;
@@ -964,7 +992,7 @@
     state.config = cfg;
     state.ringSig = "";
     paintRingMode();
-    setText("home-label", state.ringMode === "map" ? "KARTA" : (home().name || "HEM").toUpperCase());
+    setText("home-label", state.ringMode === "map" ? "KARTA" : (home().name || TERMS.place).toUpperCase());
     if (state.zoomKm === "region") updateRings(); else setRange(state.zoomKm, { jump: false });
     refresh();
   }
@@ -994,12 +1022,249 @@
     homeDlg.addEventListener("mousedown", (e) => { if (e.target === homeDlg) closeHomeDialog(); });
   }
 
-  // Right-click (mouse) or long-press (touch) on a map: small menu "SÄTT HEM HÄR".
+  /* ---- INSTÄLLNINGAR: AIS keys + optional own receivers (applied without restart) ---- */
+  const setDlg = document.getElementById("set-dlg");
+  state.setDlg = false;
+  const ORIGIN_TXT = { app: "SPARAD I APPEN", env: "FRÅN MILJÖVARIABEL", config: "FRÅN CONFIG.YAML", "": "SAKNAS" };
+  const RX_PORT = { beast: 30005, sbs: 30003, udp: 10110, tcp: 10110 };
+  function setSection(sel) { return setDlg ? setDlg.querySelector(sel) : null; }
+  function paintSettings(info) {
+    if (!setDlg || !info) return;
+    state.settingsInfo = info;
+    setText("set-keys-file", info.keys_file || "keys.json");
+    setText("set-path", TERMS.sensors + " sparas i " + (info.config_path || "config.yaml") + " · nycklar i " + (info.keys_file || "keys.json"));
+    const by = { aisstream: ["aisstream_key"], barentswatch: ["barentswatch_client_id", "barentswatch_client_secret"], aishub: ["aishub_username"] };
+    for (const [src, fields] of Object.entries(by)) {
+      const ks = fields.map((f) => (info.keys || {})[f] || {});
+      const set = ks.every((k) => k.set);
+      const origin = set ? (ks[0].origin || "") : "";
+      const el = setSection(`[data-state="${src}"]`);
+      if (el) { el.textContent = set ? ORIGIN_TXT[origin] || "SATT" : "SAKNAS"; el.className = "set-state " + (set ? "ok" : ""); }
+      const rm = setSection(`[data-src="${src}"] [data-kact="remove"]`);
+      if (rm) rm.disabled = !(set && origin === "app");
+    }
+    for (const fam of ["adsb", "ais"]) {
+      const cfg = (info.receivers || {})[fam] || {};
+      const sec = setSection(`[data-fam="${fam}"]`);
+      if (!sec) continue;
+      sec.querySelector('[data-rx="kind"]').value = cfg.kind || "av";
+      sec.querySelector('[data-rx="host"]').value = cfg.host || "127.0.0.1";
+      sec.querySelector('[data-rx="port"]').value = cfg.port || RX_PORT[cfg.kind] || "";
+      const u = sec.querySelector('[data-rx="url"]');
+      if (u) u.value = cfg.url || "";
+      sec.querySelector('[data-rx="position"]').value = cfg.position === "egen" ? "egen" : "hem";
+      const h = info.home || home();
+      sec.querySelector('[data-rx="name"]').value = cfg.position === "egen" ? (cfg.name || "") : "";
+      sec.querySelector('[data-rx="lat"]').value = cfg.position === "egen" ? fmtDeg(cfg.lat) : fmtDeg(h.lat);
+      sec.querySelector('[data-rx="lon"]').value = cfg.position === "egen" ? fmtDeg(cfg.lon) : fmtDeg(h.lon);
+      sec.querySelector('[data-rx="alt_m"]').value = cfg.alt_m == null ? "" : String(cfg.alt_m);
+      rxFields(sec);
+    }
+    paintRx(info.receiver_status);
+  }
+  function rxFields(sec) {
+    const kind = sec.querySelector('[data-rx="kind"]').value;
+    const own = sec.querySelector('[data-rx="position"]').value === "egen";
+    sec.querySelectorAll(".rx-on").forEach((el) => el.classList.toggle("hidden", kind === "av"));
+    sec.querySelectorAll(".rx-own").forEach((el) => el.classList.toggle("hidden", kind === "av" || !own));
+    const pn = sec.querySelector(".rx-pos-now");
+    if (pn) {
+      const h = (state.settingsInfo && state.settingsInfo.home) || home();
+      pn.textContent = kind === "av" ? "" : own ? `Egen ${TERMS.sensorPlaceLc} – referens för positionsavkodning och räckvidd.` : `Följer ${TERMS.placeDef}: ${(h.name || "").toUpperCase()} ${fmtDeg(h.lat)} N ${fmtDeg(h.lon)} E`;
+    }
+    sec.querySelectorAll(".rx-net").forEach((el) => el.classList.toggle("hidden", kind === "av" || kind === "json"));
+    sec.querySelectorAll(".rx-url").forEach((el) => el.classList.toggle("hidden", kind !== "json"));
+    const port = sec.querySelector('[data-rx="port"]');
+    if (port && RX_PORT[kind] && (!port.value || Object.values(RX_PORT).includes(Number(port.value)))) port.value = RX_PORT[kind];
+  }
+  function rxText(s) {
+    if (!s || !s.enabled) return "AV";
+    if (s.receiving) return `${s.label} · ${s.targets} MÅL`;
+    if (s.connected) return `${s.label} · ANSLUTEN, VÄNTAR`;
+    return `${s.label} · ${s.error ? "FEL" : "ANSLUTER"}`;
+  }
+  function paintRx(rs) {
+    const a = rs && rs.adsb, v = rs && rs.ais;
+    const on = (a && a.enabled) || (v && v.enabled);
+    let txt = TERMS.sensor + " AV", cls = "";
+    if (on) {
+      const part = (s, lbl) => (s && s.enabled ? `${lbl} ${s.receiving ? s.targets : s.connected ? "…" : "FEL"}` : null);
+      txt = TERMS.sensor + " " + [part(a, "ADS-B"), part(v, "AIS")].filter(Boolean).join(" · ");
+      const bad = [a, v].some((s) => s && s.enabled && !s.receiving && !s.connected);
+      const good = [a, v].some((s) => s && s.enabled && s.receiving);
+      cls = bad ? "bad" : good ? "ok" : "warn";
+    }
+    setText("st-rx", txt);
+    setClass("st-rx", cls);
+    for (const [fam, s] of [["adsb", a], ["ais", v]]) {
+      const el = setSection(`[data-rxstate="${fam}"]`);
+      if (el) { el.textContent = rxText(s); el.className = "set-state " + (s && s.receiving ? "ok" : s && s.enabled && s.error ? "bad" : ""); }
+      if (s && s.enabled && s.error && !s.receiving) {
+        const r = setSection(`[data-rxres="${fam}"]`);
+        if (r && !r.dataset.busy) r.textContent = "Senaste fel: " + s.error;
+      }
+    }
+  }
+  async function loadSettings() {
+    try { paintSettings(await (await fetch("/api/settings")).json()); } catch (err) { setText("set-err", "Kunde inte läsa inställningar: " + err); }
+  }
+  // Put a sensor's sensorplats in the dialog (from the map menu or KARTANS MITT); saved with SPARA.
+  function prefillSensor(fam, lat, lon) {
+    const sec = setSection(`[data-fam="${fam}"]`);
+    if (!sec) return;
+    sec.querySelector('[data-rx="position"]').value = "egen";
+    sec.querySelector('[data-rx="lat"]').value = fmtDeg(lat);
+    sec.querySelector('[data-rx="lon"]').value = fmtDeg(lon);
+    rxFields(sec);
+    sec.scrollIntoView({ block: "nearest" });
+    const res = sec.querySelector(".set-res");
+    if (sec.querySelector('[data-rx="kind"]').value === "av") resLine(res, null, `Välj typ av ${TERMS.sensorLc} och tryck SPARA ${TERMS.sensors}.`);
+    else resLine(res, null, `Ny ${TERMS.sensorPlaceLc} ifylld – tryck SPARA ${TERMS.sensors}.`);
+  }
+  async function openSettings(focus, prefill) {
+    if (!setDlg) return;
+    closeCtxMenu();
+    if (state.help) setHelpOpen(false);
+    setText("set-err", "");
+    setDlg.querySelectorAll("input[type=password]").forEach((el) => { el.value = ""; });
+    setDlg.querySelectorAll(".set-res").forEach((el) => { el.textContent = ""; el.className = "set-res"; });
+    state.setDlg = true;
+    setDlg.classList.remove("hidden");
+    setDlg.setAttribute("aria-hidden", "false");
+    await loadSettings();
+    if (prefill) prefillSensor(prefill.family, prefill.lat, prefill.lon);
+    else if (focus === "sensors") { const h = setSection('[data-fam="adsb"]'); if (h) { h.scrollIntoView({ block: "start" }); const k = h.querySelector('[data-rx="kind"]'); if (k) k.focus({ preventScroll: true }); } }
+    if (!prefill && focus !== "sensors") requestAnimationFrame(() => { const el = setDlg.querySelector("input"); if (el) el.focus(); });
+  }
+  // Right-click "ANGE SENSORPLATS HÄR": an active sensor moves at once (saved to config.yaml);
+  // a sensor that is off opens INSTÄLLNINGAR with the place filled in (choose type, save = new sensor).
+  async function sensorHere(fam, lat, lon) {
+    closeCtxMenu();
+    const active = (state.sensors || []).some((x) => x.family === fam);
+    if (!active) { openSettings("sensors", { family: fam, lat, lon }); return; }
+    try {
+      const cur = ((state.settingsInfo || {}).receivers || {})[fam] || {};
+      const j = await postJson("/api/settings/sensor-position", { family: fam, lat, lon, name: cur.position === "egen" ? cur.name : "" });
+      if (!j.ok) { toast(j.error || "Kunde inte spara " + TERMS.sensorPlaceLc); return; }
+      state.settingsInfo = j;
+      setSensors(j.sensors || []);
+      window.dispatchEvent(new Event("stv:data"));
+      toast(`${TERMS.sensorPlace} för ${fam === "ais" ? "AIS" : "ADS-B"}-${TERMS.sensorLc} satt: ${fmtDeg(lat)} N ${fmtDeg(lon)} E`);
+    } catch (err) { toast("Kunde inte nå servern: " + err); }
+  }
+  function toast(msg) {
+    let el = document.getElementById("stv-toast");
+    if (!el) { el = document.createElement("div"); el.id = "stv-toast"; el.className = "stv-toast"; el.setAttribute("role", "status"); document.body.appendChild(el); }
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(toast.t);
+    toast.t = setTimeout(() => el.classList.remove("show"), 3500);
+  }
+  function closeSettings() {
+    if (!setDlg) return;
+    state.setDlg = false;
+    setDlg.classList.add("hidden");
+    setDlg.setAttribute("aria-hidden", "true");
+    setDlg.querySelectorAll("input[type=password]").forEach((el) => { el.value = ""; });
+  }
+  async function postJson(url, body) {
+    const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    return r.json();
+  }
+  function keyValues(sec) {
+    const vals = {};
+    sec.querySelectorAll("input[data-field]").forEach((el) => { vals[el.dataset.field] = el.value.trim(); });
+    return vals;
+  }
+  function resLine(el, ok, txt) { if (!el) return; el.textContent = txt; el.className = "set-res " + (ok ? "ok" : ok === false ? "bad" : ""); }
+  async function keySourceAction(sec, act) {
+    const src = sec.dataset.src;
+    const res = sec.querySelector(".set-res");
+    try {
+      if (act === "test") {
+        resLine(res, null, "TESTAR …");
+        const j = await postJson("/api/settings/test-key", { source: src, values: keyValues(sec) });
+        resLine(res, !!j.ok, j.detail || (j.ok ? "OK" : "Misslyckades"));
+      } else if (act === "save") {
+        const vals = keyValues(sec);
+        if (Object.values(vals).some((v) => !v)) { resLine(res, false, "Fyll i alla fält först."); return; }
+        resLine(res, null, "SPARAR …");
+        const j = await postJson("/api/settings/keys", { source: src, values: vals });
+        if (!j.ok) { resLine(res, false, j.error || "Kunde inte spara."); return; }
+        sec.querySelectorAll("input[data-field]").forEach((el) => { el.value = ""; });
+        paintSettings(j);
+        resLine(res, true, "Sparad. Används från nästa hämtning – ingen omstart.");
+      } else if (act === "remove") {
+        resLine(res, null, "TAR BORT …");
+        const j = await postJson("/api/settings/keys", { source: src, remove: true });
+        if (!j.ok) { resLine(res, false, j.error || "Kunde inte ta bort."); return; }
+        paintSettings(j);
+        const k = ((j.keys || {})[Object.keys(keyValues(sec))[0]] || {});
+        resLine(res, true, k.set ? "Borttagen ur appen. OBS: en nyckel finns kvar via " + (k.origin === "env" ? "miljövariabeln " + k.env : "config.yaml") + "." : "Borttagen.");
+      }
+    } catch (err) { resLine(res, false, "Kunde inte nå servern: " + err); }
+  }
+  function rxInput(sec) {
+    const g = (k) => { const el = sec.querySelector(`[data-rx="${k}"]`); return el ? el.value.trim() : ""; };
+    const own = g("position") === "egen";
+    return {
+      kind: g("kind"), host: g("host") || "127.0.0.1", port: Number(g("port")) || 0, url: g("url"),
+      position: own ? "egen" : "hem", name: own ? g("name") : "",
+      lat: own ? g("lat").replace(",", ".") : null, lon: own ? g("lon").replace(",", ".") : null,
+      alt_m: g("alt_m").replace(",", ".") || null,
+    };
+  }
+  async function testRx(sec) {
+    const fam = sec.dataset.fam;
+    const res = sec.querySelector(".set-res");
+    res.dataset.busy = "1";
+    resLine(res, null, "TESTAR ANSLUTNING (upp till 6 s) …");
+    try {
+      const j = await postJson("/api/settings/test-receiver", { family: fam, input: rxInput(sec) });
+      resLine(res, !!j.ok, j.detail || (j.ok ? "OK" : "Misslyckades"));
+    } catch (err) { resLine(res, false, "Kunde inte nå servern: " + err); }
+    delete res.dataset.busy;
+  }
+  async function saveRx(e) {
+    if (e) e.preventDefault();
+    setText("set-err", "SPARAR …");
+    try {
+      const j = await postJson("/api/settings/receivers", { adsb: rxInput(setSection('[data-fam="adsb"]')), ais: rxInput(setSection('[data-fam="ais"]')) });
+      if (!j.ok) { setText("set-err", j.error || "Kunde inte spara."); return; }
+      paintSettings(j);
+      setText("set-err", TERMS.sensors + " sparade och startade – ingen omstart behövs.");
+    } catch (err) { setText("set-err", "Kunde inte nå servern: " + err); }
+  }
+  if (setDlg) {
+    document.getElementById("set-form").addEventListener("submit", saveRx);
+    document.getElementById("set-close").addEventListener("click", closeSettings);
+    document.getElementById("set-cancel").addEventListener("click", closeSettings);
+    const sb = document.getElementById("settings-btn");
+    if (sb) sb.addEventListener("click", openSettings);
+    setDlg.querySelectorAll("[data-kact]").forEach((b) => b.addEventListener("click", () => keySourceAction(b.closest(".set-src"), b.dataset.kact)));
+    setDlg.querySelectorAll('[data-ract="test"]').forEach((b) => b.addEventListener("click", () => testRx(b.closest(".set-src"))));
+    setDlg.querySelectorAll('[data-ract="center"]').forEach((b) => b.addEventListener("click", () => {
+      const c = state.view === "alt" && window.STVAlt && window.STVAlt.getMap() ? window.STVAlt.getMap().getCenter() : map.getCenter();
+      prefillSensor(b.closest(".set-src").dataset.fam, c.lat, c.lng);
+    }));
+    setDlg.querySelectorAll('[data-rx="kind"], [data-rx="position"]').forEach((s) => s.addEventListener("change", () => rxFields(s.closest(".set-src"))));
+    setDlg.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeSettings(); }
+    });
+    setDlg.addEventListener("mousedown", (e) => { if (e.target === setDlg) closeSettings(); });
+  }
+
+  // Right-click (mouse) or long-press (touch) on a map: small menu "ANGE PEJLPLATS HÄR" + "ANGE SENSORPLATS HÄR".
   let ctxAt = null;
   function openCtxMenu(clientX, clientY, lat, lon) {
     if (!ctxMenu) return;
     ctxAt = { lat, lon };
     setText("ctx-coord", `${fmtDeg(lat)} N  ${fmtDeg(lon)} E`);
+    ctxMenu.querySelectorAll("[data-ctx-sensor]").forEach((b) => {
+      const fam = b.dataset.ctxSensor;
+      const on = (state.sensors || []).some((x) => x.family === fam);
+      b.textContent = `ANGE ${TERMS.sensorPlace} HÄR: ${fam === "ais" ? "AIS" : "ADS-B"}` + (on ? "" : " (NY)");
+    });
     ctxMenu.classList.remove("hidden");
     const w = ctxMenu.offsetWidth || 200, h = ctxMenu.offsetHeight || 60;
     const x = Math.min(clientX, window.innerWidth - w - 6), y = Math.min(clientY, window.innerHeight - h - 6);
@@ -1010,6 +1275,7 @@
   function closeCtxMenu() { if (ctxMenu) ctxMenu.classList.add("hidden"); }
   if (ctxMenu) {
     ctxMenu.querySelector('[data-ctx="home-here"]').addEventListener("click", () => { if (ctxAt) openHomeDialog({ name: "", lat: ctxAt.lat, lon: ctxAt.lon }); });
+    ctxMenu.querySelectorAll("[data-ctx-sensor]").forEach((b) => b.addEventListener("click", () => { if (ctxAt) sensorHere(b.dataset.ctxSensor, ctxAt.lat, ctxAt.lon); }));
     ctxMenu.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); closeCtxMenu(); } });
     window.addEventListener("mousedown", (e) => { if (!ctxMenu.contains(e.target)) closeCtxMenu(); }, true);
   }
@@ -1126,6 +1392,9 @@
     "export-kml": () => exportNow(true),
     "help": () => toggleHelp(),
     "controls": () => setControlsOpen(!state.controls),
+    "settings": () => (state.setDlg ? closeSettings() : openSettings()),
+    "sensors": () => openSettings("sensors"),
+    "owner-filter": () => cycleOwnerFilter(),
   };
   const PB_ONLY = new Set(["pb-play", "pb-back1", "pb-fwd1", "pb-back10", "pb-fwd10", "pb-first", "pb-last", "pb-speed"]);
   function runAction(id) {
@@ -1147,7 +1416,7 @@
     "q": "layer-aircraft", "f": "layer-vessels", "x": "layer-hex", "r": "layer-rings",
     "g": "layer-grid", "l": "layer-alerts", "p": "layer-spoof", "k": "layer-heat",
     "Enter": "alert-detail", "Escape": "alert-close", "Tab": "alert-next",
-    "y": "pb-toggle", "t": "trend", "e": "export-geojson", "i": "ingest", "b": "controls", "?": "help",
+    "y": "pb-toggle", "t": "trend", "e": "export-geojson", "i": "ingest", "b": "controls", "o": "settings", "j": "owner-filter", "?": "help",
   };
   const PB_KEYMAP = {
     " ": "pb-play", "Spacebar": "pb-play", ",": "pb-back1", ".": "pb-fwd1", "[": "pb-back10", "]": "pb-fwd10",
@@ -1170,7 +1439,12 @@
   const NO_PREVENT = new Set(["zoom-1", "zoom-2", "zoom-3", "zoom-4", "zoom-5", "zoom-6", "zoom-region", "zoom-in", "zoom-out", "home", "alert-detail", "alert-close"]);
 
   window.addEventListener("keydown", (e) => {
-    if (state.homeDlg) return; // the SÄTT HEM dialog handles its own keys (Esc, Enter)
+    if (state.homeDlg || state.setDlg) {
+      // the ANGE PEJLPLATS / INSTÄLLNINGAR dialogs handle their own keys; Esc closes them even
+      // when focus is outside the card (e.g. opened via SENSORER, which scrolls instead of focusing)
+      if (e.key === "Escape" && !e.defaultPrevented) { e.preventDefault(); if (state.setDlg) closeSettings(); else closeHomeDialog(); }
+      return;
+    }
     if (e.target && ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName) && e.target.type !== "range" && !state.help) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key;
@@ -1292,8 +1566,8 @@
     });
     setText("ctl-play-label", state.playback.playing ? "PAUSA" : "SPELA");
     setText("ctl-speed-label", "HAST " + state.playback.speed + "×");
-    setText("ctl-ring-label", state.ringMode === "map" ? "RINGCENTRUM: KARTA" : "RINGCENTRUM: HEM");
-    setText("ctl-home-label", "SÄTT HEM (NU: " + String(home().name || "").toUpperCase() + ")");
+    setText("ctl-ring-label", state.ringMode === "map" ? "RINGCENTRUM: KARTA" : "RINGCENTRUM: " + TERMS.place);
+    setText("ctl-home-label", "ANGE " + TERMS.place + " (NU: " + String(home().name || "").toUpperCase() + ")");
   }
   if (ctlEl) {
     ctlEl.addEventListener("click", (e) => {
@@ -1504,6 +1778,6 @@
     if (window.STVAlt) window.STVAlt.resize();
   });
 
-  window.STV = { VIEWS, VIEW_LABEL, map, state, home, setView, cycleView, setRange, ACTIONS, runAction, setControlsOpen, hoverHtml, setRingMode, regionView, openHomeDialog, openCtxMenu };
+  window.STV = { VIEWS, VIEW_LABEL, map, state, home, setView, cycleView, setRange, ACTIONS, runAction, setControlsOpen, hoverHtml, setRingMode, regionView, openHomeDialog, openCtxMenu, openSettings, closeSettings, sensorHere, ownerPass, cycleOwnerFilter, setSensors };
   window.dispatchEvent(new Event("stv:ready"));
 })();

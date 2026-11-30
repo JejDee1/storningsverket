@@ -69,10 +69,9 @@ def test_enrich_adds_labels():
 
 
 def test_frontend_icon_classes_match_backend():
-    js = (STATIC / "app.js").read_text(encoding="utf-8")
-    m = re.search(r"AC_ICON_CLASSES\s*=\s*\[([^\]]*)\]", js)
-    assert m, "AC_ICON_CLASSES missing in app.js"
-    front = re.findall(r"\"([a-z]+)\"", m.group(1))
+    js = (STATIC / "acicons.js").read_text(encoding="utf-8")
+    block = js.split("const SHAPES = {", 1)[1].split("};", 1)[0]
+    front = re.findall(r"^\s{4}([a-z]+):", block, re.M)
     assert set(front) == set(lookup.ICON_CLASSES)
     html = (STATIC / "index.html").read_text(encoding="utf-8")
     assert "Flygplanssymboler" in html

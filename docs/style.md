@@ -14,7 +14,7 @@ Dashboarden är en civil, mörk lägesbild inspirerad av *allmänna* nattoperat�
 | `--panel-edge` | `#1A2620` | Panelkanter |
 | `--line` | `#1E3A28` | Inre avdelare |
 | `--grid` | `rgba(80, 200, 140, 0.16)` | Tunt rutnät över kartan |
-| `--cyan` | `#3DFFC8` | Primär accent, svepline, hemposition, rubriker |
+| `--cyan` | `#3DFFC8` | Primär accent, svepline, pejlplats, rubriker |
 | `--green` | `#7CFF6B` | Friska luftfartyg, feed OK |
 | `--green-dim` | `#2A6B3A` | Grön hex-kontur |
 | `--amber` | `#F5A623` | P2, varning, räknare |
@@ -39,7 +39,7 @@ Kartstil: egen MapLibre-stil mot OpenFreeMap vektorkakor (`https://tiles.openfre
 
 - **Top-HUD:** systemsignal till vänster, UTC + europeisk/Stockholm-lokal tid till höger.
 - **Larmlista:** prioritet P1/P2/P3, vänsterkant i prioritetens färg, ingen blink eller strobe. P1 tar starkare kontrast och tjockare kant.
-- **Kartyta:** mörk bas, avståndsringar runt hemposition, ev. svepline, tunt kors i bildcentrum.
+- **Kartyta:** mörk bas, avståndsringar runt pejlplatsen, ev. svepline, tunt kors i bildcentrum.
 - **Måldata-panel:** nyckel/värde i monovidd, MGRS, bäring och avstånd från hem.
 - **Statusrad (alltid synlig):** feedhälsa, senaste uppdatering, antal luftfartyg, degraderade, larm, aktiva lager.
 - **Hörnavläsningar:** pekarens lat/lon + MGRS (nedre vänster); hem, bäring, avstånd (nedre höger).
@@ -95,7 +95,7 @@ Statusraden har fått `XS` (korsvalidering överens/jämförda), `SANNOLIKHET` (
 
 - **Infokort (hovring/tryck).** Samma kort i C2, RUTNÄT och DELAD: mörk panel, 1 px grön kant, rubrikrad med etikett FLYG (grön) eller FARTYG (cyan) och anrop/namn, typrad i bärnsten, därefter nyckel/värde-rader i versaler (REG, ANROP, OPERATÖR, HÖJD, FART, KURS, SQUAWK, NIC/NACP, KÄLLA respektive MMSI, FLAGGA, ANROP, IMO, FART, KURS, DESTINATION). Kortet målas på den gemensamma 100 ms-ticken och skrivs bara om när innehåll eller läge ändras – inget flimmer. Det vänds åt vänster/uppåt vid kanten. Tryck eller klick låser kortet; `Esc` eller tryck på tom karta stänger.
 - **Flygplanssymboler.** Siluetter per klass (tungt, jet, affärsjet, propeller, helikopter, segel, UAV, militärt, markfordon, okänt), mörk fyllning och grön kontur (#7cff6b), orange kontur och 15 % större vid GNSS-degradering (#ff7a18). Roteras efter kurs. Spoofing (rosa ring) och P1-markörer ritas ovanpå.
-- **Ringcentrum.** `C` växlar HEM (Fotskäl) / KARTA (kartans mitt). Ringar, svep och BRG/RNG följer valet; hemmarkören står kvar. Statusraden visar RING HEM / RING KARTA.
+- **Ringcentrum.** `C` växlar PEJLPLATS (fast på pejlplats, standard Fotskäl) / KARTA (kartans mitt). Ringar, svep och BRG/RNG följer valet; pejlplatsmarkören står kvar. Statusraden visar RING PEJLPLATS / RING KARTA.
 - **Zoom 500 km och REGION.** `6` och `7`; REGION passar in hela `coverage.bbox`.
 - **Logotyp.** Den vita monokroma ordbilden (symbol + ”Störningsverket PEJL m/26”) i topplistens vänstra hörn och i hjälprutans rubrik (från v0.3.1). Logotypens blå/gula används bara som liten accent; radarpaletten och det enda typsnittet gäller i övrigt. Se [brand.md](brand.md).
 - Teckensnittet saknar pilsymboler och U+2212; skriv ord och vanligt minustecken.
@@ -110,11 +110,11 @@ Kartorna (`#map` för C2 och `#alt-map` för RUTNÄT) och deras paneler är egna
 | Tidslinje (uppspelning) | `--z-hud` 100 |
 | REGLAGE | `--z-reglage` 1500 |
 | Kartmeny (högerklick) | `--z-ctx` 1600 |
-| Dialoger (SÄTT HEM) | `--z-dialog` 1700 |
+| Dialoger (ANGE PEJLPLATS, INSTÄLLNINGAR) | `--z-dialog` 1700 |
 | Hjälp och trendpanel | `--z-help` 1800 |
 
 `scripts/check_stacking.py` öppnar varje överlägg i varje vy i en riktig webbläsare och kontrollerar med `document.elementFromPoint` att det ligger överst. Det körs också i testsviten.
 
-## SÄTT HEM-dialogen
+## ANGE PEJLPLATS-dialogen
 
 Liten mörk ruta med cyan kant: NAMN, LATITUD och LONGITUD (tabellsiffror), knapparna KARTANS MITT, ÅTERSTÄLL: FOTSKÄL, AVBRYT och SPARA (Enter). Esc stänger. Fel visas i bärnsten under fälten, och sökvägen till `config.yaml` står längst ner.
