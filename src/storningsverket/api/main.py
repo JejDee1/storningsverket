@@ -404,6 +404,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             conn.close()
         return {"notams": notams, "correlations": correlate(notams, hexes)}
 
+
+    @app.get("/api/ew")
+    def api_ew() -> dict[str, Any]:
+        from storningsverket.infer.ew import classify_ew
+
+        conn = connect(settings.db_path)
+        try:
+            aircraft = latest_observations(conn)
+        finally:
+            conn.close()
+        return classify_ew(aircraft)
+
     register_gnss_routes(app, settings)
 
 

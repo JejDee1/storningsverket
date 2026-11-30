@@ -75,3 +75,10 @@ Vad vi *kan* säga, med låg till måttlig konfidens:
 - Hög NIC tillsammans med orimlig positionsgeometri klassas `spoofing_like`, **utan bandetikett**. Spoofing är en signaturfråga, inte en bandmätning (se avsnitt 4).
 
 Implementation: `storningsverket.infer.bands.infer_bands`, `GET /api/bands`. Formeln är heuristisk och dokumenterad i koden; den ska inte citeras som om den stod i Liu eller Schäfer.
+
+
+## 9. EW-signatur / störarklass (grov)
+
+`GET /api/ew` sätter en **grov etikett** på den aktuella ADS-B-snapshoten: `wide_area_degradation`, `intermittent`, `spoof_like`, `sparse_degradation`, `nominal` eller `insufficient_data`. Konfidensen är medvetet låg (tak 0,55).
+
+Det är *inte* en identifiering av sändartyp, vågform eller typbeteckning, och koden beskriver inte hur en störsändare byggs. Etiketterna följer mönster som diskuteras i avsnitt 1–4: samtidig NIC-sänkning med rimliga spår (jamming-liknande i ADS-B), upprepade övergångar (intermittent / randzon), respektive hög NIC med inkonsistent geometri (spoofing-liknande).
