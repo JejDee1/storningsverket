@@ -1,6 +1,6 @@
 ﻿#define MyAppName "Störningsverket – Pejl m/26"
 #ifndef MyAppVersion
-#define MyAppVersion "0.1.0"
+#define MyAppVersion "0.2.0"
 #endif
 #define MyAppPublisher "JejDee1"
 #define MyAppURL "https://github.com/JejDee1/storningsverket"

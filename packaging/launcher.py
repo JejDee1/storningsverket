@@ -300,8 +300,19 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+# Subcommands forwarded to `storningsverket` (e.g. `StorningsverketPejl.exe report`).
+PASS_THROUGH = {"report", "notify-test", "ingest-adsb", "ingest-ais", "localize", "import-notam"}
+
+
 def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(sys.argv[1:] if argv is None else argv)
+    argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] in PASS_THROUGH:
+        paths = prepare_user_dirs()
+        apply_runtime_env(paths)
+        from storningsverket.cli import main as cli_main
+
+        return int(cli_main(list(argv)) or 0)
+    args = build_parser().parse_args(argv)
     paths = prepare_user_dirs()
     apply_runtime_env(paths)
     logger = setup_logging(paths["logs"] / "storningsverket.log")

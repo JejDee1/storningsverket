@@ -177,3 +177,17 @@ def test_example_config_lists_free_adsb_sources():
     lol = block.index("adsb.lol")
     live = block.index("airplanes.live")
     assert fi < lol < live
+
+
+def test_launcher_forwards_report_subcommand(tmp_path, monkeypatch):
+    import importlib.util
+    from pathlib import Path as _P
+
+    spec = importlib.util.spec_from_file_location("stv_launcher_fwd", _P(__file__).resolve().parents[1] / "packaging" / "launcher.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    monkeypatch.setattr(mod, "user_data_root", lambda: tmp_path / "Storningsverket")
+    monkeypatch.chdir(tmp_path)
+    assert "report" in mod.PASS_THROUGH and "notify-test" in mod.PASS_THROUGH
+    assert mod.main(["report", "--date", "2026-01-01"]) == 0
+    assert (tmp_path / "Storningsverket" / "data" / "reports" / "2026-01-01" / "rapport-2026-01-01.json").is_file()

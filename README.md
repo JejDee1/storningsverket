@@ -10,13 +10,13 @@ Allt är avsett att köras på **en vanlig Windows-PC** (t.ex. i Fotskäl), med 
 
 Du behöver **inte** installera Python eller Inno Setup. Hämta den färdiga Windows-versionen från [senaste utgåvan](https://github.com/JejDee1/storningsverket/releases/latest):
 
-1. Ladda ner **StorningsverketPejl-Setup-0.1.0.exe**.
+1. Ladda ner **StorningsverketPejl-Setup-0.2.0.exe**.
 2. Dubbelklicka på filen. Om Windows SmartScreen varnar: välj *Mer information* och sedan *Kör ändå*.
 3. Installera (ingen administratör behövs). Starta **Störningsverket – Pejl m/26** från Start-menyn.
 4. Instrumentpanelen öppnas på [http://127.0.0.1:8000](http://127.0.0.1:8000).
 5. Konfiguration, databas och loggar ligger i `%LOCALAPPDATA%\Storningsverket`.
 
-Som alternativ finns den portabla zip-filen **StorningsverketPejl-portable-0.1.0.zip**. Packa upp hela mappen och dubbelklicka på `StorningsverketPejl.exe` — exe-filen fungerar inte ensam utan katalogen `_internal`.
+Som alternativ finns den portabla zip-filen **StorningsverketPejl-portable-0.2.0.zip**. Packa upp hela mappen och dubbelklicka på `StorningsverketPejl.exe` — exe-filen fungerar inte ensam utan katalogen `_internal`.
 
 Utvecklare som vill bygga från källkod: se [docs/windows-installer.md](docs/windows-installer.md).
 
@@ -82,18 +82,34 @@ Mörk C2-/radar-yta, tangentbordsstyrd. `1`–`5` zoomar 5/20/50/100/200 km runt
 
 **Vyväxling:** en segmenterad kontroll i mitten av topplisten (C2 / RUTNÄT / DELAD) och tangenten `V` stegar mellan lägena. C2 är den militärinspirerade radarytan (ringar, H3-hex, NIC-flaggade luftfartyg). RUTNÄT är den alternativa Leaflet-vyn portad från ara-klone (Arvidssons / gpsjam-modell: rektangulärt rutnät, flygplanssilhuetter, tidsfönster). DELAD visar båda sida vid sida med synkad mitt och zoom. `F` växlar AIS-fartygslagret i C2-vyn.
 
+### Nytt i v0.2 (bortom ARA)
+
+| Funktion | Kort | Tangent | Dokument |
+| --- | --- | --- | --- |
+| Spoofing-detektion | Separat från störning: positionshopp, omöjlig fart, NIC OK men inkonsekvent position, cirkelmönster, flera flygplan på samma falska position. Egen larmklass och rosa kartlager. | `P` | [docs/spoofing.md](docs/spoofing.md) |
+| Inlärd NIC-baslinje | Per transponder (ICAO) och flygplanstyp i SQLite. Flaggar bara avvikelser; fast NIC &lt; 7 tills baslinjen är mogen. | — | [docs/confidence.md](docs/confidence.md) |
+| Korsvalidering | Samma flygplan i adsb.fi och adsb.lol (urval, under adsb.lol:s dygnstak). Oense larm dämpas, konfidensen viktas. Statusrad `XS`. | — | [docs/confidence.md](docs/confidence.md) |
+| Sannolikhetskarta | Störkällans position som sannolikhet per 10 km-ruta i stället för en punkt; 50/90 %-yta i statusraden. | `K`, `Shift+K` | [docs/papers.md](docs/papers.md) |
+| Uppspelning | Historik ur SQLite med tidslinje, spela/pausa, steg och 1×/10×/60×. | `Y`, mellanslag, `,` `.` `[` `]` `Home` `End` `M` | [docs/style.md](docs/style.md) |
+| Windows-notiser | P1-larm inom vald radie (standard 100 km) runt Fotskäl, även med panelen stängd. `stv notify-test` testar. | — | [docs/notifications.md](docs/notifications.md) |
+| AIS västkusten | aisstream.io (gratis nyckel) för Skagerrak, Kattegatt och västkusten. Nyckeln läggs i miljövariabeln `AISSTREAM_API_KEY` eller i din lokala config — aldrig i repot. | — | [docs/ais.md](docs/ais.md) |
+| Öppen dagsrapport | GeoJSON, CSV, svensk sammanfattning och Bluesky-text (≤ 300 tecken) i `data/reports/`. Postas inte automatiskt. `stv report`. | — | [docs/daily-report.md](docs/daily-report.md) |
+
 Se [docs/style.md](docs/style.md), [docs/forsvarsmakten-ui.md](docs/forsvarsmakten-ui.md) och [docs/architecture.md](docs/architecture.md).
 
 ## Design och källor
 
 - [docs/adsb-architecture.md](docs/adsb-architecture.md) — ADS-B-pipeline, NIC/NACp, H3, lagring
-- [docs/ais.md](docs/ais.md) — AIS från Digitraffic, Kystverket och valfri aisstream.io
+- [docs/ais.md](docs/ais.md) — AIS från Digitraffic, Kystverket och aisstream.io (västkusten, gratis nyckel)
 - [docs/papers.md](docs/papers.md) — artiklar, lokalisering, rättelser och syntetisk validering
 - [docs/notam.md](docs/notam.md) — NOTAM-import och korrelation
-- [docs/confidence.md](docs/confidence.md) — konfidensformel 0–1
+- [docs/confidence.md](docs/confidence.md) — konfidensformel 0–1, NIC-baslinje och korsvalidering
+- [docs/spoofing.md](docs/spoofing.md) — spoofing-detektion, skild från störning
+- [docs/notifications.md](docs/notifications.md) — Windows-notiser för P1-larm
+- [docs/daily-report.md](docs/daily-report.md) — öppen dagsrapport
 - [docs/architecture.md](docs/architecture.md) — runtime-val (ingen MuCore), Windows-drift, modulgränser
 
-Flaggning: NIC &lt; 7 eller NACp &lt; 8 räknas som degraderat när fältet finns. MLAT- och TIS-B-positioner exkluderas. Luftfartyg som aldrig rapporterar NIC räknas inte som vare sig bra eller dåliga. Hex-aggregering följer GPSJAM-formeln `100 * max(0, n_bad - 1) / (n_good + n_bad)`.
+Flaggning: NIC under den inlärda baslinjen (högst den fasta gränsen 7) eller NACp &lt; 8 räknas som degraderat när fältet finns; utan mogen baslinje gäller NIC &lt; 7. MLAT- och TIS-B-positioner exkluderas. Luftfartyg som aldrig rapporterar NIC räknas inte som vare sig bra eller dåliga. Hex-aggregering följer GPSJAM-formeln `100 * max(0, n_bad - 1) / (n_good + n_bad)`.
 
 ## CI (GitHub Actions)
 
@@ -119,3 +135,5 @@ Install Python 3.11+ from python.org (add to PATH), then `.\scripts\start.ps1`. 
 Default home position for range rings is Fotskäl (57.70 N, 12.40 E), configurable in `config.yaml`. Data lives in `data/stv.sqlite`.
 
 **No SDR / HackRF / RTL-SDR / IQ input.** The stack is Python, FastAPI, SQLite, MapLibre and free map tiles (OpenFreeMap). Interfaces between ingest, inference, storage, API and UI are kept modular. The dashboard switches between the C2 radar view, an alternate gpsjam/Arvidsson-style Leaflet grid view (ported from ara-klone), and a synced side-by-side compare mode — `V` or the C2 / RUTNÄT / DELAD control in the top bar. `F` toggles the AIS vessel layer.
+
+v0.2 adds: spoofing detection kept separate from jamming (`P`), a learned per-airframe/per-type NIC baseline, adsb.fi ↔ adsb.lol cross-source validation feeding the confidence score, a jammer probability heatmap (`K`), timeline playback from SQLite (`Y`), Windows toast notifications for P1 alerts near home, aisstream.io west-coast AIS (free key via `AISSTREAM_API_KEY`, never committed), and an open daily report (GeoJSON/CSV/Swedish summary/≤300-char Bluesky draft, never auto-posted).
