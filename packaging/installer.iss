@@ -69,6 +69,8 @@ Source: "icon.ico"; DestDir: "{app}"; Flags: ignoreversion
 ; Remove the broken shortcut folders created by v0.3.0 and earlier (see MyShortcutName).
 Type: files; Name: "{autodesktop}\{#OldShortcutDir}\26.lnk"
 Type: dirifempty; Name: "{autodesktop}\{#OldShortcutDir}"
+; Clear the old program files on upgrade so no stale libraries (e.g. *-0.3.1.dist-info) remain.
+Type: filesandordirs; Name: "{app}\_internal"
 Type: files; Name: "{autoprograms}\{#OldShortcutDir}\26.lnk"
 Type: dirifempty; Name: "{autoprograms}\{#OldShortcutDir}"
 
