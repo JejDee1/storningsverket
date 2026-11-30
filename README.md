@@ -70,6 +70,10 @@ Se [docs/style.md](docs/style.md), [docs/forsvarsmakten-ui.md](docs/forsvarsmakt
 
 Flaggning: NIC &lt; 7 eller NACp &lt; 8 räknas som degraderat när fältet finns. MLAT- och TIS-B-positioner exkluderas. Luftfartyg som aldrig rapporterar NIC räknas inte som vare sig bra eller dåliga. Hex-aggregering följer GPSJAM-formeln `100 * max(0, n_bad - 1) / (n_good + n_bad)`.
 
+## CI (GitHub Actions)
+
+En fri CI-workflow ligger som mall i [docs/github-actions-ci.yml](docs/github-actions-ci.yml). Den kunde inte checkas in under `.github/workflows/` med den OAuth-token som användes vid första pushen (saknar `workflow`-scope). Kopiera filen till `.github/workflows/ci.yml` i GitHub-gränssnittet, eller pusha den efter att repot har `workflow`-behörighet.
+
 ## Tester
 
 ```powershell
