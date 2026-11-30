@@ -28,7 +28,7 @@ ara-clone = "ara_clone.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-ara_clone = ["static/*"]
+ara_clone = ["static/**/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

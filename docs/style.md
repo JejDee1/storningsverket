@@ -29,9 +29,11 @@ Kartstil: egen MapLibre-stil mot OpenFreeMap vektorkakor (`https://tiles.openfre
 
 ## Typografi
 
-- **IBM Plex Mono** (SIL Open Font License), via Google Fonts, med fallback `ui-monospace`, Cascadia Mono, Consolas.
-- Vikt 400 löptext, 500–600 rubriker och anropssignal.
-- Ingen variabeldisplay-font, inga seriffer, inga ikonfontar som låtsas vara truppslag.
+- **Ett enda typsnitt:** IBM Plex Mono (SIL Open Font License), självhostat som `static/fonts/*.woff`. Ingen Google Fonts-laddning, ingen andra typfamilj i UI eller kartetiketter (`font-display: block` så att typen inte “hoppar”).
+- Tabular numerals överallt: `font-variant-numeric: tabular-nums` och `font-feature-settings: "tnum" 1` på `html` och alla avläsningar (klocka, statusrad, koordinater, MGRS, bäring, avstånd, larmmeta).
+- Vikt 400 löptext, 600 rubriker och anropssignal.
+- Antialiasing: `-webkit-font-smoothing: antialiased`, `-moz-osx-font-smoothing: grayscale`, `text-rendering: geometricPrecision`, MapLibre `antialias: true`, svepline-canvas i devicePixelRatio med `imageSmoothingEnabled`.
+- **En gemensam tick** (100 ms / 10 Hz) målar alla avläsningar (UTC, lokal tid, pekarkoordinater, statusrad). DOM skrivs bara när texten faktiskt ändrats, så siffror inte flimrar. Datapoll (8 s) uppdaterar state; larmlistan byggs om bara när innehållet ändrats.
 
 ## Komponenter
 

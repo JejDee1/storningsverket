@@ -16,17 +16,47 @@
   --text: #d4e8d6;
   --text-dim: #6a8a72;
   --danger: #e85d4c;
-  --font: "IBM Plex Mono", ui-monospace, "Cascadia Mono", "Consolas", monospace;
+  --font: "IBM Plex Mono", monospace;
+}
+
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("/static/fonts/IBMPlexMono-Regular.woff") format("woff");
+  font-weight: 400;
+  font-style: normal;
+  font-display: block;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("/static/fonts/IBMPlexMono-SemiBold.woff") format("woff");
+  font-weight: 500 700;
+  font-style: normal;
+  font-display: block;
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
-html, body { height: 100%; background: var(--bg); color: var(--text); font-family: var(--font); font-size: 12px; letter-spacing: 0.02em; overflow: hidden; }
+html, body {
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: geometricPrecision;
+}
+button, input, textarea { font-family: inherit; font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
+canvas { image-rendering: auto; }
 #app { display: grid; grid-template-rows: 44px 1fr 28px; grid-template-columns: 280px 1fr 300px; height: 100%; }
 .top-hud { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; padding: 0 14px; border-bottom: 1px solid var(--panel-edge); background: var(--bg-elev); }
 .brand { display: flex; flex-direction: column; gap: 1px; }
 .callsign { color: var(--cyan); font-weight: 600; font-size: 14px; letter-spacing: 0.18em; }
 .sub { color: var(--text-dim); font-size: 10px; letter-spacing: 0.08em; }
-.clock { text-align: right; font-variant-numeric: tabular-nums; }
+.clock { text-align: right; font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
 .clock .k, .corner .k { color: var(--text-dim); margin-right: 8px; }
 .panel { background: var(--panel); border-right: 1px solid var(--panel-edge); overflow: hidden; display: flex; flex-direction: column; }
 .right-panel { border-right: 0; border-left: 1px solid var(--panel-edge); }
@@ -59,7 +89,8 @@ html, body { height: 100%; background: var(--bg); color: var(--text); font-famil
 .status-bar .bad { color: var(--danger); }
 .status-bar .warn { color: var(--amber); }
 .status-bar .grow { flex: 1; }
-.corner { position: fixed; z-index: 5; pointer-events: none; font-variant-numeric: tabular-nums; color: var(--text); line-height: 1.45; text-shadow: 0 1px 2px #000; }
+.corner, .status-bar, .range-readout, .alert .meta, .kv, .count { font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
+.corner { position: fixed; z-index: 5; pointer-events: none; color: var(--text); line-height: 1.45; text-shadow: 0 1px 2px #000; }
 .corner.bl { left: 292px; bottom: 40px; }
 .corner.br { right: 312px; bottom: 40px; text-align: right; }
 .detail-body { padding: 10px 12px; overflow: auto; flex: 1; line-height: 1.5; }

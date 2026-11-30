@@ -10,7 +10,29 @@
     selectedId: null,
     help: false,
     lastStatus: null,
+    cursor: null,
+    alertsSig: "",
+    selectedDetail: null,
   };
+
+  const TICK_MS = 100;
+  const utcFmt = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "UTC", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false,
+  });
+  const locFmt = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Stockholm", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false,
+  });
+
+  function setText(id, text) {
+    const el = typeof id === "string" ? document.getElementById(id) : id;
+    if (!el) return;
+    const next = text == null ? "" : String(text);
+    if (el.textContent !== next) el.textContent = next;
+  }
+  function setClass(id, cls) {
+    const el = typeof id === "string" ? document.getElementById(id) : id;
+    if (el && el.className !== cls) el.className = cls;
+  }
 
   const darkStyle = {
     version: 8,
@@ -34,15 +56,6 @@
       { id: "boundary", type: "line", source: "osm", "source-layer": "boundary",
         filter: ["==", ["get", "admin_level"], 2],
         paint: { "line-color": "#2a4a38", "line-width": 0.8, "line-opacity": 0.8 } },
-      { id: "place", type: "symbol", source: "osm", "source-layer": "place",
-        minzoom: 4,
-        layout: {
-          "text-field": ["get", "name"],
-          "text-font": ["Noto Sans Regular"],
-          "text-size": 11,
-        },
-        paint: { "text-color": "#6a8a72", "text-halo-color": "#070908", "text-halo-width": 1 },
-      },
     ],
   };
 
@@ -54,6 +67,8 @@
     attributionControl: false,
     dragRotate: false,
     pitchWithRotate: false,
+    antialias: true,
+    fadeDuration: 0,
   });
 
   function home() {
@@ -72,7 +87,7 @@
 
   function setRange(km, { jump } = { jump: true }) {
     state.zoomKm = km;
-    document.getElementById("range-readout").textContent = `R ${km} KM`;
+    setText("range-readout", `R ${km} KM`);
     const h = home();
     const z = zoomForRadius(km);
     const fn = jump ? "jumpTo" : "easeTo";
@@ -219,13 +234,7 @@
   });
 
   map.on("mousemove", (e) => {
-    document.getElementById("cur-lat").textContent = e.lngLat.lat.toFixed(5);
-    document.getElementById("cur-lon").textContent = e.lngLat.lng.toFixed(5);
-    const h = home();
-    const brg = bearing(h.lat, h.lon, e.lngLat.lat, e.lngLat.lng);
-    const rng = distanceKm(h.lat, h.lon, e.lngLat.lat, e.lngLat.lng);
-    document.getElementById("cur-brg").textContent = `${brg.toFixed(0).padStart(3, "0")}°`;
-    document.getElementById("cur-rng").textContent = `${rng.toFixed(1)} KM`;
+    state.cursor = { lat: e.lngLat.lat, lon: e.lngLat.lng };
   });
 
   function bearing(lat1, lon1, lat2, lon2) {
@@ -243,29 +252,43 @@
     return 2 * r * Math.asin(Math.min(1, Math.sqrt(a)));
   }
 
-  function tickClock() {
-    const now = new Date();
-    const utc = now.toISOString().slice(11, 19);
-    const loc = now.toLocaleTimeString("sv-SE", { timeZone: "Europe/Stockholm", hour12: false });
-    document.getElementById("clock-utc").textContent = utc;
-    document.getElementById("clock-loc").textContent = loc;
+  function paintClock(now) {
+    setText("clock-utc", utcFmt.format(now));
+    setText("clock-loc", locFmt.format(now));
   }
-  setInterval(tickClock, 1000);
-  tickClock();
 
-  /* Radar sweep overlay */
+  function paintCursor() {
+    const c = state.cursor;
+    if (!c) return;
+    const h = home();
+    const brg = bearing(h.lat, h.lon, c.lat, c.lon);
+    const rng = distanceKm(h.lat, h.lon, c.lat, c.lon);
+    setText("cur-lat", c.lat.toFixed(5));
+    setText("cur-lon", c.lon.toFixed(5));
+    setText("cur-brg", `${brg.toFixed(0).padStart(3, "0")}°`);
+    setText("cur-rng", `${rng.toFixed(1)} KM`);
+  }
+
+  /* Radar sweep overlay (animation only; readouts use the shared tick). */
   const canvas = document.getElementById("sweep");
-  const ctx = canvas.getContext("2d");
+  const ctx = canvas.getContext("2d", { alpha: true, desynchronized: true });
   let angle = 0;
   function resizeSweep() {
     const r = canvas.getBoundingClientRect();
-    canvas.width = r.width;
-    canvas.height = r.height;
+    const dpr = Math.max(1, window.devicePixelRatio || 1);
+    canvas.width = Math.round(r.width * dpr);
+    canvas.height = Math.round(r.height * dpr);
+    canvas.style.width = `${r.width}px`;
+    canvas.style.height = `${r.height}px`;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
   }
   window.addEventListener("resize", resizeSweep);
   resizeSweep();
   function drawSweep() {
-    const w = canvas.width, h = canvas.height;
+    const r = canvas.getBoundingClientRect();
+    const w = r.width, h = r.height;
     ctx.clearRect(0, 0, w, h);
     if (state.layers.grid) {
       ctx.strokeStyle = "rgba(80,200,140,0.10)";
@@ -309,11 +332,20 @@
   async function boot() {
     const cfg = await (await fetch("/api/config")).json();
     state.config = cfg;
-    document.getElementById("home-label").textContent = (cfg.home?.name || "FOTSKAL").toUpperCase();
+    setText("home-label", (cfg.home?.name || "FOTSKAL").toUpperCase());
     setRange(50, { jump: true });
     applyLayerVisibility();
     await refresh();
     setInterval(refresh, 8000);
+    setInterval(tick, TICK_MS);
+    tick();
+  }
+
+  function tick() {
+    const now = new Date();
+    paintClock(now);
+    paintCursor();
+    if (state.lastStatus) paintStatus(state.lastStatus);
   }
 
   async function refresh() {
@@ -340,35 +372,37 @@
         });
       }
       renderAlerts();
-      renderStatus(st);
-      if (state.selectedId) selectById(state.selectedId, { pan: false });
+      if (state.selectedId) selectById(state.selectedId, { pan: false, detail: true });
     } catch (err) {
-      document.getElementById("st-feed").textContent = "FEED FEL";
-      document.getElementById("st-feed").className = "bad";
+      state.lastStatus = { feed: { ok: false, error: String(err) }, counts: {} };
     }
   }
 
-  function renderStatus(st) {
+  function paintStatus(st) {
     const feed = st.feed || {};
     const ok = !!feed.ok;
-    const el = document.getElementById("st-feed");
-    el.textContent = ok ? `FEED ${(feed.source || "OK").toUpperCase()}` : `FEED FEL${feed.error ? " · " + String(feed.error).slice(0, 48) : ""}`;
-    el.className = ok ? "ok" : "bad";
-    document.getElementById("st-upd").textContent = "UPD " + (feed.last_update ? feed.last_update.slice(11, 19) : "--");
-    document.getElementById("st-ac").textContent = "AC " + (st.counts?.aircraft || 0);
-    const deg = document.getElementById("st-deg");
-    deg.textContent = "DEG " + (st.counts?.degraded || 0);
-    deg.className = (st.counts?.degraded || 0) > 0 ? "warn" : "";
-    const al = document.getElementById("st-alert");
+    const err = feed.error ? " · " + String(feed.error).slice(0, 48) : "";
+    setText("st-feed", ok ? `FEED ${(feed.source || "OK").toUpperCase()}` : `FEED FEL${err}`);
+    setClass("st-feed", ok ? "ok" : "bad");
+    setText("st-upd", "UPD " + (feed.last_update ? feed.last_update.slice(11, 19) : "--:--:--"));
+    setText("st-ac", "AC " + (st.counts?.aircraft || 0));
+    setText("st-deg", "DEG " + (st.counts?.degraded || 0));
+    setClass("st-deg", (st.counts?.degraded || 0) > 0 ? "warn" : "");
     const n = st.counts?.alerts || 0;
     const p1 = st.counts?.p1 || 0;
-    al.textContent = `LARM ${n}` + (p1 ? `  P1 ${p1}` : "");
-    al.className = p1 ? "warn" : "";
+    setText("st-alert", `LARM ${n}` + (p1 ? `  P1 ${p1}` : ""));
+    setClass("st-alert", p1 ? "warn" : "");
   }
 
   function renderAlerts() {
     const box = document.getElementById("alert-list");
-    document.getElementById("alert-count").textContent = String(state.alerts.length);
+    const sig = JSON.stringify(state.alerts.map((a) => [a.id, a.priority, a.title, a.bearing, a.range_km, a.mgrs])) + "|" + (state.selectedId || "");
+    if (sig === state.alertsSig) {
+      setText("alert-count", String(state.alerts.length));
+      return;
+    }
+    state.alertsSig = sig;
+    setText("alert-count", String(state.alerts.length));
     if (!state.alerts.length) {
       box.innerHTML = `<div class="alert p3"><div class="pri">—</div><div><div class="title">Inga larm i aktuell snapshot</div><div class="meta">NIC/NACp inom normalområde eller för få observationer</div></div></div>`;
       return;
@@ -451,15 +485,17 @@
   }
 
   async function ingestNow() {
-    document.getElementById("st-feed").textContent = "FEED HÄMTAR…";
+    state.lastStatus = {
+      ...(state.lastStatus || {}),
+      feed: { ...(state.lastStatus?.feed || {}), ok: true, source: "HÄMTAR", error: null },
+    };
     try {
       const r = await fetch("/api/ingest", { method: "POST" });
       const j = await r.json();
       if (!j.ok) throw new Error(j.error || "ingest failed");
       await refresh();
     } catch (err) {
-      document.getElementById("st-feed").textContent = "FEED FEL";
-      document.getElementById("st-feed").className = "bad";
+      state.lastStatus = { feed: { ok: false, error: String(err) }, counts: (state.lastStatus && state.lastStatus.counts) || {} };
     }
   }
 
