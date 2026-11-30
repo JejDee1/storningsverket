@@ -1,0 +1,180 @@
+"""SQLite persistence. Cross-platform, no server process required."""
+
+from __future__ import annotations
+
+import sqlite3
+from contextlib import contextmanager
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Iterator
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS observations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts TEXT NOT NULL,
+    icao TEXT NOT NULL,
+    source TEXT,
+    msg_type TEXT,
+    flight TEXT,
+    lat REAL,
+    lon REAL,
+    alt_baro REAL,
+    nic INTEGER,
+    nac_p INTEGER,
+    sil INTEGER,
+    rc INTEGER,
+    gps_ok_before REAL,
+    degraded INTEGER NOT NULL DEFAULT 0,
+    low_nic INTEGER NOT NULL DEFAULT 0,
+    low_nacp INTEGER NOT NULL DEFAULT 0,
+    integrity_unknown INTEGER NOT NULL DEFAULT 0,
+    excluded_reason TEXT,
+    h3_cell TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_obs_ts ON observations(ts);
+CREATE INDEX IF NOT EXISTS idx_obs_h3 ON observations(h3_cell, ts);
+CREATE INDEX IF NOT EXISTS idx_obs_icao ON observations(icao, ts);
+
+CREATE TABLE IF NOT EXISTS hex_stats (
+    h3_cell TEXT NOT NULL,
+    bucket_start TEXT NOT NULL,
+    bucket_seconds INTEGER NOT NULL,
+    resolution INTEGER NOT NULL,
+    n_good INTEGER NOT NULL,
+    n_bad INTEGER NOT NULL,
+    n_unknown INTEGER NOT NULL,
+    pct_bad REAL NOT NULL,
+    band TEXT NOT NULL,
+    PRIMARY KEY (h3_cell, bucket_start, bucket_seconds)
+);
+CREATE INDEX IF NOT EXISTS idx_hex_bucket ON hex_stats(bucket_start, band);
+
+CREATE TABLE IF NOT EXISTS ingest_runs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts TEXT NOT NULL,
+    source TEXT,
+    n_aircraft INTEGER NOT NULL DEFAULT 0,
+    n_degraded INTEGER NOT NULL DEFAULT 0,
+    n_excluded INTEGER NOT NULL DEFAULT 0,
+    ok INTEGER NOT NULL DEFAULT 1,
+    error TEXT
+);
+"""
+
+
+def connect(db_path: Path) -> sqlite3.Connection:
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(str(db_path), check_same_thread=False)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA foreign_keys=ON")
+    conn.executescript(SCHEMA)
+    return conn
+
+
+@contextmanager
+def session(db_path: Path) -> Iterator[sqlite3.Connection]:
+    conn = connect(db_path)
+    try:
+        yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+def utcnow_iso() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def insert_observations(conn: sqlite3.Connection, rows: list[dict[str, Any]]) -> int:
+    if not rows:
+        return 0
+    cols = [
+        "ts", "icao", "source", "msg_type", "flight", "lat", "lon", "alt_baro",
+        "nic", "nac_p", "sil", "rc", "gps_ok_before", "degraded", "low_nic",
+        "low_nacp", "integrity_unknown", "excluded_reason", "h3_cell",
+    ]
+    conn.executemany(
+        f"INSERT INTO observations ({', '.join(cols)}) VALUES ({', '.join(':' + c for c in cols)})",
+        rows,
+    )
+    return len(rows)
+
+
+def upsert_hex_stats(conn: sqlite3.Connection, rows: list[dict[str, Any]]) -> int:
+    if not rows:
+        return 0
+    conn.executemany(
+        """
+        INSERT INTO hex_stats (
+            h3_cell, bucket_start, bucket_seconds, resolution,
+            n_good, n_bad, n_unknown, pct_bad, band
+        ) VALUES (
+            :h3_cell, :bucket_start, :bucket_seconds, :resolution,
+            :n_good, :n_bad, :n_unknown, :pct_bad, :band
+        )
+        ON CONFLICT(h3_cell, bucket_start, bucket_seconds) DO UPDATE SET
+            n_good=excluded.n_good,
+            n_bad=excluded.n_bad,
+            n_unknown=excluded.n_unknown,
+            pct_bad=excluded.pct_bad,
+            band=excluded.band,
+            resolution=excluded.resolution
+        """,
+        rows,
+    )
+    return len(rows)
+
+
+def record_run(
+    conn: sqlite3.Connection,
+    *,
+    source: str,
+    n_aircraft: int,
+    n_degraded: int,
+    n_excluded: int,
+    ok: bool,
+    error: str | None = None,
+) -> None:
+    conn.execute(
+        """
+        INSERT INTO ingest_runs (ts, source, n_aircraft, n_degraded, n_excluded, ok, error)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+        """,
+        (utcnow_iso(), source, n_aircraft, n_degraded, n_excluded, 1 if ok else 0, error),
+    )
+
+
+def latest_run(conn: sqlite3.Connection) -> dict[str, Any] | None:
+    row = conn.execute("SELECT * FROM ingest_runs ORDER BY id DESC LIMIT 1").fetchone()
+    return dict(row) if row else None
+
+
+def latest_observations(conn: sqlite3.Connection, limit: int = 2000) -> list[dict[str, Any]]:
+    last = conn.execute("SELECT MAX(ts) AS ts FROM observations").fetchone()
+    if not last or not last["ts"]:
+        return []
+    rows = conn.execute(
+        """
+        SELECT * FROM observations
+        WHERE ts = ?
+        ORDER BY degraded DESC, icao
+        LIMIT ?
+        """,
+        (last["ts"], limit),
+    ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def latest_hexes(conn: sqlite3.Connection) -> list[dict[str, Any]]:
+    last = conn.execute("SELECT MAX(bucket_start) AS ts FROM hex_stats").fetchone()
+    if not last or not last["ts"]:
+        return []
+    rows = conn.execute(
+        "SELECT * FROM hex_stats WHERE bucket_start = ? ORDER BY pct_bad DESC",
+        (last["ts"],),
+    ).fetchall()
+    return [dict(r) for r in rows]

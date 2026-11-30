@@ -1,0 +1,136 @@
+"""One-shot and looped ADS-B ingest into SQLite."""
+
+from __future__ import annotations
+
+import time
+from datetime import datetime, timezone
+from typing import Any
+
+from ara_clone.adsb.aggregate import aggregate_hexes
+from ara_clone.adsb.client import AdsbFetchError, fetch_readsb, fetch_v2_point
+from ara_clone.adsb.flag import flag_observation
+from ara_clone.adsb.normalize import extract_aircraft_list, normalize_aircraft, payload_timestamp
+from ara_clone.config import Settings
+from ara_clone.db import insert_observations, record_run, session, upsert_hex_stats, utcnow_iso
+from ara_clone.geo import cell_to_h3
+
+
+def _ts_iso(payload: dict[str, Any]) -> str:
+    epoch = payload_timestamp(payload)
+    if epoch is None:
+        return utcnow_iso()
+    return datetime.fromtimestamp(epoch, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def process_payload(payload: dict[str, Any], settings: Settings, source: str) -> dict[str, Any]:
+    ts_iso = _ts_iso(payload)
+    flagged: list[dict[str, Any]] = []
+    for raw in extract_aircraft_list(payload):
+        obs = normalize_aircraft(raw, source=source, ts_iso=ts_iso)
+        obs = flag_observation(obs, settings.flagging)
+        if obs.get("lat") is not None and obs.get("lon") is not None and not obs.get("excluded_reason"):
+            obs["h3_cell"] = cell_to_h3(obs["lat"], obs["lon"], settings.aggregation.h3_resolution)
+        else:
+            obs["h3_cell"] = None
+        flagged.append(obs)
+
+    hexes = aggregate_hexes(flagged, settings.aggregation)
+    db_rows = []
+    for obs in flagged:
+        db_rows.append(
+            {
+                "ts": obs["ts"],
+                "icao": obs["icao"],
+                "source": obs.get("source"),
+                "msg_type": obs.get("msg_type"),
+                "flight": obs.get("flight"),
+                "lat": obs.get("lat"),
+                "lon": obs.get("lon"),
+                "alt_baro": obs.get("alt_baro"),
+                "nic": obs.get("nic"),
+                "nac_p": obs.get("nac_p"),
+                "sil": obs.get("sil"),
+                "rc": obs.get("rc"),
+                "gps_ok_before": obs.get("gps_ok_before"),
+                "degraded": 1 if obs.get("degraded") else 0,
+                "low_nic": 1 if obs.get("low_nic") else 0,
+                "low_nacp": 1 if obs.get("low_nacp") else 0,
+                "integrity_unknown": 1 if obs.get("integrity_unknown") else 0,
+                "excluded_reason": obs.get("excluded_reason"),
+                "h3_cell": obs.get("h3_cell"),
+            }
+        )
+    n_degraded = sum(1 for row in db_rows if row["degraded"])
+    n_excluded = sum(1 for row in db_rows if row["excluded_reason"])
+    return {
+        "ts": ts_iso,
+        "source": source,
+        "observations": db_rows,
+        "hexes": hexes,
+        "n_aircraft": len(db_rows),
+        "n_degraded": n_degraded,
+        "n_excluded": n_excluded,
+        "meta": payload.get("_meta") or {},
+    }
+
+
+def ingest_once(settings: Settings, *, prefer_readsb: bool = True) -> dict[str, Any]:
+    error = None
+    source = "none"
+    payload: dict[str, Any] | None = None
+    if prefer_readsb and settings.adsb.readsb_url:
+        try:
+            payload = fetch_readsb(settings.adsb.readsb_url)
+            source = "readsb"
+        except Exception as exc:  # noqa: BLE001 — surface in ingest_runs
+            error = f"readsb failed: {exc}"
+    if payload is None:
+        try:
+            payload = fetch_v2_point(settings)
+            source = (payload.get("_meta") or {}).get("source") or "network"
+        except AdsbFetchError as exc:
+            with session(settings.db_path) as conn:
+                record_run(
+                    conn,
+                    source="failed",
+                    n_aircraft=0,
+                    n_degraded=0,
+                    n_excluded=0,
+                    ok=False,
+                    error=str(exc),
+                )
+            raise
+    result = process_payload(payload, settings, source)
+    with session(settings.db_path) as conn:
+        insert_observations(conn, result["observations"])
+        upsert_hex_stats(conn, result["hexes"])
+        record_run(
+            conn,
+            source=source,
+            n_aircraft=result["n_aircraft"],
+            n_degraded=result["n_degraded"],
+            n_excluded=result["n_excluded"],
+            ok=True,
+            error=error,
+        )
+    return result
+
+
+def ingest_loop(settings: Settings, *, once: bool = False) -> None:
+    interval = max(1, int(settings.adsb.poll_seconds))
+    while True:
+        started = time.monotonic()
+        try:
+            result = ingest_once(settings)
+            print(
+                f"ingest ok source={result['source']} n={result['n_aircraft']} "
+                f"degraded={result['n_degraded']} excluded={result['n_excluded']}",
+                flush=True,
+            )
+        except Exception as exc:  # noqa: BLE001
+            print(f"ingest error: {exc}", flush=True)
+        if once:
+            return
+        sleep_for = interval - (time.monotonic() - started)
+        if sleep_for > 0:
+            time.sleep(sleep_for)
