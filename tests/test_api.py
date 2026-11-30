@@ -3,10 +3,10 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from ara_clone.adsb.ingest import process_payload
-from ara_clone.api.main import create_app
-from ara_clone.config import load_settings
-from ara_clone.db import insert_observations, record_run, session, upsert_hex_stats
+from storningsverket.adsb.ingest import process_payload
+from storningsverket.api.main import create_app
+from storningsverket.config import load_settings
+from storningsverket.db import insert_observations, record_run, session, upsert_hex_stats
 
 FIXTURE = Path(__file__).parent / "fixtures" / "adsb_sample.json"
 
@@ -47,4 +47,4 @@ def test_health_and_hex_endpoints(tmp_path, monkeypatch):
     assert "alerts" in alerts
     home = client.get("/")
     assert home.status_code == 200
-    assert "ARA-KLON" in home.text
+    assert "STÖRNINGSVERKET" in home.text

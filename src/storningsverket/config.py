@@ -38,7 +38,7 @@ class AdsbConfig:
     poll_seconds: int = 60
     readsb_url: str = ""
     opensky: bool = False
-    user_agent: str = "ara-clone/0.1 (+https://github.com/JejDee1/ara-clone)"
+    user_agent: str = "storningsverket/0.1 (+https://github.com/JejDee1/storningsverket)"
 
 
 @dataclass
@@ -61,7 +61,7 @@ class AggregationConfig:
 @dataclass
 class Settings:
     data_dir: Path = field(default_factory=lambda: Path("data"))
-    database: Path = field(default_factory=lambda: Path("data") / "ara.sqlite")
+    database: Path = field(default_factory=lambda: Path("data") / "stv.sqlite")
     host: str = "127.0.0.1"
     port: int = 8000
     region: Region = field(default_factory=Region)
@@ -81,7 +81,7 @@ class Settings:
         return self.data_dir if self.data_dir.is_absolute() else Path.cwd() / self.data_dir
 
     def pid_path(self) -> Path:
-        return self.resolved_data_dir / "ara-clone.pid"
+        return self.resolved_data_dir / "stv.pid"
 
     def public_dict(self) -> dict[str, Any]:
         return {
@@ -124,7 +124,7 @@ def find_config_path(explicit: str | Path | None = None) -> Path | None:
     if explicit:
         path = Path(explicit)
         return path if path.is_file() else None
-    env = os.environ.get("ARA_CLONE_CONFIG")
+    env = os.environ.get("STV_CONFIG")
     if env:
         path = Path(env)
         return path if path.is_file() else None
@@ -194,9 +194,29 @@ def load_settings(explicit: str | Path | None = None) -> Settings:
         yellow_pct=float(agg.get("yellow_pct", 2.0)),
         red_pct=float(agg.get("red_pct", 10.0)),
     )
-    env_data = os.environ.get("ARA_CLONE_DATA_DIR")
+    env_data = os.environ.get("STV_DATA_DIR")
     if env_data:
         settings.data_dir = Path(env_data)
         if "database" not in raw:
-            settings.database = settings.data_dir / "ara.sqlite"
+            settings.database = settings.data_dir / "stv.sqlite"
+    maybe_migrate_legacy_db(settings)
     return settings
+
+
+def maybe_migrate_legacy_db(settings: Settings) -> None:
+    """If only the pre-rename SQLite file exists, move it to the new default path."""
+    dest = settings.db_path
+    if dest.exists():
+        return
+    seen: set[Path] = set()
+    for candidate in (Path.cwd() / "data" / "ara.sqlite", settings.resolved_data_dir / "ara.sqlite"):
+        try:
+            src = candidate.resolve()
+        except OSError:
+            continue
+        if src in seen or not src.is_file():
+            continue
+        seen.add(src)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        src.rename(dest)
+        return

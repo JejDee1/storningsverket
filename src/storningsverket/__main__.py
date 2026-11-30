@@ -1,4 +1,4 @@
-from ara_clone.cli import main
+from storningsverket.cli import main
 
 if __name__ == "__main__":
     raise SystemExit(main())

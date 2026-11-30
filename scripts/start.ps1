@@ -1,4 +1,4 @@
-# Start ARA-clone on Windows (Python 3.11+). Run from anywhere.
+# Start Störningsverket (Pejl m/26) on Windows (Python 3.11+). Run from anywhere.
 $ErrorActionPreference = "Stop"
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 Set-Location $RepoRoot
@@ -20,4 +20,4 @@ New-Item -ItemType Directory -Force -Path ".\data" | Out-Null
 
 Write-Host "Dashboard: http://127.0.0.1:8000"
 Write-Host "Stop with Ctrl+C or scripts\stop.ps1"
-& .\.venv\Scripts\python.exe -m ara_clone serve
+& .\.venv\Scripts\python.exe -m storningsverket serve

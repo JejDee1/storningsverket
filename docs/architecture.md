@@ -1,12 +1,12 @@
 # Arkitektur och runtime-val
 
-Det här dokumentet beskriver *hur* ARA-klon är tänkt att köras, varför stacken ser ut som den gör, och sökningen efter “MuCore”. Den tekniska ADS-B-pipelinen finns i [adsb-architecture.md](adsb-architecture.md).
+Det här dokumentet beskriver *hur* Störningsverket (Pejl m/26, kort STV) är tänkt att köras, varför stacken ser ut som den gör, och sökningen efter “MuCore”. Den tekniska ADS-B-pipelinen finns i [adsb-architecture.md](adsb-architecture.md).
 
 ## Beslut i korthet
 
 - **Runtime:** fri Python 3.11+ (FastAPI, httpx, h3, uvicorn, SQLite). Ingen MuCore-beroende.
 - **Värd:** Joels egen Windows-PC i Fotskäl. Ingen systemd, ingen nödvändig moln- eller Pi-drift. Docker är valfritt.
-- **Lagring:** lokal SQLite under `data/ara.sqlite`.
+- **Lagring:** lokal SQLite under `data/stv.sqlite`.
 - **UI:** dashboard på `http://127.0.0.1:8000`.
 - **Hårdvara:** ingen radio/SDR. Bara CPU + nätverk (plus ev. en redan befintlig lokal readsb-HTTP/fil).
 - **Modularitet:** tydliga gränssnitt mellan ingest, inferens, lagring, API och UI så att ett annat runtime senare kan ersätta Python utan att blanda lagren.
@@ -39,19 +39,19 @@ Joel nämnde “MuCore” som tänkt runtime men visste inte vilket projekt det 
         -> UI (statisk MapLibre-klient mot /api/*)
 ```
 
-- `ara_clone.config` — inställningar, inga hårdkodade Unix-sökvägar (`pathlib`, miljövariabler).
-- `ara_clone.adsb` — hämtning, normalisering, NIC/NACp-flaggning, H3-aggregering.
-- `ara_clone.db` — enda stället som talar SQL.
-- `ara_clone.api` — HTTP. Kan bytas mot en annan server så länge JSON-kontraktet behålls.
-- `ara_clone.static` — UI, ingen affärslogik utöver presentation.
+- `storningsverket.config` — inställningar, inga hårdkodade Unix-sökvägar (`pathlib`, miljövariabler).
+- `storningsverket.adsb` — hämtning, normalisering, NIC/NACp-flaggning, H3-aggregering.
+- `storningsverket.db` — enda stället som talar SQL.
+- `storningsverket.api` — HTTP. Kan bytas mot en annan server så länge JSON-kontraktet behålls.
+- `storningsverket.static` — UI, ingen affärslogik utöver presentation.
 - Senare paket (`ais`, `localize`, `notam`, …) kopplas in bakom samma API/lagring.
 
 ## Windows-drift
 
-Stödd modell är **en process**: `python -m ara_clone serve` startar FastAPI/uvicorn och en bakgrundstråd som pollar ADS-B. Ingen systemd-unit. Processhantering:
+Stödd modell är **en process**: `python -m storningsverket serve` startar FastAPI/uvicorn och en bakgrundstråd som pollar ADS-B. Ingen systemd-unit. Processhantering:
 
 1. Förgrund: `scripts/start.ps1` (Ctrl+C för att stanna).
-2. PID-fil `data/ara-clone.pid` + `python -m ara_clone stop` / `scripts/stop.ps1`.
+2. PID-fil `data/stv.pid` + `python -m storningsverket stop` / `scripts/stop.ps1`.
 3. Valfritt: `scripts/register-task.ps1` registrerar en aktivitet *At logon* i Aktivitetsschemaläggaren.
 
 Kod är plattformsoberoende (`pathlib`, standardbibliotekets `sqlite3` och `threading`, inga Unix-only-beroenden). Samma kommandon fungerar på Linux via `scripts/start.sh`.

@@ -1,6 +1,6 @@
 # Offentliga källor om svensk C2-/radar-presentation
 
-Det här dokumentet samlar **enbart offentliga** beskrivningar av Försvarsmaktens och svensk industris lednings- och radarpresentation, och skiljer tydligt på vad som är *dokumenterat* i källan och vad som är *vår inferens* när vi formgav ARA-klons dashboard.
+Det här dokumentet samlar **enbart offentliga** beskrivningar av Försvarsmaktens och svensk industris lednings- och radarpresentation, och skiljer tydligt på vad som är *dokumenterat* i källan och vad som är *vår inferens* när vi formgav Störningsverkets dashboard.
 
 - Inget hemligstämplat, läckt eller internt material har använts.
 - Inga officiella insignier, kronor, vapen eller produkt-GUI har kopierats.
@@ -56,7 +56,7 @@ Dessa källor dokumenterar **konsolens fysiska layout och några interaktionsmå
 
 Följande är **inte** hämtat från en officiell HMI-specifikation. Det är civila val som *rimmar med* de offentliga principerna ovan, plus vanlig kart-/radar-praxis:
 
-| Val i ARA-klon | Varför vi gjorde det | Vad som *inte* är dokumenterat |
+| Val i Störningsverket | Varför vi gjorde det | Vad som *inte* är dokumenterat |
 | --- | --- | --- |
 | Mörk kolbakgrund, cyan/grön systemfärg, bärnsten för mål | Nattarbete, hög kontrast mot kartan, tydlig skillnad system vs. mål | Ingen offentlig FM-palett har återfunnits; neon-svepline är en civil “radar”-gestaltning |
 | Fast statusrad (feed, uppdatering, larmantal) | Saab nämner statusindikatorer; operatören ska inte jaga systemhälsa i menyer | Exakt innehåll i en FM-statusrad är okänt |

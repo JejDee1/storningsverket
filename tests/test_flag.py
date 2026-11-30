@@ -1,5 +1,5 @@
-from ara_clone.adsb.flag import flag_observation
-from ara_clone.config import FlaggingConfig
+from storningsverket.adsb.flag import flag_observation
+from storningsverket.config import FlaggingConfig
 
 CFG = FlaggingConfig()
 

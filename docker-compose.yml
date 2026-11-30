@@ -1,6 +1,6 @@
 # Optional. Native Python on Windows is the supported deployment.
 services:
-  ara-clone:
+  storningsverket:
     build: .
     ports:
       - "8000:8000"

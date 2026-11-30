@@ -2,15 +2,15 @@ import json
 
 import httpx
 
-from ara_clone.adsb.client import (
+from storningsverket.adsb.client import (
     RateBudget,
     bbox_from_region,
     merge_opensky,
     opensky_states_to_ac,
     source_url,
 )
-from ara_clone.adsb.client import fetch_v2_point, AdsbFetchError
-from ara_clone.config import load_settings
+from storningsverket.adsb.client import fetch_v2_point, AdsbFetchError
+from storningsverket.config import load_settings
 
 
 def test_adsb_fi_v3_url():

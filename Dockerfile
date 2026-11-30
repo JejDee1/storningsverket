@@ -5,6 +5,6 @@ COPY pyproject.toml README.md LICENSE ./
 COPY src ./src
 RUN pip install --no-cache-dir .
 COPY config.example.yaml ./
-ENV ARA_CLONE_CONFIG=/app/config.yaml
+ENV STV_CONFIG=/app/config.yaml
 EXPOSE 8000
-CMD ["python", "-m", "ara_clone", "serve", "--host", "0.0.0.0"]
+CMD ["python", "-m", "storningsverket", "serve", "--host", "0.0.0.0"]

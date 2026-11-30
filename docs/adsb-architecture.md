@@ -1,6 +1,6 @@
-# ARA-klon: ADS-B-pipeline — arkitektur och dataflöde
+# Störningsverket: ADS-B-pipeline — arkitektur och dataflöde
 
-Första designdokumentet för en klon av auonssons öppna GNSS-störningsövervakning (ARA). Målet i den här milstolpen är en körbar ingest + aggregering + karta på en lokal Windows-PC. Tekniska termer lämnas på engelska där det är praxis.
+Första designdokumentet för Störningsverket (Pejl m/26). Inspirerad av auonssons ARA. Målet i den här milstolpen är en körbar ingest + aggregering + karta på en lokal Windows-PC. Tekniska termer lämnas på engelska där det är praxis.
 
 Fakta nedan är hämtade från öppna källor. Där något är ett *designval* (inte ett publicerat tröskelvärde) står det uttryckligen.
 
@@ -48,7 +48,7 @@ wiedehopf/readsb skriver `aircraft.json` (typiskt en gång per sekund) eller ser
 
 ### civ-adsb-ingest
 
-Ingen publik typ med det namnet hittades (sökning 2026-11-30). Ingesten i det här repot är därför egen kod under `ara_clone.adsb`.
+Ingen publik typ med det namnet hittades (sökning 2026-11-30). Ingesten i det här repot är därför egen kod under `storningsverket.adsb`.
 
 ### Deduplicering
 
@@ -95,7 +95,7 @@ Ett “dåligt” luftfartyg räknas av för att dämpa falska utslag i glesa ce
 
 ## Lagring
 
-**SQLite** (standardbiblioteket, filen `data/ara.sqlite`) är standard för en enda Windows-PC: noll serverprocess, enkel backup, tillräckligt för regional pollning. Tabeller: `observations`, `hex_stats`, `ingest_runs`. WAL-läge. TimescaleDB+PostGIS eller ClickHouse kan bli aktuellt om Joel senare vill ha flerårig global historia; det motiveras inte för MVP.
+**SQLite** (standardbiblioteket, filen `data/stv.sqlite`) är standard för en enda Windows-PC: noll serverprocess, enkel backup, tillräckligt för regional pollning. Tabeller: `observations`, `hex_stats`, `ingest_runs`. WAL-läge. TimescaleDB+PostGIS eller ClickHouse kan bli aktuellt om Joel senare vill ha flerårig global historia; det motiveras inte för MVP.
 
 ## Ström vs batch
 

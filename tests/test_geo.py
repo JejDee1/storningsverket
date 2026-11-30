@@ -1,4 +1,4 @@
-from ara_clone.geo import bearing_deg, haversine_m, to_mgrs
+from storningsverket.geo import bearing_deg, haversine_m, to_mgrs
 
 
 def test_fotskal_mgrs_is_33v_grid():

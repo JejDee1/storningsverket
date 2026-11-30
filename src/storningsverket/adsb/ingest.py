@@ -6,19 +6,19 @@ import time
 from datetime import datetime, timezone
 from typing import Any
 
-from ara_clone.adsb.aggregate import aggregate_hexes
-from ara_clone.adsb.client import (
+from storningsverket.adsb.aggregate import aggregate_hexes
+from storningsverket.adsb.client import (
     AdsbFetchError,
     fetch_opensky,
     fetch_readsb,
     fetch_v2_point,
     merge_opensky,
 )
-from ara_clone.adsb.flag import flag_observation
-from ara_clone.adsb.normalize import extract_aircraft_list, normalize_aircraft, payload_timestamp
-from ara_clone.config import Settings
-from ara_clone.db import insert_observations, record_run, session, upsert_hex_stats, utcnow_iso
-from ara_clone.geo import cell_to_h3
+from storningsverket.adsb.flag import flag_observation
+from storningsverket.adsb.normalize import extract_aircraft_list, normalize_aircraft, payload_timestamp
+from storningsverket.config import Settings
+from storningsverket.db import insert_observations, record_run, session, upsert_hex_stats, utcnow_iso
+from storningsverket.geo import cell_to_h3
 
 
 def _ts_iso(payload: dict[str, Any]) -> str:

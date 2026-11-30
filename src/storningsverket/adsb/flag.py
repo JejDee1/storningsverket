@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from ara_clone.config import FlaggingConfig
+from storningsverket.config import FlaggingConfig
 
 
 MLAT_TYPES = {"mlat"}

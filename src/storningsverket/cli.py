@@ -8,8 +8,8 @@ import signal
 import sys
 from pathlib import Path
 
-from ara_clone import __version__
-from ara_clone.config import load_settings
+from storningsverket import __version__
+from storningsverket.config import load_settings
 
 
 def _pid_running(pid: int) -> bool:
@@ -30,7 +30,7 @@ def _write_pid(path: Path) -> None:
 def cmd_ingest(args: argparse.Namespace) -> int:
     settings = load_settings(args.config)
     settings.resolved_data_dir.mkdir(parents=True, exist_ok=True)
-    from ara_clone.adsb.ingest import ingest_loop
+    from storningsverket.adsb.ingest import ingest_loop
 
     ingest_loop(settings, once=args.once)
     return 0
@@ -47,7 +47,7 @@ def cmd_serve(args: argparse.Namespace) -> int:
         import uvicorn
 
         uvicorn.run(
-            "ara_clone.api.main:create_app",
+            "storningsverket.api.main:create_app",
             factory=True,
             host=host,
             port=port,
@@ -87,11 +87,11 @@ def cmd_stop(args: argparse.Namespace) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="ara-clone",
-        description="Local GNSS interference detection (ADS-B). Runs on a Windows or Linux PC.",
+        prog="storningsverket",
+        description="Störningsverket – Pejl m/26: local GNSS interference detection. Runs on a Windows or Linux PC.",
     )
     parser.add_argument("--config", help="Path to config.yaml")
-    parser.add_argument("--version", action="version", version=f"ara-clone {__version__}")
+    parser.add_argument("--version", action="version", version=f"storningsverket {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
 
     ingest = sub.add_parser("ingest-adsb", help="Poll free ADS-B sources into SQLite")

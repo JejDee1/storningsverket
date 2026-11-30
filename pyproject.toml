@@ -3,9 +3,9 @@ requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "ara-clone"
+name = "storningsverket"
 version = "0.1.0"
-description = "Local GNSS interference detection from free ADS-B and AIS data (ARA-inspired)"
+description = "Störningsverket – Pejl m/26: local GNSS interference detection from free ADS-B and AIS data"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
@@ -22,13 +22,14 @@ dependencies = [
 dev = ["pytest>=8.0"]
 
 [project.scripts]
-ara-clone = "ara_clone.cli:main"
+storningsverket = "storningsverket.cli:main"
+stv = "storningsverket.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-ara_clone = ["static/**/*"]
+storningsverket = ["static/**/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

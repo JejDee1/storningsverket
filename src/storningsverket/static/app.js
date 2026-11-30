@@ -1,4 +1,4 @@
-/* ARA-clone C2 display — keyboard-first, dark-only, no official insignia. */
+/* Störningsverket C2 display — keyboard-first, dark-only, no official insignia. */
 (() => {
   const PRESETS = [5, 20, 50, 100, 200];
   const state = {
@@ -36,7 +36,7 @@
 
   const darkStyle = {
     version: 8,
-    name: "ara-c2-dark",
+    name: "stv-c2-dark",
     glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
     sources: {
       osm: { type: "vector", url: "https://tiles.openfreemap.org/planet" },

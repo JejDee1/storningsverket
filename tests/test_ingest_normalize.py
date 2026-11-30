@@ -1,8 +1,8 @@
 import json
 from pathlib import Path
 
-from ara_clone.adsb.ingest import process_payload
-from ara_clone.config import load_settings
+from storningsverket.adsb.ingest import process_payload
+from storningsverket.config import load_settings
 
 FIXTURE = Path(__file__).parent / "fixtures" / "adsb_sample.json"
 

@@ -1,8 +1,8 @@
-# Copy to config.yaml (same folder as this file) or set ARA_CLONE_CONFIG.
+# Copy to config.yaml (same folder as this file) or set STV_CONFIG.
 # All paths are relative to the working directory unless absolute.
 
 data_dir: data
-database: data/ara.sqlite
+database: data/stv.sqlite
 
 # Dashboard / API bind. Default is local-only.
 host: 127.0.0.1
@@ -41,7 +41,7 @@ adsb:
   readsb_url: ""
   # Optional OpenSky anonymous /states/all complement (no NIC/NACp; 10 s spacing).
   opensky: false
-  user_agent: "ara-clone/0.1 (+https://github.com/JejDee1/ara-clone)"
+  user_agent: "storningsverket/0.1 (+https://github.com/JejDee1/storningsverket)"
 
 flagging:
   nic_threshold: 7          # degraded if NIC < 7 (14 CFR 91.227 / NIC Rc < 0.2 NM)

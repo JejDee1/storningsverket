@@ -12,10 +12,10 @@ from fastapi import FastAPI, Query
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from ara_clone.adsb.ingest import ingest_once
-from ara_clone.config import Settings, load_settings
-from ara_clone.db import connect, latest_hexes, latest_observations, latest_run
-from ara_clone.geo import bearing_deg, haversine_m, h3_boundary_lonlat, ring_polygon, to_mgrs
+from storningsverket.adsb.ingest import ingest_once
+from storningsverket.config import Settings, load_settings
+from storningsverket.db import connect, latest_hexes, latest_observations, latest_run
+from storningsverket.geo import bearing_deg, haversine_m, h3_boundary_lonlat, ring_polygon, to_mgrs
 
 
 @lru_cache(maxsize=1)
@@ -27,7 +27,7 @@ def _static_dir() -> Path:
     pkg = Path(__file__).resolve().parent.parent / "static"
     if pkg.is_dir():
         return pkg
-    traversable = resources.files("ara_clone") / "static"
+    traversable = resources.files("storningsverket") / "static"
     return Path(str(traversable))
 
 
@@ -113,7 +113,7 @@ def _hex_feature(row: dict[str, Any]) -> dict[str, Any]:
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     settings.resolved_data_dir.mkdir(parents=True, exist_ok=True)
-    app = FastAPI(title="ARA-clone", version="0.1.0")
+    app = FastAPI(title="Störningsverket", version="0.1.0")
     app.state.settings = settings
     app.state.ingest_lock = threading.Lock()
     app.state.last_ingest_error: str | None = None
@@ -121,7 +121,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.stop_event = stop_event
 
     def _loop() -> None:
-        from ara_clone.adsb.ingest import ingest_loop
+        from storningsverket.adsb.ingest import ingest_loop
 
         try:
             ingest_loop(settings, once=False)
@@ -145,7 +145,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 except Exception as exc:  # noqa: BLE001
                     app.state.last_ingest_error = str(exc)
 
-        thread = threading.Thread(target=runner, name="ara-adsb-ingest", daemon=True)
+        thread = threading.Thread(target=runner, name="stv-adsb-ingest", daemon=True)
         app.state.ingest_thread = thread
         thread.start()
 
@@ -155,7 +155,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/api/health")
     def health() -> dict[str, Any]:
-        return {"ok": True, "service": "ara-clone"}
+        return {"ok": True, "service": "storningsverket"}
 
     @app.get("/api/config")
     def api_config() -> dict[str, Any]:

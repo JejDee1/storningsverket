@@ -1,6 +1,8 @@
-# ARA-klon
+# Störningsverket – Pejl m/26
 
-Lokal, öppen plattform för att upptäcka GNSS-störning utifrån **gratis** ADS-B-data (och senare AIS). Inspirerad av auonssons öppna arbete kring Allmänhetens radio anstalt, men det här är en oberoende klon — inte ett officiellt system och inte knutet till Försvarsmakten.
+Kortnamn: **STV**.
+
+Lokal, öppen plattform för att upptäcka GNSS-störning utifrån **gratis** ADS-B-data (och senare AIS). Inspirerad av auonssons ARA. Inte ett officiellt system och inte knutet till Försvarsmakten.
 
 Allt är avsett att köras på **en vanlig Windows-PC** (t.ex. i Fotskäl), med SQLite på disk och en dashboard på [http://127.0.0.1:8000](http://127.0.0.1:8000). Ingen molntjänst, ingen Raspberry Pi, ingen radiohårdvara och inga betal-API:er krävs.
 
@@ -17,8 +19,8 @@ The English description follows the Swedish sections below.
 ## Starta på Windows
 
 ```powershell
-git clone https://github.com/JejDee1/ara-clone.git
-cd ara-clone
+git clone https://github.com/JejDee1/storningsverket.git
+cd storningsverket
 # Första gången: kopiera config och skapa venv
 Copy-Item config.example.yaml config.yaml
 .\scripts\start.ps1
@@ -41,18 +43,18 @@ Manuellt, utan skript:
 ```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -e .
-.\.venv\Scripts\python.exe -m ara_clone ingest-adsb --once
-.\.venv\Scripts\python.exe -m ara_clone serve
+.\.venv\Scripts\python.exe -m storningsverket ingest-adsb --once
+.\.venv\Scripts\python.exe -m storningsverket serve
 ```
 
 ## Sökvägar (lokalt)
 
 | Vad | Standard (relativt projektroten) |
 | --- | --- |
-| Konfiguration | `config.yaml` (kopiera från `config.example.yaml`) eller miljövariabeln `ARA_CLONE_CONFIG` |
-| Datakatalog | `data/` eller `ARA_CLONE_DATA_DIR` |
-| SQLite | `data/ara.sqlite` |
-| PID-fil | `data/ara-clone.pid` |
+| Konfiguration | `config.yaml` (kopiera från `config.example.yaml`) eller miljövariabeln `STV_CONFIG` |
+| Datakatalog | `data/` eller `STV_DATA_DIR` |
+| SQLite | `data/stv.sqlite` |
+| PID-fil | `data/stv.pid` |
 | Hemposition / avståndsringar | `home` i config, standard Fotskäl 57.70°N 12.40°E |
 
 Docker (`Dockerfile`, `docker-compose.yml`) finns som **valfritt** alternativ, inte som rekommenderad körning.
@@ -83,14 +85,14 @@ En fri CI-workflow ligger som mall i [docs/github-actions-ci.yml](docs/github-ac
 
 ---
 
-# ARA-clone (English)
+# Störningsverket – Pejl m/26 (English)
 
-A local, open GNSS-interference monitor built from **free** ADS-B data (AIS later). Inspired by auonsson’s public ARA work; this is an independent clone, not an official system and not affiliated with the Swedish Armed Forces.
+A local, open GNSS-interference monitor built from **free** ADS-B data (AIS later). Inspired by auonsson’s ARA. Not an official system and not affiliated with the Swedish Armed Forces.
 
 Designed to run on a **standard Windows PC** (e.g. in Fotskäl, Sweden): local SQLite, dashboard at http://127.0.0.1:8000. No cloud, no Pi, no radio hardware, no paid APIs.
 
 Install Python 3.11+ from python.org (add to PATH), then `.\scripts\start.ps1`. Stop with `Ctrl+C` or `.\scripts\stop.ps1`. Optional logon start: `.\scripts\register-task.ps1`. Docker is optional only.
 
-Default home position for range rings is Fotskäl (57.70 N, 12.40 E), configurable in `config.yaml`. Data lives in `data/ara.sqlite`.
+Default home position for range rings is Fotskäl (57.70 N, 12.40 E), configurable in `config.yaml`. Data lives in `data/stv.sqlite`.
 
 **No SDR / HackRF / RTL-SDR / IQ input.** The stack is Python, FastAPI, SQLite, MapLibre and free map tiles (OpenFreeMap). Interfaces between ingest, inference, storage, API and UI are kept modular.

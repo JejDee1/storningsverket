@@ -10,4 +10,4 @@ fi
 [ -f config.yaml ] || cp config.example.yaml config.yaml
 mkdir -p data
 echo "Dashboard: http://127.0.0.1:8000"
-exec .venv/bin/python -m ara_clone serve
+exec .venv/bin/python -m storningsverket serve

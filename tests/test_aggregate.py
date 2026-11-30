@@ -1,5 +1,5 @@
-from ara_clone.adsb.aggregate import aggregate_hexes, percent_bad
-from ara_clone.config import AggregationConfig
+from storningsverket.adsb.aggregate import aggregate_hexes, percent_bad
+from storningsverket.config import AggregationConfig
 
 CFG = AggregationConfig(h3_resolution=5, bucket_seconds=900, min_sample_count=5)
 

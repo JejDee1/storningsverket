@@ -22,7 +22,7 @@ from urllib.parse import urlparse
 
 import httpx
 
-from ara_clone.config import Settings
+from storningsverket.config import Settings
 
 # Public, keyless, no FR24.
 SOURCE_SPECS: dict[str, dict[str, Any]] = {

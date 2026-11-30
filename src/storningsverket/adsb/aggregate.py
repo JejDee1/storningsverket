@@ -6,8 +6,8 @@ from collections import defaultdict
 from datetime import datetime, timezone
 from typing import Any
 
-from ara_clone.config import AggregationConfig
-from ara_clone.geo import cell_to_h3
+from storningsverket.config import AggregationConfig
+from storningsverket.geo import cell_to_h3
 
 
 def bucket_start_iso(ts_iso: str, bucket_seconds: int) -> str:
