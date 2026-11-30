@@ -919,7 +919,8 @@
   /* ---- Actions: one registry shared by the keyboard and the REGLAGE panel ---- */
   function zoomPreset(n) {
     const presets = state.config?.zoom_presets_km || PRESETS;
-    const km = presets[n - 1];
+    // An older config.yaml may list only five presets; fall back to the built-in 500 km.
+    const km = presets[n - 1] || PRESETS[n - 1];
     if (km) setRange(km, { jump: false });
   }
   function toggleLayer(name) {

@@ -4,13 +4,13 @@
 
 Du behöver **inte** Python eller Inno Setup på datorn i Fotskäl. Hämta en färdig build från [senaste utgåvan](https://github.com/JejDee1/storningsverket/releases/latest):
 
-1. Ladda ner **StorningsverketPejl-Setup-0.2.1.exe**.
+1. Ladda ner **StorningsverketPejl-Setup-0.3.0.exe**.
 2. Dubbelklicka. Om SmartScreen varnar: *Mer information* och sedan *Kör ändå* (filen är osignerad, se nedan).
 3. Installera för din användare — administratörslösenord behövs inte.
 4. Starta **Störningsverket – Pejl m/26**. Instrumentpanelen öppnas på [http://127.0.0.1:8000](http://127.0.0.1:8000).
 5. Konfiguration, SQLite och loggar: `%LOCALAPPDATA%\Storningsverket`.
 
-Portabelt alternativ: **StorningsverketPejl-portable-0.2.1.zip**. Packa upp hela mappen och kör `StorningsverketPejl.exe`.
+Portabelt alternativ: **StorningsverketPejl-portable-0.3.0.zip**. Packa upp hela mappen och kör `StorningsverketPejl.exe`.
 
 Resten av det här dokumentet beskriver hur *utvecklare* bygger installern själva, antingen på Windows eller med Wine på Linux.
 
@@ -87,7 +87,7 @@ Efter ett lyckat bygge, i repots rot:
 | --- | --- |
 | `dist\StorningsverketPejl\StorningsverketPejl.exe` | Själva programmet (onedir; katalogen `_internal` måste följa med) |
 | `dist\StorningsverketPejl\_internal\` | Inbakad runtime, beroenden och statiska filer |
-| `dist\StorningsverketPejl-Setup-0.2.1.exe` | Installationsprogram (finns bara om Inno Setup kördes; versionsnumret följer `pyproject.toml`) |
+| `dist\StorningsverketPejl-Setup-0.3.0.exe` | Installationsprogram (finns bara om Inno Setup kördes; versionsnumret följer `pyproject.toml`) |
 
 Onedir-mappen är körbar som den är: dubbelklicka på `StorningsverketPejl.exe`. Flytta i så fall **hela** mappen `StorningsverketPejl`, inte bara `.exe`-filen.
 
@@ -95,7 +95,7 @@ Installationsprogrammet är det du ger till datorn i Fotskäl om du vill ha Star
 
 ## Installera
 
-1. Kör `dist\StorningsverketPejl-Setup-0.2.1.exe` (versionsnumret kan vara högre).
+1. Kör `dist\StorningsverketPejl-Setup-0.3.0.exe` (versionsnumret kan vara högre).
 2. Windows SmartScreen kan varna eftersom filen är osignerad. Välj *Mer information* och sedan *Kör ändå* om du litar på bygget (se nedan).
 3. Guiden installerar som standard i `%LOCALAPPDATA%\Programs\Storningsverket`, alltså under din egen användarprofil. Administratörslösenord behövs inte.
 4. En genväg skapas i Start-menyn. Skrivbordsgenväg skapas bara om du kryssar för det.
@@ -213,6 +213,14 @@ Detta är *inte* något slutanvändaren behöver köra.
 - `packaging/installer.iss` — Inno Setup-skript (per användare, ingen admin)
 - `packaging/icon.ico` — programikonen (16–256 px) för exe-filen, installationsprogrammet och genvägarna; byggs från Joels logotypöversikt `packaging/logo-overview.png` med `python scripts/make_brand.py`, som också skriver installationsprogrammets bilder (`packaging/installer/`), favikonen och logotyperna i instrumentpanelen; se [brand.md](brand.md)
 - `config.example.yaml` — förlagan som kopieras vid första körningen
+
+## Nytt i 0.3.0
+
+- **Hela Östersjöregionen** bevakas (53–71,5° N, 4–32° Ö). Fotskäl är fortfarande hem. Inställningarna ligger i blocket `coverage:` – en befintlig `config.yaml` behöver inte ändras, standardvärdena gäller. Se [coverage.md](coverage.md).
+- **Databasen** rensas nu automatiskt: rådata äldre än 24 h (`coverage.retention_hours`) tas bort en gång i timmen, hexar efter 30 dygn. Räkna med upp till ungefär 1 GB i `%LOCALAPPDATA%\Storningsverket\data`.
+- **Infokort** när muspekaren hålls över flygplan och fartyg (även i RUTNÄT), nya flygplanssymboler, ringcentrum HEM/KARTA (`C`), zoom 500 km (`6`) och REGION (`7`).
+- **Ny ikon och logotyp** (genvägar, installationsprogram, topplist). Windows kan visa den gamla ikonen tills ikoncachen uppdateras (logga ut och in igen).
+- aisstream.io-nyckeln ingår fortfarande inte; den läses från `AISSTREAM_API_KEY` eller din lokala `config.yaml` som tidigare.
 
 ## Nytt i 0.2.1
 

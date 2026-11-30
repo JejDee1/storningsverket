@@ -111,7 +111,7 @@ def spoof_geojson(events: list[dict[str, Any]], settings: Settings) -> dict[str,
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     settings.resolved_data_dir.mkdir(parents=True, exist_ok=True)
-    app = FastAPI(title="Störningsverket", version="0.2.1")
+    app = FastAPI(title="Störningsverket", version="0.3.0")
     app.state.settings = settings
     app.state.ingest_lock = threading.Lock()
     app.state.last_ingest_error: str | None = None
