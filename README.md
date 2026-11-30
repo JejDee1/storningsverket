@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/brand/lockup-horizontal-dark.png" alt="Störningsverket" width="560"></p>
+
 # Störningsverket – Pejl m/26
 
 Kortnamn: **STV**.

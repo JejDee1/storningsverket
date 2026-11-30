@@ -23,7 +23,7 @@ def _ico_sizes(data: bytes) -> set[int]:
 
 def test_ico_has_all_sizes():
     assert _ico_sizes(ICO.read_bytes()) == SIZES
-    assert (ROOT / "packaging" / "icon-source.png").is_file()
+    assert (ROOT / "packaging" / "logo-overview.png").is_file()
 
 
 def test_corners_transparent_and_square_opaque():
@@ -35,7 +35,7 @@ def test_corners_transparent_and_square_opaque():
     for xy in ((128, 1), (1, 128), (128, 254), (254, 128), (128, 128)):
         assert im.getpixel(xy)[3] == 255
     r, g, b, _ = im.getpixel((128, 2))
-    assert max(r, g, b) < 80  # the dark square edge was not clipped
+    assert (abs(r - 11), abs(g - 31), abs(b - 58)) < (12, 12, 12)  # navy tile edge, not clipped
 
 
 def test_icon_is_wired_into_spec_installer_and_dashboard():
@@ -48,3 +48,41 @@ def test_icon_is_wired_into_spec_installer_and_dashboard():
     html = (ROOT / "src" / "storningsverket" / "static" / "index.html").read_text(encoding="utf-8")
     assert "/static/favicon.png" in html and "/static/favicon.ico" in html
     assert (ROOT / "src" / "storningsverket" / "static" / "favicon.png").is_file()
+
+
+def test_installer_wizard_images_wired_and_sized():
+    Image = pytest.importorskip("PIL.Image")
+    iss = (ROOT / "packaging" / "installer.iss").read_text(encoding="utf-8")
+    line_w = next(ln for ln in iss.splitlines() if ln.startswith("WizardImageFile="))
+    line_s = next(ln for ln in iss.splitlines() if ln.startswith("WizardSmallImageFile="))
+    assert "WizardImageStretch=no" in iss
+    for line, n in ((line_w, 7), (line_s, 7)):
+        files = line.split("=", 1)[1].split(",")
+        assert len(files) == n
+        for f in files:
+            path = ROOT / "packaging" / f.replace("\\", "/")
+            assert path.is_file(), path
+            im = Image.open(path)
+            assert im.format == "PNG"
+            w, h = (int(v) for v in path.stem.split("-")[1].split("x"))
+            assert im.size == (w, h)
+            px = im.convert("RGBA").getpixel((0, 0))
+            if "wizard" in f:
+                assert px[:3] == (11, 31, 58)  # navy from the logo sheet, not white
+            else:
+                assert px[3] == 0  # symbol on transparent background
+    assert (ROOT / "packaging" / "logo-overview.png").is_file()
+
+
+def test_small_icon_sizes_use_simplified_symbol_and_brand_assets_exist():
+    Image = pytest.importorskip("PIL.Image")
+    ico = Image.open(ICO)
+    im16 = ico.ico.getimage((16, 16)).convert("RGBA")
+    assert im16.getpixel((0, 0))[3] == 0 and im16.getpixel((8, 8))[3] == 255  # round symbol, transparent corners
+    static = ROOT / "src" / "storningsverket" / "static"
+    for rel in ("brand/symbol-96.png", "brand/lockup-horizontal-dark.png", "favicon.png", "favicon.ico"):
+        assert (static / rel).is_file(), rel
+    html = (static / "index.html").read_text(encoding="utf-8")
+    assert "/static/brand/symbol-96.png" in html and "/static/brand/lockup-horizontal-dark.png" in html
+    assert (ROOT / "docs" / "brand.md").is_file()
+    assert (ROOT / "docs" / "brand" / "lockup-horizontal-dark.png").is_file()

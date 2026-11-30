@@ -31,6 +31,11 @@ Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
 SetupIconFile=icon.ico
+; Brand: stacked dark (navy) lockup and colour symbol from Joel's logo sheet, one file per
+; display scale 100–250 %. Built by scripts/make_brand.py from packaging/logo-overview.png.
+WizardImageFile=installer\wizard-164x314.png,installer\wizard-192x386.png,installer\wizard-246x459.png,installer\wizard-273x556.png,installer\wizard-328x604.png,installer\wizard-355x700.png,installer\wizard-410x797.png
+WizardSmallImageFile=installer\small-55x55.png,installer\small-64x68.png,installer\small-83x80.png,installer\small-92x97.png,installer\small-110x106.png,installer\small-119x123.png,installer\small-138x140.png
+WizardImageStretch=no
 UninstallDisplayIcon={app}\icon.ico
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
