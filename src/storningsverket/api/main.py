@@ -60,6 +60,18 @@ def _hex_feature(row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def cross_source_term(aircraft: list[dict[str, Any]]) -> dict[str, Any]:
+    from storningsverket.adsb.crosscheck import cross_source_term as _t
+
+    return _t(aircraft)
+
+
+def _xs_agreement(aircraft: list[dict[str, Any]]) -> dict[str, Any]:
+    checked = [a for a in aircraft if a.get("xsrc") is not None]
+    ok = sum(1 for a in checked if int(a["xsrc"]) == 1)
+    return {"n_checked": len(checked), "n_agree": ok}
+
+
 def spoof_geojson(events: list[dict[str, Any]], settings: Settings) -> dict[str, Any]:
     from storningsverket.spoof.detect import SPOOF_LABELS
 
@@ -189,6 +201,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "n_vessels": (ais_run or {}).get("n_vessels", 0),
                 "error": getattr(app.state, "last_ais_error", None) or (ais_run or {}).get("error"),
             },
+            "crosscheck": cross_source_term(aircraft) | {"agreement": _xs_agreement(aircraft)},
             "counts": {
                 "aircraft": len(aircraft),
                 "vessels": len(vessels),
@@ -247,6 +260,28 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         finally:
             conn.close()
         return {"alerts": alerts}
+
+    @app.get("/api/crosscheck")
+    def api_crosscheck(limit: int = Query(default=24, ge=1, le=500)) -> dict[str, Any]:
+        """Recent cross-source validation runs (adsb.fi vs adsb.lol)."""
+        from storningsverket.adsb.crosscheck import cross_source_term
+
+        conn = connect(settings.db_path)
+        try:
+            runs = [dict(r) for r in conn.execute("SELECT * FROM crosscheck_runs ORDER BY id DESC LIMIT ?", (limit,)).fetchall()]
+            aircraft = latest_observations(conn)
+            today = conn.execute(
+                "SELECT COUNT(*) FROM crosscheck_runs WHERE substr(ts,1,10) = substr(?,1,10)", (runs[0]["ts"] if runs else "",)
+            ).fetchone()[0]
+        finally:
+            conn.close()
+        return {
+            "enabled": bool(settings.crosscheck.enabled),
+            "max_per_day": settings.crosscheck.max_per_day,
+            "runs_today": today,
+            "latest_snapshot": cross_source_term(aircraft),
+            "runs": runs,
+        }
 
     @app.get("/api/baseline")
     def api_baseline(key: str = Query(default=""), kind: str = Query(default="icao")) -> dict[str, Any]:
@@ -478,6 +513,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/api/confidence")
     def api_confidence() -> dict[str, Any]:
+        from storningsverket.adsb.crosscheck import cross_source_term
         from storningsverket.infer.confidence import score_confidence
         from storningsverket.infer.ew import classify_ew
         from storningsverket.infer.quiet import load_hex_history, quiet_status
@@ -507,6 +543,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             ew_confidence=float(ew.get("confidence") or 0.0),
             quiet_24h=bool(quiet.get("quiet_24h")),
             hours_since_alert=quiet.get("hours_since_alert"),
+            cross_source=cross_source_term(aircraft),
         )
         result["ew_label"] = ew.get("label")
         result["quiet"] = quiet

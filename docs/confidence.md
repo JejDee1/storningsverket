@@ -7,8 +7,10 @@ Formeln är **projektets egen** sammanvägning. Den kommer inte från Liu (2025)
 \[
 C = \mathrm{clip}_{[0,1]}\bigl(
 0{,}25\,s + 0{,}25\,a + 0{,}20\,n + 0{,}15\,e + 0{,}15\,p
-\bigr)
+\bigr) \cdot k_x
 \]
+
+där \(k_x = 0{,}5 + 0{,}5\,x\) om korsvalidering finns för den aktuella hämtningen, annars \(k_x = 1\) (se nedan).
 
 | Term | Symbol | Definition |
 | --- | --- | --- |
@@ -16,6 +18,7 @@ C = \mathrm{clip}_{[0,1]}\bigl(
 | Metodöverensstämmelse | \(a\) | 1 om horisont- och NLS-lägen ligger ≤ 30 km isär; 0,5 om ≤ 80 km; 0,1 om längre; 0,35 om bara en metod gav svar; 0 om ingen |
 | NOTAM | \(n\) | 1 om minst en GNSS-relaterad NOTAM korrelerar i tid/rum, annars 0 |
 | EW-klass | \(e\) | den grova EW-konfidensen från `/api/ew` (redan takad) |
+| Korsvalidering | \(x\) | andel degraderade luftfartyg som den andra källan (adsb.fi ↔ adsb.lol) också visar på samma plats och med samma NIC-bedömning; saknas om ingen jämförelse gjorts |
 | Persistens | \(p\) | 0 vid tyst period ≥ 24 h; annars \(1 - t/24\) där \(t\) är timmar sedan senaste röda/gula hex (0 om \(t\ge 24\)) |
 
 **Ytterligare tak:** om färre än tre degraderade luftfartyg, ingen röd hex och ingen NOTAM-träff begränsas \(C\) till 0,25. Syftet är att enstaka NIC-dippar inte ska se ut som en bekräftad händelse.
@@ -33,3 +36,13 @@ Vilka luftfartyg som räknas som degraderade, och därmed termen \(s\), styrs av
 - **Ingen självinlärning av störning:** mätningar i röda eller gula H3-celler i samma hämtning används inte för att uppdatera baslinjen.
 - Varje observation får `nic_basis` (`icao`, `type` eller `fixed`) och `nic_floor`, synligt i måldata som NIC-BAS. `GET /api/baseline` visar hur många baslinjer som är mogna; `?key=<icao>` visar ett enskilt histogram.
 - Stäng av med `flagging.baseline: false` för att gå tillbaka till enbart fast gräns.
+
+## Korsvalidering mellan källor
+
+Gratisaggregatorerna adsb.fi och adsb.lol tar emot data från delvis olika mottagarnät och bearbetar den var för sig. Om bara den ena visar låg NIC eller en hoppad position är det oftare ett fel i flödet än verklig störning.
+
+- **Urval, inte varje hämtning.** Högst `crosscheck.max_per_day` (standard 300) extra anrop per UTC-dygn, jämnt utspridda (ett per 86 400 / 300 = 288 s). Den delade hastighetsbudgeten håller dessutom adsb.lol under 450 anrop/dygn totalt, eftersom adsb.lol också är reservkälla.
+- **Par:** primär adsb.fi → jämförs med adsb.lol; primär adsb.lol → jämförs med adsb.fi; lokal readsb/airplanes.live → adsb.fi.
+- **Överens** när positionerna ligger inom 5 km plus den sträcka flygplanet hinner med sin markfart under tidsskillnaden mellan hämtningarna, *och* båda källorna gör samma degraderad/inte degraderad-bedömning (samma NIC-baslinje).
+- **Effekt:** varje observation får `xsrc` (1 överens, 0 oense, NULL ej jämförd) och en kort förklaring i `xsrc_note`. Enskilda P3-larm för oense luftfartyg döljs. Ett P1/P2-hexlarm sänks ett steg om färre än hälften av de jämförda degraderade luftfartygen i cellen bekräftas. Konfidensen multipliceras med \(k_x\) ovan: full bekräftelse ändrar inget, ingen bekräftelse halverar.
+- `GET /api/crosscheck` visar de senaste jämförelserna. Statusraden visar `XS överens/jämförda`.

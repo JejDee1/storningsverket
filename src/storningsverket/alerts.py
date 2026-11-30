@@ -35,6 +35,11 @@ def build_alerts(
     """
     alerts: list[dict[str, Any]] = []
     home = settings.home
+    xsrc_by_cell: dict[str, tuple[int, int]] = {}
+    for ac in aircraft:
+        if ac.get("degraded") and ac.get("xsrc") is not None and ac.get("h3_cell"):
+            n, ok = xsrc_by_cell.get(ac["h3_cell"], (0, 0))
+            xsrc_by_cell[ac["h3_cell"]] = (n + 1, ok + (1 if int(ac["xsrc"]) == 1 else 0))
     for hx in hexes:
         if hx["band"] == "red":
             priority = "P1"
@@ -42,6 +47,14 @@ def build_alerts(
             priority = "P2"
         else:
             continue
+        # Cross-source validation: if most checked degraded aircraft in this
+        # cell are disputed by the second source, step the alert down one level.
+        xs = xsrc_by_cell.get(hx["h3_cell"], (0, 0))
+        xsrc_note = None
+        if xs[0]:
+            xsrc_note = f"Korsvalidering: {xs[1]} av {xs[0]} degraderade bekräftade av andra källan."
+            if xs[1] * 2 < xs[0]:
+                priority = "P2" if priority == "P1" else "P3"
         boundary = h3_boundary_lonlat(hx["h3_cell"])
         if not boundary:
             continue
@@ -64,6 +77,7 @@ def build_alerts(
                 "h3_cell": hx["h3_cell"],
                 "pct_bad": hx["pct_bad"],
                 "band": hx["band"],
+                "xsrc_note": xsrc_note,
                 "range_km": round(haversine_m(home.lat, home.lon, lat, lon) / 1000.0, 1),
                 "bearing": round(bearing_deg(home.lat, home.lon, lat, lon), 1),
                 "mgrs": to_mgrs(lat, lon, 4),
@@ -72,6 +86,9 @@ def build_alerts(
     # Individual degraded aircraft as P3 unless already inside a P1/P2 hex we list
     for ac in aircraft:
         if not ac.get("degraded") or ac.get("lat") is None:
+            continue
+        if ac.get("xsrc") is not None and int(ac["xsrc"]) == 0:
+            # The other free source disagrees: most likely a feed artefact. Suppress.
             continue
         alerts.append(
             {

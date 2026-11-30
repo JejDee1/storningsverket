@@ -64,6 +64,16 @@ class FlaggingConfig:
 
 
 @dataclass
+class CrosscheckConfig:
+    """Compare the primary ADS-B snapshot with a second free source (sampled)."""
+
+    enabled: bool = True
+    secondary: str = "auto"
+    max_per_day: int = 300
+    position_tolerance_km: float = 5.0
+
+
+@dataclass
 class SpoofConfig:
     """Thresholds for spoofing detection (separate from jamming/NIC flagging)."""
 
@@ -106,6 +116,7 @@ class Settings:
     flagging: FlaggingConfig = field(default_factory=FlaggingConfig)
     aggregation: AggregationConfig = field(default_factory=AggregationConfig)
     spoofing: SpoofConfig = field(default_factory=SpoofConfig)
+    crosscheck: CrosscheckConfig = field(default_factory=CrosscheckConfig)
     config_path: Path | None = None
 
     @property
@@ -149,6 +160,11 @@ class Settings:
                 "poll_seconds": self.adsb.poll_seconds,
                 "has_readsb": bool(self.adsb.readsb_url),
                 "opensky": bool(self.adsb.opensky),
+            },
+            "crosscheck": {
+                "enabled": bool(self.crosscheck.enabled),
+                "secondary": self.crosscheck.secondary,
+                "max_per_day": self.crosscheck.max_per_day,
             },
             "spoofing": {
                 "enabled": bool(self.spoofing.enabled),
@@ -270,6 +286,7 @@ def load_settings(explicit: str | Path | None = None) -> Settings:
     )
     spoof = raw.get("spoofing") or {}
     settings.spoofing = _dataclass_from(SpoofConfig, spoof)
+    settings.crosscheck = _dataclass_from(CrosscheckConfig, raw.get("crosscheck") or {})
     ais = raw.get("ais") or {}
     settings.ais = AisConfig(
         enabled=bool(ais.get("enabled", True)),

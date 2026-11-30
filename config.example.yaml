@@ -54,6 +54,14 @@ flagging:
   baseline_min_icao: 20
   baseline_min_type: 50
 
+crosscheck:
+  # Cross-source validation adsb.fi <-> adsb.lol (docs/confidence.md).
+  # Sampled so adsb.lol stays well under its ~500 requests/day.
+  enabled: true
+  secondary: auto           # auto = the other of adsb.fi / adsb.lol
+  max_per_day: 300          # ~one comparison every 5 minutes
+  position_tolerance_km: 5
+
 spoofing:
   # Spoofing (falsk position) is detected from the track, separately from NIC.
   # See docs/spoofing.md.

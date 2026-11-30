@@ -440,6 +440,9 @@
     setText("st-vs", "VS " + (st.counts?.vessels || 0));
     setText("st-deg", "DEG " + (st.counts?.degraded || 0));
     setClass("st-deg", (st.counts?.degraded || 0) > 0 ? "warn" : "");
+    const xs = st.crosscheck?.agreement;
+    setText("st-xs", xs && xs.n_checked ? `XS ${xs.n_agree}/${xs.n_checked}` : "XS --");
+    setClass("st-xs", xs && xs.n_checked && xs.n_agree * 2 < xs.n_checked ? "warn" : "");
     setText("st-spf", "SPF " + (st.counts?.spoof || 0));
     setClass("st-spf", (st.counts?.spoof || 0) > 0 ? "spoof" : "");
     const n = st.counts?.alerts || 0;

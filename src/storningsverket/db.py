@@ -126,6 +126,21 @@ CREATE TABLE IF NOT EXISTS nic_baseline (
     PRIMARY KEY (kind, key)
 );
 
+CREATE TABLE IF NOT EXISTS crosscheck_runs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts TEXT NOT NULL,
+    primary_source TEXT,
+    secondary_source TEXT,
+    n_common INTEGER,
+    n_agree INTEGER,
+    n_disagree INTEGER,
+    n_deg_checked INTEGER,
+    n_deg_confirmed INTEGER,
+    dt_s REAL,
+    error TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_xsrc_ts ON crosscheck_runs(ts);
+
 CREATE TABLE IF NOT EXISTS notams (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     notam_id TEXT NOT NULL,
@@ -153,6 +168,8 @@ EXTRA_COLUMNS: dict[str, list[tuple[str, str]]] = {
         ("ac_type", "TEXT"),
         ("nic_basis", "TEXT"),
         ("nic_floor", "INTEGER"),
+        ("xsrc", "INTEGER"),
+        ("xsrc_note", "TEXT"),
     ],
 }
 

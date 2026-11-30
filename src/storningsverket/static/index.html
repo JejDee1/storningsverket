@@ -100,6 +100,7 @@
       <span id="st-ac">AC 0</span>
       <span id="st-vs">VS 0</span>
       <span id="st-deg">DEG 0</span>
+      <span id="st-xs" title="Korsvalidering adsb.fi / adsb.lol: överens / jämförda i senaste hämtningen">XS --</span>
       <span id="st-spf" title="Luftfartyg med spoofingindikation">SPF 0</span>
       <span id="st-alert">LARM 0</span>
       <span id="st-layers">LAGER HEX AC RING</span>
@@ -152,6 +153,7 @@
           <p><span class="k">ADS-B.</span> Positioner hämtas lokalt. Primär källa är adsb.fi (öppen data, ingen nyckel). Reserv är adsb.lol och airplanes.live. Valfri lokal readsb används först om den är konfigurerad. Flightradar24 används inte.</p>
           <p><span class="k">Flaggning.</span> Ett luftfartyg räknas som GNSS-degraderat när NIC är under sin gräns eller NACp under 8, om fältet finns. Gränsen är inlärd: STV lär sig vilken NIC varje transponder (ICAO) och varje flygplanstyp normalt håller, och flaggar bara avvikelser nedåt från det normala (högst den fasta gränsen 7). Tills en baslinje har tillräckligt många mätningar används den fasta gränsen NIC &lt; 7. Baslinjen lärs bara utanför röda och gula hexar, så pågående störning lär inte in sig själv. Måldata visar NIC-BAS. MLAT- och TIS-B-positioner exkluderas. Flygplan som aldrig rapporterar NIC bedöms varken som bra eller dåliga.</p>
           <p><span class="k">Spoofing.</span> Skilt från störning. Störning syns som låg NIC; spoofing ger en falsk men trovärdig position, ofta med NIC kvar på normal nivå. STV letar därför i spåren efter positionshopp, omöjliga hastigheter, positioner som inte stämmer med flygplanets egen markfart trots god NIC, cirkelmönster och flera flygplan på olika höjd som rapporterar samma punkt. Spoofing visas som rosa ringar (lager P) och egen larmklass. Cirkelmönster kan också vara ett vanligt väntemönster och får därför bara P3.</p>
+          <p><span class="k">Korsvalidering.</span> Ungefär var femte minut hämtas samma område även från den andra gratiskällan (adsb.fi mot adsb.lol), högst 300 extra anrop per dygn så att adsb.lol:s gräns respekteras. Luftfartyg där källorna inte är överens om position eller NIC räknas som troliga dataartefakter: enskilda P3-larm döljs, hexlarm sänks ett steg och konfidensen dras ned. XS i statusraden visar överens/jämförda.</p>
           <p><span class="k">Kartmodeller.</span> C2 aggregerar unika luftfartyg i H3-hexar med GPSJAM-formeln 100 × max(0, n_dåliga − 1) / (n_bra + n_dåliga). RUTNÄT (Arvidsson/gpsjam-stil) använder rektangulära lat/lon-rutor och andelen unika flaggade flygplan: låg &lt; 2 %, medel 2–10 %, hög &gt; 10 %. DELAD visar båda, med synkad mitt och zoom.</p>
           <p><span class="k">AIS.</span> Fartyg hämtas gratis från Fintraffic Digitraffic och Norges Kystverket, där anslutningen når.</p>
           <p><span class="k">Lokalisering.</span> Störkällan skattas ur geometrin hos berörda luftfartyg och fartyg. Resultatet är ett sökområde, inte en exakt koordinat. Underlaget är typiskt GPS L1 (civil ADS-B/AIS). L2 och övriga band kan bara infereras, inte bekräftas — ingen radiohårdvara används.</p>

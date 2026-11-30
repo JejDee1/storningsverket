@@ -141,6 +141,12 @@ def ingest_once(settings: Settings, *, prefer_readsb: bool = True) -> dict[str, 
             hot = {h["h3_cell"] for h in result["hexes"] if h.get("band") in ("red", "yellow")}
             result["baseline_samples"] = update_baselines(conn, result["observations"], skip_cells=hot, ts=result["ts"])
         try:
+            from storningsverket.adsb.crosscheck import run_crosscheck
+
+            result["crosscheck"] = run_crosscheck(conn, settings, result)
+        except Exception as exc:  # noqa: BLE001 — cross-check must never break ingest
+            result["crosscheck"] = {"ok": False, "error": str(exc)}
+        try:
             from storningsverket.spoof.run import run_spoof_detection
 
             icaos = sorted({r["icao"] for r in result["observations"] if r.get("icao") and not r.get("excluded_reason")})

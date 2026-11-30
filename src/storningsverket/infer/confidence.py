@@ -25,6 +25,7 @@ def score_confidence(
     ew_confidence: float = 0.0,
     quiet_24h: bool = False,
     hours_since_alert: float | None = None,
+    cross_source: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     sample = _clip((n_degraded / 20.0) * 0.7 + (n_red_hex / 3.0) * 0.3 + (n_yellow_hex / 6.0) * 0.1)
     agree = 0.0
@@ -57,6 +58,18 @@ def score_confidence(
     # A lone weak NIC without corroboration stays modest.
     if n_degraded < 3 and n_red_hex == 0 and n_notam_hits == 0:
         score = min(score, 0.25)
+    # Cross-source validation (adsb.fi vs adsb.lol): multiplicative, so an
+    # unchecked snapshot keeps its score and a disputed one is pulled down.
+    xs_ratio = (cross_source or {}).get("ratio")
+    xs_note = "Ingen korsvalidering i denna hämtning."
+    xs_factor = 1.0
+    if xs_ratio is not None:
+        xs_factor = 0.5 + 0.5 * _clip(float(xs_ratio))
+        score = _clip(score * xs_factor)
+        xs_note = (
+            f"Korsvalidering: {cross_source.get('n_confirmed')} av {cross_source.get('n_checked')} "
+            f"degraderade bekräftade av andra källan (faktor {xs_factor:.2f})."
+        )
     return {
         "confidence": round(score, 3),
         "terms": {
@@ -65,7 +78,12 @@ def score_confidence(
             "notam": round(notam, 3),
             "ew": round(ew, 3),
             "persistence": round(persist, 3),
+            "cross_source": round(float(xs_ratio), 3) if xs_ratio is not None else None,
         },
-        "notes": [agree_note, persist_note],
-        "formula": "0.25*sample + 0.25*method_agreement + 0.20*notam + 0.15*ew + 0.15*persistence, clipped to [0,1]",
+        "cross_source_factor": round(xs_factor, 3),
+        "notes": [agree_note, persist_note, xs_note],
+        "formula": (
+            "(0.25*sample + 0.25*method_agreement + 0.20*notam + 0.15*ew + 0.15*persistence, clipped to [0,1])"
+            " * (0.5 + 0.5*cross_source if cross-checked)"
+        ),
     }
