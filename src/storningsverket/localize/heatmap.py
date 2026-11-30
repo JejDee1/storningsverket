@@ -10,7 +10,9 @@ with ``sigma_m^2 = max(cost_m,min, floor_m)`` (the best fit's own mean squared
 residual, so a poor fit gives a wide, honest map), ``n_eff = min(n, 30)`` (we
 temper the evidence; the samples are not independent), floor 4 dB² for NLS
 and (10 km)² for the horizon fit. Both methods are combined by adding log
-likelihoods. Cells are normalised to probability mass that sums to 1.
+likelihoods. The horizon surface is left out when its best fit is worse than
+``horizon_max_rms_km`` (30 km RMS) and NLS is available: then the jammer is
+most likely weak and inside the radio horizon, where that model is biased. Cells are normalised to probability mass that sums to 1.
 
 This is a *relative likelihood under our simplified models* (free-space path
 loss, 4/3-Earth horizon, planar grid), not a calibrated probability. The
@@ -130,6 +132,7 @@ def compute_heatmap(
     step_km: float = 10.0,
     max_obs: int = 200,
     h_tx_m: float = 10.0,
+    horizon_max_rms_km: float = 30.0,
 ) -> dict[str, Any] | None:
     usable = _subsample(_usable(observations), max_obs)
     horizon_samples = horizon_samples or []
@@ -151,10 +154,18 @@ def compute_heatmap(
         ll = _loglik(_nls_surface(usable, xs, ys, to_xy), len(usable), 4.0)
         total = [a + b for a, b in zip(total, ll)]
         methods.append("nls_liu_inspired")
+    horizon_note = None
     if use_hor:
-        ll = _loglik(_horizon_surface(horizon_samples, xs, ys, to_xy, h_tx_m), len(horizon_samples), 1.0e8)
-        total = [a + b for a, b in zip(total, ll)]
-        methods.append("radio_horizon")
+        surf = _horizon_surface(horizon_samples, xs, ys, to_xy, h_tx_m)
+        rms_km = math.sqrt(min(surf)) / 1000.0
+        if rms_km > horizon_max_rms_km and use_nls:
+            # The horizon model does not fit (typical for a weak jammer well inside
+            # the radio horizon, see papers.md). Do not let it distort the map.
+            horizon_note = f"Horisontmodellen utesluten: bästa passning {rms_km:.0f} km RMS > {horizon_max_rms_km:.0f} km."
+        else:
+            ll = _loglik(surf, len(horizon_samples), 1.0e8)
+            total = [a + b for a, b in zip(total, ll)]
+            methods.append("radio_horizon")
     top = max(total)
     w = [math.exp(v - top) for v in total]
     s = sum(w)
@@ -210,6 +221,7 @@ def compute_heatmap(
         "area_50_km2": area50,
         "area_90_km2": area90,
         "cells": cells,
+        "horizon_note": horizon_note,
         "note": "Relativ sannolikhet under förenklade modeller (fri rymd, 4/3-jordhorisont). Inte en kalibrerad sannolikhet.",
     }
 

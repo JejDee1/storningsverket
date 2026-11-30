@@ -92,6 +92,6 @@ Det är *inte* en identifiering av sändartyp, vågform eller typbeteckning, och
 \sigma_m^2 = \max(c_{m,\min},\ \text{golv}_m),\qquad n_\mathrm{eff} = \min(n, 30)
 \]
 
-Golvet är 4 dB² för NLS och (10 km)² för horisonten. Metoderna kombineras genom att log-sannolikheterna adderas, och rutorna normeras så att summan blir 1. Rutorna som rymmer 50 %, 90 % och 99 % av massan sparas; ytan för 50 % och 90 % visas i statusraden.
+Golvet är 4 dB² för NLS och (10 km)² för horisonten. Om horisontmodellens bästa passning är sämre än 30 km RMS och NLS finns, utesluts horisonten ur kartan — då är störsändaren troligen svag och ligger långt innanför radiohorisonten, där den modellen är systematiskt fel (se avsnittet om syntetisk validering). Metoderna kombineras annars genom att log-sannolikheterna adderas, och rutorna normeras så att summan blir 1. Rutorna som rymmer 50 %, 90 % och 99 % av massan sparas; ytan för 50 % och 90 % visas i statusraden.
 
 **Begränsningar:** \(n_\mathrm{eff}\) är en medveten dämpning — proverna från samma flygplan är inte oberoende. Modellen är fri rymd plus 4/3-jordhorisont på ett plant lokalt rutnät, så kartan är en *relativ* sannolikhet under de antagandena, inte en kalibrerad. Med få degraderade flygplan blir kartan bred, vilket är avsiktligt. Kartan räknas när `POST /api/localize`, `stv localize` eller Shift+K körs och sparas i SQLite-tabellen `heatmaps`; `GET /api/heatmap` returnerar den senaste (eller den som gällde vid `?at=` under uppspelning).

@@ -67,3 +67,11 @@ def test_localize_endpoint_stores_heatmap(tmp_path, monkeypatch):
     assert fc["features"] and fc["meta"]["ts"] == "2026-11-30T12:00:00Z"
     html = c.get("/").text
     assert "Sannolikhetskarta" in html
+
+
+def test_badly_fitting_horizon_is_left_out():
+    jam_lat, jam_lon = 57.50, 13.00
+    rows = make_scenario(jam_lat=jam_lat, jam_lon=jam_lon, fill_horizon=False, n_tracks=16)
+    far = [dict(r, lat=r["lat"] + 3.0) for r in rows[:5]]  # samples that no horizon circle explains
+    hm = compute_heatmap(rows, center_lat=57.7, center_lon=12.4, horizon_samples=far, horizon_max_rms_km=1.0)
+    assert hm["method"] == "nls_liu_inspired" and hm["horizon_note"]

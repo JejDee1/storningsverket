@@ -120,3 +120,16 @@ def test_spoofing_stored_and_exposed_as_separate_alert_class(tmp_path, monkeypat
     assert st["counts"]["spoof"] == 1
     html = client.get("/").text
     assert "Lager: spoofing" in html and 'id="st-spf"' in html
+
+
+def test_ongoing_cluster_is_stored_once_per_window(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    settings = load_settings()
+    with session(settings.db_path) as conn:
+        for k in range(5):
+            ts = f"2026-11-30T12:0{k}:00Z"
+            rows = [_obs(_row(f"c{j}", ts, 57.70 + 0.001 * j, 12.40, alt=6000 + 6000 * j)) for j in range(4)]
+            insert_observations(conn, rows)
+            run_spoof_detection(conn, settings, snapshot_ts=ts, icaos=[f"c{j}" for j in range(4)])
+        n = conn.execute("SELECT COUNT(*) FROM spoof_events WHERE kind = 'cluster'").fetchone()[0]
+    assert n == 4  # one per aircraft, not one per aircraft per snapshot

@@ -29,5 +29,15 @@ def run_spoof_detection(
     since = iso_minus(snapshot_ts, cfg.window_minutes)
     rows = recent_track_rows(conn, since=since, icaos=icaos)
     events = detect_spoofing(rows, cfg, nic_threshold=settings.flagging.nic_threshold)
+    # Loops and clusters are states, not instants: store them once per window
+    # per aircraft, not again on every snapshot while they last.
+    ongoing = {
+        (r["icao"], r["kind"])
+        for r in conn.execute(
+            "SELECT DISTINCT icao, kind FROM spoof_events WHERE ts >= ? AND ts < ? AND kind IN ('loop', 'cluster')",
+            (since, snapshot_ts),
+        ).fetchall()
+    }
+    events = [e for e in events if not (e["kind"] in ("loop", "cluster") and (e["icao"], e["kind"]) in ongoing)]
     n_new = insert_spoof_events(conn, events)
     return {"n_new": n_new, "n_events": len(events)}
