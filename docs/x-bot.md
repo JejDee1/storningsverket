@@ -1,12 +1,15 @@
-# X-bot för ARA-klonen — forskningsunderlag och plan
+# X-bot för Störningsverket — forskningsunderlag och plan
+
+Projektet heter nu **Störningsverket – Pejl m/26** (kort STV). Inspirerad av auonssons ARA.
+
 
 **Status:** endast research och plan. Inget X-konto skapas i det här arbetet, och ingenting publiceras.
 
 **Forskningsdatum:** 30 november 2026 (Europe/Stockholm). Officiella X-dokument hämtades samma dag från [docs.x.com](https://docs.x.com). Priser och policyer kan ändras; Developer Console visar alltid aktuella API-priser.
 
-**Mål (senare, efter Joels uttryckliga godkännande):** ett nytt, tydligt botmärkt X-konto som automatiskt sprider utdata från den lokala ARA-klonen på Joels Windows-dator i Fotskäl — störningshändelser, lokaliseringar med konfidens, tysta perioder, NOTAM-korrelationer och försiktiga EW-signaturflaggor. Allt ska vara gratis och öppen källkod. Den här filen beskriver vad som är möjligt 2026 och hur det bör byggas, inte ett uppdrag att sätta upp kontot nu.
+**Mål (senare, efter Joels uttryckliga godkännande):** ett nytt, tydligt botmärkt X-konto som automatiskt sprider utdata från lokala Störningsverket (Pejl m/26, kort STV) på Joels Windows-dator i Fotskäl — störningshändelser, lokaliseringar med konfidens, tysta perioder, NOTAM-korrelationer och försiktiga EW-signaturflaggor. Allt ska vara gratis och öppen källkod. Den här filen beskriver vad som är möjligt 2026 och hur det bör byggas, inte ett uppdrag att sätta upp kontot nu.
 
-**Kodplacering när implementationen görs:** paketnamnet i det här repot är `ara_clone` (`src/ara_clone/`). Modulen bör ligga i `src/ara_clone/xbot/` (motsvarar den efterfrågade `ara/xbot`).
+**Kodplacering när implementationen görs:** paketnamnet i det här repot är `storningsverket` (`src/storningsverket/`). Modulen bör ligga i `src/storningsverket/xbot/`.
 
 ---
 
@@ -16,7 +19,7 @@
 
 **Ekonomi och API:** nej, det finns **inget allmänt gratislager (Free tier) för nya utvecklare** att skriva inlägg med i slutet av 2026. Självbetjäningen är **pay-per-use**: förbetalda krediter, utan månadsabonnemang. Ett vanligt inlägg kostar **0,015 USD**; ett inlägg **med URL kostar 0,20 USD**. Mediauppladdning v2 finns och är tillgänglig på pay-per-use (den officiella prislistan tar *inte* betalt per `POST /2/media/upload`, men *Media Metadata* kostar 0,005 USD). Se avsnitt 2.
 
-**Slutsats och rekommendation:** bygg publiceringspipelinen lokalt med **dry-run som standard**, kö i samma SQLite-databas som plattformen (`data/ara.sqlite`), och använd **Bluesky (AT Protocol) och ev. Mastodon som primära gratiskanaler**. Implementera X-klienten färdig men håll den avstängd tills Joel aktivt väljer en av: (a) manuell publicering från utkastkö, (b) ansökan om *Public Utility*-åtkomst (osäker, inte självbetjäning), eller (c) pay-per-use med strikt spending limit — vilket *inte* är nollkostnad, även om några bonuscredits kan fås efter ett första kortköp. Skapa inte kontot och köp inte krediter i det här skedet.
+**Slutsats och rekommendation:** bygg publiceringspipelinen lokalt med **dry-run som standard**, kö i samma SQLite-databas som plattformen (`data/stv.sqlite`), och använd **Bluesky (AT Protocol) och ev. Mastodon som primära gratiskanaler**. Implementera X-klienten färdig men håll den avstängd tills Joel aktivt väljer en av: (a) manuell publicering från utkastkö, (b) ansökan om *Public Utility*-åtkomst (osäker, inte självbetjäning), eller (c) pay-per-use med strikt spending limit — vilket *inte* är nollkostnad, även om några bonuscredits kan fås efter ett första kortköp. Skapa inte kontot och köp inte krediter i det här skedet.
 
 ---
 
@@ -58,7 +61,7 @@ Från [pricing.md](https://docs.x.com/x-api/getting-started/pricing.md). Priser 
 
 Deduplicering av läsningar inom ett UTC-dygn är en *soft guarantee*. Negativ kreditbalans blockerar anrop tills krediter fylls på. En *spending limit* per faktureringscykel kan sättas i konsolen — obligatoriskt om X-vägen någonsin aktiveras.
 
-**URL-tillägget är avgörande för ARA.** Ett dygnsdigest med länk till karta eller NOTAM kostar mer än tretton rena textinlägg. Mallarna nedan är därför **text-first och undviker URL:er** i löpande X-inlägg. Kartan ska bifogas som *bild*, inte som länk, om X används.
+**URL-tillägget är avgörande för Störningsverket.** Ett dygnsdigest med länk till karta eller NOTAM kostar mer än tretton rena textinlägg. Mallarna nedan är därför **text-first och undviker URL:er** i löpande X-inlägg. Kartan ska bifogas som *bild*, inte som länk, om X används.
 
 **Mediauppladdningens pris:** den officiella skrivtabellen listar inte `POST /2/media/upload`, `.../initialize`, `.../append` eller `.../finalize` som debiterade operationer (30 nov 2026). Däremot kostar **Media Metadata 0,005 USD**. Inlägget som *använder* bilden debiteras som vanligt (0,015 USD utan URL). **Flagga:** om konsolen visar ett annat pris gäller konsolen. Räkna inte media som bevisat helt gratis i evighet.
 
@@ -87,7 +90,7 @@ Dokumentation: [Create or Edit Post](https://docs.x.com/x-api/posts/create-post.
 - Kräver **user context**. Scope: `tweet.write` (plus i praktiken `tweet.read` och `users.read`).
 - Textkropp t.ex. `{"text": "..."}`.
 - Bild: först ladda upp, sedan `{"text": "...", "media": {"media_ids": ["..."]}}`. Upp till 4 foton, eller 1 animerad GIF, eller 1 video.
-- **Citatinlägg (`quote_tweet_id`) kräver Enterprise** och finns inte på self-serve/pay-per-use (varning i samma dokument, 30 nov 2026). ARA-boten ska därför inte citera andras inlägg via API.
+- **Citatinlägg (`quote_tweet_id`) kräver Enterprise** och finns inte på self-serve/pay-per-use (varning i samma dokument, 30 nov 2026). Störningsverkets bot ska därför inte citera andras inlägg via API.
 - 23 februari 2026 införde X ytterligare begränsningar mot programmatiska svar och omnämnanden (se 3.3). Boten ska **aldrig svara eller @nämna**.
 
 **Media v2:**
@@ -120,7 +123,7 @@ Källor: [Getting Access](https://docs.x.com/x-api/getting-started/getting-acces
 
 **Bearer Token (app-only) kan inte användas för att skapa inlägg.** Den är till för läsning av publik data, och läsning kostar krediter.
 
-Rekommendation för ARA: implementera **båda**, default till OAuth 2.0 PKCE + `offline.access` om Joel vill ha kortlivade tokens, med OAuth 1.0a som enklare fallback för ett enda eget konto. Använd minsta möjliga scopes (inga `like.write`, `follows.write`, `dm.write`).
+Rekommendation för Störningsverket: implementera **båda**, default till OAuth 2.0 PKCE + `offline.access` om Joel vill ha kortlivade tokens, med OAuth 1.0a som enklare fallback för ett enda eget konto. Använd minsta möjliga scopes (inga `like.write`, `follows.write`, `dm.write`).
 
 ### 2.6 "Gratis" X-krediter är inte ett gratislager
 
@@ -147,7 +150,7 @@ Riktlinjerna listar som **tillåtna** bland annat:
 - App som publicerar RSS-uppdateringar åt en användare
 - Flera *olika* platsbundna varningskonton (innehållet får inte vara duplicerat)
 
-Ett ARA-konto som publicerar *unika, tidsstämplade störningsvarningar* passar den tillåtna kategorin, förutsatt att resten av reglerna följs.
+Ett Störningsverket-konto som publicerar *unika, tidsstämplade störningsvarningar* passar den tillåtna kategorin, förutsatt att resten av reglerna följs.
 
 ### 3.2 Krav på automatiserade konton
 
@@ -166,7 +169,7 @@ Så aktiveras märket (enligt vanliga beskrivningar av X:s inställningar; **int
 
 Changelog **23 februari 2026**, *Addressing LLM-generated spam*: programmatiska svar via `POST /2/tweets` tillåts på self-serve **bara om ursprungliga inläggets författare har "summoned" boten** (genom att @nämna kontot eller citera ett av dess inlägg). Ytterligare restriktioner gäller programmatiska @omnämnanden och citat. Enterprise undantas. Källa: [changelog](https://docs.x.com/changelog.md) och [community-inlägg](https://devcommunity.x.com/t/x-api-v2-update-addressing-llm-generated-spam/257909).
 
-**Konsekvens för ARA:** noll automatiska svar, noll @omnämnanden, noll citat. Ren *standalone* varningstext (och ev. bild) bara.
+**Konsekvens för Störningsverket:** noll automatiska svar, noll @omnämnanden, noll citat. Ren *standalone* varningstext (och ev. bild) bara.
 
 ### 3.4 Vad som typiskt utlöser begränsning eller avstängning
 
@@ -206,9 +209,9 @@ API:t är gratis för ett vanligt konto. Officiell guide: [Posting via the Blues
 2. Skapa post: `POST .../xrpc/com.atproto.repo.createRecord` med `collection=app.bsky.feed.post` och en record `{text, createdAt}`
 3. Bilder laddas upp som blobs och bäddas in i posten
 
-**Skrivgränser** enligt Blueskys egna docs ([Rate Limits](https://github.com/bluesky-social/bsky-docs/blob/main/docs/advanced-guides/rate-limits.md), aktuell källa för den här planen; även [docs.bsky.app/docs/rate-limits](https://docs.bsky.app/docs/rate-limits)): **5 000 poäng/timme och 35 000 poäng/dygn** per konto, där CREATE kostar 3 poäng (teoretiskt upp till 1 666 skapade poster/timme). HTTP-tak på PDS: 3 000 anrop / 5 min per IP. Det är mer än tillräckligt. Massföljning/mass-likes strider mot deras community guidelines — ARA ska bara publicera egna poster.
+**Skrivgränser** enligt Blueskys egna docs ([Rate Limits](https://github.com/bluesky-social/bsky-docs/blob/main/docs/advanced-guides/rate-limits.md), aktuell källa för den här planen; även [docs.bsky.app/docs/rate-limits](https://docs.bsky.app/docs/rate-limits)): **5 000 poäng/timme och 35 000 poäng/dygn** per konto, där CREATE kostar 3 poäng (teoretiskt upp till 1 666 skapade poster/timme). HTTP-tak på PDS: 3 000 anrop / 5 min per IP. Det är mer än tillräckligt. Massföljning/mass-likes strider mot deras community guidelines — Störningsverket ska bara publicera egna poster.
 
-Använd app-lösenord i miljövariabel, t.ex. `ARA_BSKY_HANDLE` och `ARA_BSKY_APP_PASSWORD`. Officiella Python-klienter finns; `httpx` (redan i projektet) räcker.
+Använd app-lösenord i miljövariabel, t.ex. `STV_BSKY_HANDLE` och `STV_BSKY_APP_PASSWORD`. Officiella Python-klienter finns; `httpx` (redan i projektet) räcker.
 
 ### 4.2 Mastodon — valfri andrakanal
 
@@ -218,7 +221,7 @@ Officiellt och gratis på den instans Joel väljer (t.ex. `mastodon.social` elle
 - [POST /api/v1/statuses](https://docs.joinmastodon.org/methods/statuses/)
 - [Rate limits](https://docs.joinmastodon.org/api/rate-limits/) — **sidan var senast uppdaterad 20 november 2022** vid hämtning; instansadmin kan ha andra tak. Default i dokumentationen: 300 anrop / 5 min per konto och per IP; mediauppladdning 30 gånger / 30 min.
 
-Respektera instansens regler, märk kontot som bot i bio, och masspublicera inte. En miljövariabel `ARA_MASTODON_BASE` (instans-URL) + access token.
+Respektera instansens regler, märk kontot som bot i bio, och masspublicera inte. En miljövariabel `STV_MASTODON_BASE` (instans-URL) + access token.
 
 ### 4.3 Manuell godkännandekö och utkast (alltid med)
 
@@ -227,7 +230,7 @@ Oavsett kanal:
 - Varje tilltänkt post skrivs först som rad i SQLite (`xbot_outbox`) med färdig text, ev. bildsökväg, skäl (event-id, konfidens) och status `draft`.
 - I **dry-run** (default) stannar den där, plus en textfil under `data/xbot/drafts/` som Joel kan klistra in för hand.
 - Ett enkelt kommando eller en sida på den lokala dashboarden (`127.0.0.1:8000`) kan visa kön, godkänna, redigera eller förkasta.
-- Först när `ARA_XBOT_LIVE=1` *och* kanalen är uttryckligen påslagen i config sker nätverksanrop.
+- Först när `STV_XBOT_LIVE=1` *och* kanalen är uttryckligen påslagen i config sker nätverksanrop.
 
 Det här är den säkraste vägen de första veckorna, och den enda X-vägen som är helt gratis (Joel klistrar in utkastet själv i X-appen).
 
@@ -352,7 +355,7 @@ Förslag: `#GNSS` `#GPSjamming` och vid behov `#Östersjön` / `#Baltic` eller `
 
 ### 5.5 Dedup och cooldown
 
-I SQLite (samma fil som övriga plattformen, `data/ara.sqlite`):
+I SQLite (samma fil som övriga plattformen, `data/stv.sqlite`):
 
 - `xbot_outbox(id, created_at, channel, event_id, kind, cluster_key, confidence, text_sv, text_en, media_path, content_hash, status, approved_at, published_at, external_id, error)`
 - Status: `draft` → `approved` | `rejected` | `suppressed` → `sent` | `failed`
@@ -368,7 +371,7 @@ I SQLite (samma fil som övriga plattformen, `data/ara.sqlite`):
 - [ ] Separat botkonto, inte hans personliga huvudkonto som poster-identitet.
 - [ ] Personligt operatörskonto kopplat som *managing account*; Automated-märke påslaget.
 - [ ] Bio på svenska och engelska: att det är en bot, vad den gör, vem som driver den, att detektioner är obekräftade, ev. länk till det här GitHub-repot (länk i *bio* är bättre än i varje inlägg).
-- [ ] Profilbild och banner som inte imiterar en myndighet (inte Försvarsmakten, inte "officiell ARA" om det inte är sanktionerat). Föreslå tydlig "community / öppen källkod / automatisk detektion".
+- [ ] Profilbild och banner som inte imiterar en myndighet (inte Försvarsmakten, inte "officiell Störningsverket" och inte imitera auonssons ARA). Föreslå tydlig "community / öppen källkod / automatisk detektion".
 - [ ] Telefonnummer verifierat; ev. vänta några dagar med enstaka manuella poster innan API-publicering.
 - [ ] Inga köpta följare, ingen massföljning, inga auto-likes, inga DM, inga svar.
 - [ ] Bara officiell API, från den här koden, från datorn i Fotskäl.
@@ -387,12 +390,12 @@ Automatiska "signaturträffar" mot dokumenterade störningsfall är metodiskt os
 
 ## 6. Implementation på Windows i Fotskäl
 
-Allt körs lokalt, ingen molnprenumeration, ingen systemd. Befintlig design i repot passar: SQLite i `data/ara.sqlite`, dashboard `127.0.0.1:8000`, `.env` gitignorerad.
+Allt körs lokalt, ingen molnprenumeration, ingen systemd. Befintlig design i repot passar: SQLite i `data/stv.sqlite`, dashboard `127.0.0.1:8000`, `.env` gitignorerad.
 
 ### 6.1 Modul
 
 ```
-src/ara_clone/xbot/
+src/storningsverket/xbot/
   __init__.py
   compose.py      # mallar, 280-tecken-räkning, hashtags
   queue.py        # SQLite-kö, dedup, cooldown, tak
@@ -403,10 +406,10 @@ src/ara_clone/xbot/
     x_api.py      # POST /2/media/upload + POST /2/tweets (avstängd default)
     bsky.py       # AT Protocol
     mastodon.py   # POST /api/v1/statuses
-  cli.py          # python -m ara_clone.xbot ...
+  cli.py          # python -m storningsverket.xbot ...
 ```
 
-Körning via redan planerat CLI, t.ex. `python -m ara_clone.xbot drain`. HTTP-klient: **`httpx`** (redan i `pyproject.toml`). Officiell `xdk` kan läggas som *optional extra* senare; **tweepy behövs inte**. Om någon föredrar tweepy: det är tredjepart och måste verifieras mot v2 media + pay-per-use vid implementationstillfället — förstahandsvalet är `httpx` eller officiell `xdk` ([PyPI: xdk](https://pypi.org/project/xdk/), [docs](https://docs.x.com/xdks/python/overview.md)).
+Körning via redan planerat CLI, t.ex. `python -m storningsverket.xbot drain`. HTTP-klient: **`httpx`** (redan i `pyproject.toml`). Officiell `xdk` kan läggas som *optional extra* senare; **tweepy behövs inte**. Om någon föredrar tweepy: det är tredjepart och måste verifieras mot v2 media + pay-per-use vid implementationstillfället — förstahandsvalet är `httpx` eller officiell `xdk` ([PyPI: xdk](https://pypi.org/project/xdk/), [docs](https://docs.x.com/xdks/python/overview.md)).
 
 ### 6.2 Config och hemligheter
 
@@ -430,18 +433,18 @@ xbot:
 
 Miljövariabler (aldrig i git):
 
-- `ARA_XBOT_LIVE=0`  # måste vara 1 för riktiga utskick
-- X: `ARA_X_CLIENT_ID`, `ARA_X_CLIENT_SECRET`, `ARA_X_ACCESS_TOKEN`, `ARA_X_REFRESH_TOKEN` och/eller OAuth 1.0a `ARA_X_API_KEY`, `ARA_X_API_SECRET`, `ARA_X_ACCESS_TOKEN_SECRET`
-- Bluesky: `ARA_BSKY_HANDLE`, `ARA_BSKY_APP_PASSWORD`
-- Mastodon: `ARA_MASTODON_BASE`, `ARA_MASTODON_TOKEN`
+- `STV_XBOT_LIVE=0`  # måste vara 1 för riktiga utskick
+- X: `STV_X_CLIENT_ID`, `STV_X_CLIENT_SECRET`, `STV_X_ACCESS_TOKEN`, `STV_X_REFRESH_TOKEN` och/eller OAuth 1.0a `STV_X_API_KEY`, `STV_X_API_SECRET`, `STV_X_ACCESS_TOKEN_SECRET`
+- Bluesky: `STV_BSKY_HANDLE`, `STV_BSKY_APP_PASSWORD`
+- Mastodon: `STV_MASTODON_BASE`, `STV_MASTODON_TOKEN`
 
 Windows: använd användarens miljövariabler eller en ACL-låst `.env` i användarprofilen. Inte systemets öppna PATH-dialog med tokens i skärmdump.
 
 ### 6.3 Start och stopp på Windows
 
-- Vanligast: **Aktivitetsövervakaren (Task Scheduler)** — en uppgift var 5:e minut som kör `py -m ara_clone.xbot drain` i projektets venv, bara om datorn är igång (plattformen är ju lokal).
+- Vanligast: **Aktivitetsövervakaren (Task Scheduler)** — en uppgift var 5:e minut som kör `py -m storningsverket.xbot drain` i projektets venv, bara om datorn är igång (plattformen är ju lokal).
 - Alternativ: en alltid-öppen PowerShell som kör drain i en loop, eller en Windows-tjänst via NSSM *om* Joel vill — inte nödvändigt.
-- Stopp: inaktivera schemaläggningen, eller sätt `xbot.enabled: false` / `ARA_XBOT_LIVE=0`. Dry-run gör att en glömd scheduler inte publicerar.
+- Stopp: inaktivera schemaläggningen, eller sätt `xbot.enabled: false` / `STV_XBOT_LIVE=0`. Dry-run gör att en glömd scheduler inte publicerar.
 - Ingen cloud-cron, ingen Raspberry Pi, ingen webhook från internet krävs.
 
 ---
