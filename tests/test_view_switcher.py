@@ -72,3 +72,24 @@ def test_gnss_cells_endpoint(tmp_path, monkeypatch):
     # 0.01 min is 0.6s; timestamp is "now" so it should still be included or
     # nearly so. Just check the endpoint accepts the parameter.
     assert "cells" in stale
+
+
+
+def test_help_button_and_modal_content(tmp_path, monkeypatch):
+    client, _ = _app_with_fixture(tmp_path, monkeypatch)
+    html = client.get("/").text
+    assert 'id="help-btn"' in html
+    assert 'aria-label="Hjälp"' in html
+    assert 'aria-controls="help"' in html
+    assert 'id="help-close"' in html
+    assert "Så fungerar Störningsverket" in html
+    assert "adsb.fi" in html
+    assert "Digitraffic" in html
+    assert "Kystverket" in html
+    assert "sökområde" in html
+    assert "Shift+E" in html
+    for key in ("1–5", ">V</td>", ">F</td>", ">T</td>", ">E</td>", ">I</td>", ">H</td>"):
+        assert key in html
+    js = client.get("/static/app.js").text
+    assert "setHelpOpen" in js
+    assert "helpFocusables" in js

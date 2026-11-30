@@ -102,12 +102,19 @@ canvas { image-rendering: auto; }
 .kv span:first-child { color: var(--text-dim); }
 .help { position: fixed; inset: 0; background: rgba(0,0,0,0.72); z-index: 20; display: flex; align-items: center; justify-content: center; }
 .help.hidden { display: none; }
-.help-card { background: var(--panel); border: 1px solid var(--cyan); padding: 22px 26px; max-width: 640px; width: calc(100% - 32px); }
-.help-card h1 { color: var(--cyan); letter-spacing: 0.16em; font-size: 13px; margin-bottom: 14px; }
+.help-card { background: var(--panel); border: 1px solid var(--cyan); padding: 16px 22px 18px; max-width: 760px; width: calc(100% - 32px); max-height: calc(100vh - 40px); overflow: auto; display: flex; flex-direction: column; }
+.help-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.help-card h1 { color: var(--cyan); letter-spacing: 0.16em; font-size: 13px; margin: 0; }
+.help-close { background: transparent; border: 1px solid var(--panel-edge); color: var(--text-dim); font-family: inherit; font-size: 11px; letter-spacing: 0.1em; padding: 3px 8px; cursor: default; }
+.help-close:hover, .help-close:focus-visible { color: var(--cyan); border-color: var(--cyan); outline: 1px solid var(--cyan); outline-offset: 1px; }
+.help-card h2 { color: var(--cyan); letter-spacing: 0.14em; font-size: 11px; margin: 12px 0 6px; font-weight: 600; }
+.help-card h2:first-child { margin-top: 0; }
 .help-card table { width: 100%; border-collapse: collapse; }
-.help-card td { padding: 4px 0; vertical-align: top; }
+.help-card td { padding: 2px 0; vertical-align: top; }
 .help-card td:first-child { color: var(--green); width: 150px; white-space: nowrap; padding-right: 16px; }
-.help-card .note { margin-top: 14px; color: var(--text-dim); font-size: 10px; }
+.help-how p { color: var(--text); font-size: 11px; line-height: 1.5; margin: 0 0 7px; }
+.help-how .k { color: var(--cyan); letter-spacing: 0.06em; }
+.help-card .note { margin-top: 8px; color: var(--text-dim); font-size: 10px; }
 .maplibregl-ctrl-attrib, .maplibregl-ctrl-bottom-left, .maplibregl-ctrl-bottom-right { display: none !important; }
 .maplibregl-canvas { outline: none; }
 @media (max-width: 900px) {
@@ -120,9 +127,37 @@ canvas { image-rendering: auto; }
 }
 
 
-/* View switcher (segmented control in the top HUD) */
-.view-switch {
+/* View switcher (segmented control in the top HUD) + help button */
+.hud-tools {
   justify-self: center;
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+.help-btn {
+  background: var(--bg);
+  border: 1px solid var(--panel-edge);
+  color: var(--text-dim);
+  min-width: 28px;
+  padding: 5px 8px;
+  font-family: inherit;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  cursor: default;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+.help-btn:hover,
+.help-btn:focus-visible {
+  color: var(--cyan);
+  outline: 1px solid var(--cyan);
+  outline-offset: 1px;
+}
+.help-btn[aria-expanded="true"] {
+  color: var(--cyan);
+  background: #162019;
+}
+.view-switch {
   display: flex;
   border: 1px solid var(--panel-edge);
   background: var(--bg);
@@ -233,7 +268,7 @@ canvas { image-rendering: auto; }
 
 @media (max-width: 900px) {
   .top-hud { grid-template-columns: 1fr; justify-items: start; gap: 4px; padding: 6px 10px; }
-  .clock, .view-switch { justify-self: start; }
+  .clock, .hud-tools, .view-switch { justify-self: start; }
   #app.view-c2 { grid-template-columns: 1fr; grid-template-rows: auto 120px 1fr 160px 28px; }
   #app.view-alt, #app.view-split { grid-template-rows: auto 1fr 28px; }
   .alt-panel { width: 200px; flex-basis: 200px; }

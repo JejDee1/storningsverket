@@ -17,10 +17,13 @@
         <span class="callsign">STÖRNINGSVERKET</span>
         <span class="sub">Pejl m/26</span>
       </div>
-      <div class="view-switch" id="view-switch" role="tablist" aria-label="Kartvy">
-        <button type="button" role="tab" data-view="c2" class="active" aria-pressed="true" title="C2-radar (V)">C2</button>
-        <button type="button" role="tab" data-view="alt" aria-pressed="false" title="Arvidsson / gpsjam-rutnät (V)">RUTNÄT</button>
-        <button type="button" role="tab" data-view="split" aria-pressed="false" title="Sida vid sida, synkad karta (V)">DELAD</button>
+      <div class="hud-tools">
+        <div class="view-switch" id="view-switch" role="tablist" aria-label="Kartvy">
+          <button type="button" role="tab" data-view="c2" class="active" aria-pressed="true" title="C2-radar (V)">C2</button>
+          <button type="button" role="tab" data-view="alt" aria-pressed="false" title="Arvidsson / gpsjam-rutnät (V)">RUTNÄT</button>
+          <button type="button" role="tab" data-view="split" aria-pressed="false" title="Sida vid sida, synkad karta (V)">DELAD</button>
+        </div>
+        <button type="button" id="help-btn" class="help-btn" aria-label="Hjälp" aria-haspopup="dialog" aria-controls="help" aria-expanded="false" title="Hjälp (?)">?</button>
       </div>
       <div class="clock">
         <div><span class="k">UTC</span> <span id="clock-utc">--:--:--</span></div>
@@ -113,30 +116,49 @@
     </div>
   </div>
 
-  <div id="help" class="help hidden" role="dialog" aria-label="Tangentbord">
-    <div class="help-card">
-      <h1>TANGENTBORD</h1>
-      <table>
-        <tr><td>1–5</td><td>Zoom 5 / 20 / 50 / 100 / 200 km runt hemposition</td></tr>
-        <tr><td>Pilar / W S D</td><td>Panorera kartan (A är lagerluftfartyg)</td></tr>
-        <tr><td>H</td><td>Hem (Fotskäl)</td></tr>
-        <tr><td>+ / -</td><td>Zoom in / ut</td></tr>
-        <tr><td>Tab / Shift+Tab</td><td>Nästa / föregående larm eller mål</td></tr>
-        <tr><td>Enter</td><td>Öppna detalj för valt mål</td></tr>
-        <tr><td>Esc</td><td>Stäng detalj / hjälp</td></tr>
-        <tr><td>V</td><td>Växla vy: C2 / RUTNÄT / DELAD</td></tr>
-        <tr><td>A</td><td>Lager: luftfartyg (C2)</td></tr>
-        <tr><td>F</td><td>Lager: fartyg (AIS)</td></tr>
-        <tr><td>X</td><td>Lager: H3-hex</td></tr>
-        <tr><td>R</td><td>Lager: avståndsringar</td></tr>
-        <tr><td>G</td><td>Lager: rutnät / svepline</td></tr>
-        <tr><td>L</td><td>Lager: larmmarkörer</td></tr>
-        <tr><td>I</td><td>Hämta en ny ADS-B-snapshot nu</td></tr>
-        <tr><td>T</td><td>Visa / dölj trend (hex-historik)</td></tr>
-        <tr><td>E</td><td>Exportera GeoJSON (Shift+E: KML)</td></tr>
-        <tr><td>?</td><td>Visa / dölj denna hjälp</td></tr>
-      </table>
-      <p class="note">Ingen officiell Försvarsmakts-symbolik. Civil lokal övervakning. C2 är H3-hex och avståndsringar; RUTNÄT är den gpsjam-/Arvidsson-modell som portats från ara-klone. DELAD visar båda, med synkad mitt och zoom.</p>
+  <div id="help" class="help hidden" role="dialog" aria-modal="true" aria-labelledby="help-title" aria-hidden="true">
+    <div class="help-card" role="document">
+      <div class="help-head">
+        <h1 id="help-title">HJÄLP</h1>
+        <button type="button" id="help-close" class="help-close" aria-label="Stäng hjälp">Esc</button>
+      </div>
+      <div class="help-body">
+        <h2>Tangentbord</h2>
+        <table>
+          <tr><td>1–5</td><td>Zoom 5 / 20 / 50 / 100 / 200 km runt hemposition</td></tr>
+          <tr><td>Pilar / W S D</td><td>Panorera kartan (A är lagerluftfartyg)</td></tr>
+          <tr><td>H</td><td>Hem (Fotskäl)</td></tr>
+          <tr><td>+ / −</td><td>Zoom in / ut</td></tr>
+          <tr><td>Tab / Shift+Tab</td><td>Nästa / föregående larm eller mål</td></tr>
+          <tr><td>Enter</td><td>Öppna detalj för valt mål</td></tr>
+          <tr><td>Esc</td><td>Stäng hjälp, trend eller måldetalj</td></tr>
+          <tr><td>V</td><td>Växla vy: C2 / RUTNÄT / DELAD</td></tr>
+          <tr><td>A</td><td>Lager: luftfartyg (C2)</td></tr>
+          <tr><td>F</td><td>Lager: fartyg (AIS)</td></tr>
+          <tr><td>X</td><td>Lager: H3-hex</td></tr>
+          <tr><td>R</td><td>Lager: avståndsringar</td></tr>
+          <tr><td>G</td><td>Lager: rutnät / svepline</td></tr>
+          <tr><td>L</td><td>Lager: larmmarkörer</td></tr>
+          <tr><td>I</td><td>Hämta en ny ADS-B-snapshot nu</td></tr>
+          <tr><td>T</td><td>Visa / dölj trend (hex-historik)</td></tr>
+          <tr><td>E</td><td>Exportera GeoJSON</td></tr>
+          <tr><td>Shift+E</td><td>Exportera KML</td></tr>
+          <tr><td>?</td><td>Visa / dölj denna hjälp</td></tr>
+        </table>
+        <h2>Så fungerar Störningsverket</h2>
+        <div class="help-how">
+          <p><span class="k">ADS-B.</span> Positioner hämtas lokalt. Primär källa är adsb.fi (öppen data, ingen nyckel). Reserv är adsb.lol och airplanes.live. Valfri lokal readsb används först om den är konfigurerad. Flightradar24 används inte.</p>
+          <p><span class="k">Flaggning.</span> Ett luftfartyg räknas som GNSS-degraderat när NIC är under 7 eller NACp under 8, om fältet finns. MLAT- och TIS-B-positioner exkluderas. Flygplan som aldrig rapporterar NIC bedöms varken som bra eller dåliga.</p>
+          <p><span class="k">Kartmodeller.</span> C2 aggregerar unika luftfartyg i H3-hexar med GPSJAM-formeln 100 × max(0, n_dåliga − 1) / (n_bra + n_dåliga). RUTNÄT (Arvidsson/gpsjam-stil) använder rektangulära lat/lon-rutor och andelen unika flaggade flygplan: låg &lt; 2 %, medel 2–10 %, hög &gt; 10 %. DELAD visar båda, med synkad mitt och zoom.</p>
+          <p><span class="k">AIS.</span> Fartyg hämtas gratis från Fintraffic Digitraffic och Norges Kystverket, där anslutningen når.</p>
+          <p><span class="k">Lokalisering.</span> Störkällan skattas ur geometrin hos berörda luftfartyg och fartyg. Resultatet är ett sökområde, inte en exakt koordinat. Underlaget är typiskt GPS L1 (civil ADS-B/AIS). L2 och övriga band kan bara infereras, inte bekräftas — ingen radiohårdvara används.</p>
+          <p><span class="k">Konfidens.</span> Varje händelse får en siffra 0–1 som väger urval, metodöverensstämmelse, NOTAM, EW-klass och persistens. Det är en indikation, inte ett facit.</p>
+          <p><span class="k">Tysta perioder.</span> Systemet flaggar när inga röda eller gula H3-buckor synts på 24 eller 48 timmar. Ett avbrott i störningen är i sig en signal.</p>
+          <p><span class="k">NOTAM.</span> Ingen officiell live-API är inkopplad. Operatören kan importera NOTAM-filer; korrelation i tid och rum är ett stödjande sammanträffande, inte ett bevis.</p>
+          <p><span class="k">Export.</span> E sparar den aktuella lägesbilden som GeoJSON; Shift+E som KML, till exempel för QGIS.</p>
+          <p class="note">Ingen officiell Försvarsmaktssymbolik. Civil lokal övervakning på den egna datorn.</p>
+        </div>
+      </div>
     </div>
   </div>
 

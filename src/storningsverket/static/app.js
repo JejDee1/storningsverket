@@ -571,9 +571,33 @@
     setText("trend-legend", "Senaste pct_bad " + Number(last.pct_bad).toFixed(1) + " %; röda hex " + (last.n_red || 0) + ", gula " + (last.n_yellow || 0));
   }
 
+  function helpFocusables() {
+    const root = document.getElementById("help");
+    if (!root) return [];
+    return [...root.querySelectorAll("button, [href], input, select, textarea, [tabindex]:not([tabindex='-1'])")]
+      .filter((el) => !el.disabled && el.getAttribute("aria-hidden") !== "true");
+  }
+
+  function setHelpOpen(open) {
+    state.help = !!open;
+    const el = document.getElementById("help");
+    const btn = document.getElementById("help-btn");
+    if (!el) return;
+    el.classList.toggle("hidden", !state.help);
+    el.setAttribute("aria-hidden", state.help ? "false" : "true");
+    if (btn) btn.setAttribute("aria-expanded", state.help ? "true" : "false");
+    if (state.help) {
+      state.helpPrevFocus = document.activeElement;
+      const close = document.getElementById("help-close");
+      requestAnimationFrame(() => (close || el).focus());
+    } else if (state.helpPrevFocus && typeof state.helpPrevFocus.focus === "function") {
+      state.helpPrevFocus.focus();
+      state.helpPrevFocus = null;
+    }
+  }
+
   function toggleHelp() {
-    state.help = !state.help;
-    document.getElementById("help").classList.toggle("hidden", !state.help);
+    setHelpOpen(!state.help);
   }
 
   async function ingestNow() {
@@ -592,13 +616,29 @@
   }
 
   window.addEventListener("keydown", (e) => {
-    if (e.target && ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName)) return;
+    if (e.target && ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName) && !state.help) return;
     const k = e.key;
+    if (state.help) {
+      if (k === "Tab") {
+        e.preventDefault();
+        const list = helpFocusables();
+        if (!list.length) return;
+        let i = list.indexOf(document.activeElement);
+        if (e.shiftKey) i = (i <= 0 ? list.length - 1 : i - 1);
+        else i = (i < 0 || i >= list.length - 1 ? 0 : i + 1);
+        list[i].focus();
+        return;
+      }
+      if (k === "Escape" || k === "?" || (k === "/" && e.shiftKey)) {
+        e.preventDefault();
+        setHelpOpen(false);
+      }
+      return;
+    }
     if (k === "?" || (k === "/" && e.shiftKey)) { e.preventDefault(); toggleHelp(); return; }
     if (k === "t" || k === "T") { e.preventDefault(); toggleTrend(); return; }
     if (k === "e" || k === "E") { e.preventDefault(); exportNow(!!e.shiftKey); return; }
     if (k === "Escape") {
-      if (state.help) { toggleHelp(); return; }
       if (state.trend) { toggleTrend(); return; }
       state.selectedId = null;
       showDetail(null);
@@ -665,6 +705,17 @@
   document.querySelectorAll("#view-switch [data-view]").forEach((btn) => {
     btn.addEventListener("click", () => setView(btn.dataset.view));
   });
+
+  const helpBtn = document.getElementById("help-btn");
+  if (helpBtn) helpBtn.addEventListener("click", () => toggleHelp());
+  const helpClose = document.getElementById("help-close");
+  if (helpClose) helpClose.addEventListener("click", () => setHelpOpen(false));
+  const helpRoot = document.getElementById("help");
+  if (helpRoot) {
+    helpRoot.addEventListener("click", (e) => {
+      if (e.target === helpRoot) setHelpOpen(false);
+    });
+  }
 
   window.addEventListener("resize", () => {
     map.resize();
