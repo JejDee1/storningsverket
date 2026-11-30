@@ -9,7 +9,7 @@ The English description follows the Swedish sections below.
 ## Krav
 
 - Windows 10/11 (eller Linux/macOS). Python **3.11+** från [python.org](https://www.python.org/downloads/) — kryssa i *Add python.exe to PATH* vid installationen.
-- Nätverk utåt för att hämta ADS-B (airplanes.live, med reserv `adsb.lol` om den första källan spärrar datacenter-IP).
+- Nätverk utåt för att hämta ADS-B: `adsb.fi` open data som primärkälla (1 req/s, ingen nyckel), med reserv `adsb.lol` (håll under ~500 anrop/dygn) och `airplanes.live`. Valfri anonym OpenSky som komplement. Flightradar24 används inte.
 - Valfritt: en lokal `readsb`/`tar1090`-feeder om du redan har en.
 
 **Ingen SDR, HackRF, RTL-dongle eller IQ-fil används.** Multi-GNSS-band analyseras i senare milstolpar enbart som mjukvaruinferens från ADS-B/AIS-mönster, med tydliga konfidensgränser.

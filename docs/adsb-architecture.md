@@ -10,6 +10,18 @@ Luftfartyg sänder i ADS-B ut NIC (Navigation Integrity Category) och NACp (Navi
 
 ## Källor och ingest
 
+### Källrotation (från milstolpe efter första dashboarden)
+
+Standardordning, allt utan nyckel och utan Flightradar24:
+
+1. Lokal `readsb`/`aircraft.json` om `adsb.readsb_url` är satt.
+2. **adsb.fi open data** som primär nätkälla: `https://opendata.adsb.fi/api/v3/lat/{lat}/lon/{lon}/dist/{nm}`, max 250 NM, **1 req/s**. Ogiltiga svar (400/401/403/404/429) räknas mot gränsen. Dokument: https://github.com/adsbfi/opendata — villkor: personligt, icke-kommersiellt bruk.
+3. **adsb.lol** som reserv (samma v2-schema). Klienten håller sig under den rapporterade dygnskvoten 500 (`daily_limit` 450).
+4. **airplanes.live** som ytterligare reserv (1 req/s, max 250 NM). Kan svara 403 tills projektet registrerats hos contact@airplanes.live.
+5. Valfri **OpenSky** anonym ` /api/states/all` som komplement (`adsb.opensky: true`). Publik state-vektor saknar NIC/NACp; nya ICAO läggs till men skriver inte över integritetsfält från primärkällan. Minst 10 s mellan anrop.
+
+Verifierat 2026-11-30 (Europe/Stockholm): `GET https://opendata.adsb.fi/api/v3/lat/57.70/lon/12.40/dist/250` svarade HTTP 200 med 128 luftfartyg (114 `adsb_icao`, 5 `mlat`, 6 med NIC < 7).
+
 ### airplanes.live
 
 Den öppna v2-API:n är kompatibel med ADS-B Exchange v2 / readsb-fält. Dokumenterade endpoints i det arkiverade API-dokumentet inkluderar `/v2/point/{lat}/{lon}/{radius}` med radie i nautiska mil, **max 250 nm**, och **högst en begäran per sekund**. Exempelobjekt innehåller `hex`, `type`, `lat`, `lon`, `nic`, `rc`, `nac_p`, `nac_v`, `sil`, `sil_type`, `nic_baro`, `mlat`, `tisb`.

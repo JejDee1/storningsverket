@@ -34,9 +34,10 @@ class Home:
 
 @dataclass
 class AdsbConfig:
-    sources: list[str] = field(default_factory=lambda: ["airplanes.live", "adsb.lol"])
+    sources: list[str] = field(default_factory=lambda: ["adsb.fi", "adsb.lol", "airplanes.live"])
     poll_seconds: int = 60
     readsb_url: str = ""
+    opensky: bool = False
     user_agent: str = "ara-clone/0.1 (+https://github.com/JejDee1/ara-clone)"
 
 
@@ -108,6 +109,7 @@ class Settings:
                 "sources": list(self.adsb.sources),
                 "poll_seconds": self.adsb.poll_seconds,
                 "has_readsb": bool(self.adsb.readsb_url),
+                "opensky": bool(self.adsb.opensky),
             },
         }
 
@@ -129,9 +131,12 @@ def find_config_path(explicit: str | Path | None = None) -> Path | None:
     cwd = Path.cwd() / "config.yaml"
     if cwd.is_file():
         return cwd
-    bundled = _project_root() / "config.yaml"
-    if bundled.is_file():
-        return bundled
+    # Only use a config.yaml sitting next to the package when we are actually
+    # running from the project root, so tests in a temp dir get the defaults.
+    if Path.cwd().resolve() == _project_root():
+        bundled = _project_root() / "config.yaml"
+        if bundled.is_file():
+            return bundled
     example = Path.cwd() / "config.example.yaml"
     if example.is_file():
         return example
@@ -168,9 +173,10 @@ def load_settings(explicit: str | Path | None = None) -> Settings:
         settings.zoom_presets_km = tuple(int(x) for x in raw["zoom_presets_km"])
     adsb = raw.get("adsb") or {}
     settings.adsb = AdsbConfig(
-        sources=list(adsb.get("sources") or ["airplanes.live", "adsb.lol"]),
+        sources=list(adsb.get("sources") or ["adsb.fi", "adsb.lol", "airplanes.live"]),
         poll_seconds=int(adsb.get("poll_seconds", 60)),
         readsb_url=str(adsb.get("readsb_url") or ""),
+        opensky=bool(adsb.get("opensky", False)),
         user_agent=str(adsb.get("user_agent") or AdsbConfig.user_agent),
     )
     flag = raw.get("flagging") or {}

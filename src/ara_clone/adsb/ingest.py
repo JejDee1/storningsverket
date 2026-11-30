@@ -7,7 +7,13 @@ from datetime import datetime, timezone
 from typing import Any
 
 from ara_clone.adsb.aggregate import aggregate_hexes
-from ara_clone.adsb.client import AdsbFetchError, fetch_readsb, fetch_v2_point
+from ara_clone.adsb.client import (
+    AdsbFetchError,
+    fetch_opensky,
+    fetch_readsb,
+    fetch_v2_point,
+    merge_opensky,
+)
 from ara_clone.adsb.flag import flag_observation
 from ara_clone.adsb.normalize import extract_aircraft_list, normalize_aircraft, payload_timestamp
 from ara_clone.config import Settings
@@ -88,6 +94,13 @@ def ingest_once(settings: Settings, *, prefer_readsb: bool = True) -> dict[str, 
         try:
             payload = fetch_v2_point(settings)
             source = (payload.get("_meta") or {}).get("source") or "network"
+            if settings.adsb.opensky:
+                try:
+                    payload = merge_opensky(payload, fetch_opensky(settings))
+                    payload.setdefault("_meta", {})
+                except Exception as exc:  # noqa: BLE001 — complement must not fail ingest
+                    payload.setdefault("_meta", {})
+                    payload["_meta"]["opensky_error"] = str(exc)
         except AdsbFetchError as exc:
             with session(settings.db_path) as conn:
                 record_run(

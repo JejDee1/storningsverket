@@ -60,4 +60,4 @@ Dashboarden binds standard till `127.0.0.1:8000` (bara den egna datorn). Ändra 
 
 ## Kostnad
 
-Endast fria källor och bibliotek. airplanes.live är förstahandsval men kan svara 403 från vissa IP (de ber om mejl till contact@airplanes.live). Klienten faller då automatiskt tillbaka på `adsb.lol` (samma v2-JSON-schema; striktare dygnskvot, därför default `poll_seconds: 60`).
+Endast fria källor och bibliotek. ADS-B-rotation: lokal `readsb` först om den är konfigurerad, därefter `opendata.adsb.fi` (v3, 1 req/s, ingen nyckel), sedan `adsb.lol` (rapporterad dygnskvot ~500, klienten cappar vid 450) och `airplanes.live` (1 req/s; kan 403 från vissa IP tills projektet registreras hos contact@airplanes.live). Valfri anonym OpenSky som positions-komplement (saknar NIC/NACp). Flightradar24 används inte. Default `poll_seconds: 60`.

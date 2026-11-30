@@ -25,15 +25,22 @@ region:
   radius_nm: 250
 
 adsb:
-  # Try airplanes.live first (1 req/s). If blocked, fall back to adsb.lol
-  # (same v2 JSON schema; tighter daily quota — default poll is therefore 60s).
+  # Local readsb/tar1090, if set, is always tried first (path or http URL).
+  # Network rotation: adsb.fi open data is primary (1 req/s, no key,
+  # https://opendata.adsb.fi/api/v3/lat/{lat}/lon/{lon}/dist/{nm}, max 250 NM).
+  # Fallbacks: adsb.lol (keep under ~500 req/day) then airplanes.live (1 req/s;
+  # may 403 until the project is registered at contact@airplanes.live).
+  # Flightradar24 is not used.
   sources:
-    - airplanes.live
+    - adsb.fi
     - adsb.lol
+    - airplanes.live
   poll_seconds: 60
   # Optional local readsb/tar1090, e.g. http://127.0.0.1:8080/data/aircraft.json
   # or a filesystem path to aircraft.json. Leave empty to disable.
   readsb_url: ""
+  # Optional OpenSky anonymous /states/all complement (no NIC/NACp; 10 s spacing).
+  opensky: false
   user_agent: "ara-clone/0.1 (+https://github.com/JejDee1/ara-clone)"
 
 flagging:
