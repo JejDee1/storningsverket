@@ -19,7 +19,9 @@
     cursor: null,
     alertsSig: "",
     selectedDetail: null,
+    playback: { active: false, frames: [], idx: 0, playing: false, speed: 1, clock: 0, frameTs: null, reqSeq: 0 },
   };
+  const PB_SPEEDS = [1, 10, 60];
 
   const TICK_MS = 100;
   const utcFmt = new Intl.DateTimeFormat("en-GB", {
@@ -407,6 +409,7 @@
   }
 
   function tick() {
+    playbackTick();
     const now = new Date();
     paintClock(now);
     paintCursor();
@@ -435,6 +438,7 @@
   }
 
   async function refresh() {
+    if (state.playback.active) return;
     try {
       const [st, hex, ac, vs, al, sp] = await Promise.all([
         fetch("/api/status").then((r) => r.json()),
@@ -693,7 +697,7 @@
   }
 
   window.addEventListener("keydown", (e) => {
-    if (e.target && ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName) && !state.help) return;
+    if (e.target && ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName) && e.target.type !== "range" && !state.help) return;
     const k = e.key;
     if (state.help) {
       if (k === "Tab") {
@@ -714,6 +718,18 @@
     }
     if (k === "?" || (k === "/" && e.shiftKey)) { e.preventDefault(); toggleHelp(); return; }
     if (k === "t" || k === "T") { e.preventDefault(); toggleTrend(); return; }
+    if (k === "y" || k === "Y") { e.preventDefault(); setPlayback(!state.playback.active); return; }
+    if (state.playback.active) {
+      if (k === " " || k === "Spacebar") { e.preventDefault(); togglePlay(); return; }
+      if (k === ",") { e.preventDefault(); stepPlayback(-1); return; }
+      if (k === ".") { e.preventDefault(); stepPlayback(1); return; }
+      if (k === "[") { e.preventDefault(); stepPlayback(-10); return; }
+      if (k === "]") { e.preventDefault(); stepPlayback(10); return; }
+      if (k === "Home") { e.preventDefault(); stepPlayback(-1e9); return; }
+      if (k === "End") { e.preventDefault(); stepPlayback(1e9); return; }
+      if (k === "m" || k === "M") { e.preventDefault(); cycleSpeed(); return; }
+      if (k === "i" || k === "I") { return; } // no live ingest while reviewing history
+    }
     if (k === "e" || k === "E") { e.preventDefault(); exportNow(!!e.shiftKey); return; }
     if (k === "Escape") {
       if (state.trend) { toggleTrend(); return; }
@@ -758,6 +774,121 @@
     if (k === "p" || k === "P") { state.layers.spoof = !state.layers.spoof; applyLayerVisibility(); return; }
     if (k === "i" || k === "I") { ingestNow(); }
   });
+
+  /* ---- Playback: historical frames from SQLite on the shared tick ---- */
+  const tsMs = (ts) => Date.parse(ts);
+  function pbFmt(ts) {
+    if (!ts) return "--";
+    const d = new Date(ts);
+    return d.toISOString().slice(5, 16).replace("T", " ") + "Z";
+  }
+  function paintPlayback() {
+    const pb = state.playback;
+    setText("pb-state", pb.playing ? "SPELAR" : "PAUS");
+    setClass("pb-state", pb.playing ? "pb-state on" : "pb-state");
+    setText("pb-speed", pb.speed + "×");
+    setText("pb-time", pbFmt(pb.frameTs));
+    setText("pb-frame", `${pb.frames.length ? pb.idx + 1 : 0}/${pb.frames.length}`);
+    const slider = document.getElementById("pb-slider");
+    if (slider && String(slider.max) !== String(Math.max(0, pb.frames.length - 1))) slider.max = String(Math.max(0, pb.frames.length - 1));
+    if (slider && document.activeElement !== slider && slider.value !== String(pb.idx)) slider.value = String(pb.idx);
+  }
+  async function loadFrame(idx) {
+    const pb = state.playback;
+    if (!pb.frames.length) return;
+    idx = Math.max(0, Math.min(pb.frames.length - 1, idx));
+    pb.idx = idx;
+    const ts = pb.frames[idx];
+    if (ts === pb.frameTs) return;
+    pb.frameTs = ts;
+    const seq = ++pb.reqSeq;
+    try {
+      const fr = await (await fetch("/api/playback/frame?ts=" + encodeURIComponent(ts))).json();
+      if (seq !== pb.reqSeq || !pb.active) return; // a newer frame was requested
+      state.alerts = fr.alerts || [];
+      state.aircraft = (fr.aircraft.features || []).map((f) => ({ ...f.properties, _lng: f.geometry.coordinates[0], _lat: f.geometry.coordinates[1] }));
+      state.vessels = (fr.vessels.features || []).map((f) => ({ ...f.properties, _lng: f.geometry.coordinates[0], _lat: f.geometry.coordinates[1] }));
+      if (map.getSource("hexes")) map.getSource("hexes").setData(fr.hexes);
+      if (map.getSource("aircraft")) map.getSource("aircraft").setData(fr.aircraft);
+      if (map.getSource("vessels")) map.getSource("vessels").setData(fr.vessels);
+      if (map.getSource("spoof")) map.getSource("spoof").setData({ type: "FeatureCollection", features: fr.spoofing.features || [] });
+      if (map.getSource("alerts")) {
+        map.getSource("alerts").setData({
+          type: "FeatureCollection",
+          features: state.alerts.filter((a) => a.lat != null).map((a) => ({ type: "Feature", properties: a, geometry: { type: "Point", coordinates: [a.lon, a.lat] } })),
+        });
+      }
+      state.lastStatus = {
+        feed: { ok: true, source: "UPPSPELNING", last_update: fr.ts },
+        counts: fr.counts,
+        crosscheck: null,
+      };
+      renderAlerts();
+      if (state.layers.heat) loadHeatmap(false);
+    } catch (err) {
+      setText("pb-time", "FEL");
+    }
+  }
+  async function setPlayback(on) {
+    const pb = state.playback;
+    if (on === pb.active) return;
+    pb.active = on;
+    document.getElementById("playback-bar").classList.toggle("hidden", !on);
+    if (!on) {
+      pb.playing = false;
+      pb.frameTs = null;
+      setText("st-pb", "");
+      await refresh();
+      if (state.layers.heat) loadHeatmap(false);
+      return;
+    }
+    setText("st-pb", "HISTORIK");
+    const rng = await (await fetch("/api/playback/range?hours=24")).json();
+    pb.frames = rng.frames || [];
+    pb.playing = false;
+    pb.idx = Math.max(0, pb.frames.length - 1);
+    pb.frameTs = null;
+    pb.clock = pb.frames.length ? tsMs(pb.frames[pb.idx]) : 0;
+    paintPlayback();
+    await loadFrame(pb.idx);
+  }
+  function stepPlayback(delta) {
+    const pb = state.playback;
+    if (!pb.active || !pb.frames.length) return;
+    const idx = Math.max(0, Math.min(pb.frames.length - 1, pb.idx + delta));
+    pb.clock = tsMs(pb.frames[idx]);
+    loadFrame(idx);
+  }
+  function togglePlay() {
+    const pb = state.playback;
+    if (!pb.active || !pb.frames.length) return;
+    if (!pb.playing && pb.idx >= pb.frames.length - 1) { pb.idx = 0; pb.clock = tsMs(pb.frames[0]); loadFrame(0); }
+    pb.playing = !pb.playing;
+  }
+  function cycleSpeed() {
+    const pb = state.playback;
+    pb.speed = PB_SPEEDS[(PB_SPEEDS.indexOf(pb.speed) + 1) % PB_SPEEDS.length];
+  }
+  function playbackTick() {
+    const pb = state.playback;
+    if (!pb.active) return;
+    if (pb.playing && pb.frames.length) {
+      pb.clock += TICK_MS * pb.speed;
+      let idx = pb.idx;
+      while (idx + 1 < pb.frames.length && tsMs(pb.frames[idx + 1]) <= pb.clock) idx++;
+      if (idx !== pb.idx) loadFrame(idx);
+      if (idx >= pb.frames.length - 1) pb.playing = false;
+    }
+    paintPlayback();
+  }
+  const pbSlider = document.getElementById("pb-slider");
+  if (pbSlider) {
+    pbSlider.addEventListener("input", () => {
+      const idx = Number(pbSlider.value) || 0;
+      state.playback.clock = tsMs(state.playback.frames[idx]);
+      loadFrame(idx);
+    });
+  }
 
   function setView(mode) {
     if (!VIEWS.includes(mode)) return;

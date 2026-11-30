@@ -552,6 +552,71 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     register_gnss_routes(app, settings)
 
 
+    @app.get("/api/playback/range")
+    def api_playback_range(hours: float = Query(default=24.0, ge=0.25, le=720.0)) -> dict[str, Any]:
+        """Snapshot timestamps available for playback, newest window of ``hours``."""
+        from storningsverket.db import latest_observation_ts, snapshot_times
+        from storningsverket.spoof.run import iso_minus
+
+        conn = connect(settings.db_path)
+        try:
+            end = latest_observation_ts(conn)
+            frames = snapshot_times(conn, since=iso_minus(end, hours * 60.0)) if end else []
+        finally:
+            conn.close()
+        return {
+            "hours": hours,
+            "start": frames[0] if frames else None,
+            "end": frames[-1] if frames else None,
+            "n_frames": len(frames),
+            "frames": frames,
+        }
+
+    @app.get("/api/playback/frame")
+    def api_playback_frame(ts: str = Query(..., min_length=10)) -> dict[str, Any]:
+        """Everything the C2 map needs for one historical moment, from SQLite."""
+        from storningsverket.db import hexes_at, observations_at, vessels_at
+
+        conn = connect(settings.db_path)
+        try:
+            snap, aircraft = observations_at(conn, ts)
+            hexes = hexes_at(conn, snap or ts)
+            vessels = vessels_at(conn, snap or ts)
+            spoof = recent_spoof_events(conn, settings, at_ts=snap or ts)
+        finally:
+            conn.close()
+        alerts = build_alerts(hexes, aircraft, settings, spoof)
+
+        def pts(rows: list[dict[str, Any]]) -> dict[str, Any]:
+            return {
+                "type": "FeatureCollection",
+                "features": [
+                    {"type": "Feature", "properties": r, "geometry": {"type": "Point", "coordinates": [r["lon"], r["lat"]]}}
+                    for r in rows
+                    if r.get("lat") is not None and r.get("lon") is not None
+                ],
+            }
+
+        return {
+            "requested": ts,
+            "ts": snap,
+            "aircraft": pts(aircraft),
+            "vessels": pts(vessels),
+            "hexes": {"type": "FeatureCollection", "features": [_hex_feature(r) for r in hexes]},
+            "spoofing": spoof_geojson(spoof, settings),
+            "alerts": alerts,
+            "counts": {
+                "aircraft": len(aircraft),
+                "vessels": len(vessels),
+                "degraded": sum(1 for a in aircraft if a.get("degraded")),
+                "spoof": len({e["icao"] for e in spoof}),
+                "alerts": len(alerts),
+                "p1": sum(1 for a in alerts if a["priority"] == "P1"),
+                "p2": sum(1 for a in alerts if a["priority"] == "P2"),
+                "p3": sum(1 for a in alerts if a["priority"] == "P3"),
+            },
+        }
+
     @app.get("/api/heatmap")
     def api_heatmap(at: str = Query(default="")) -> dict[str, Any]:
         """Latest jammer probability heatmap as GeoJSON cells (props p, rel, hpd)."""

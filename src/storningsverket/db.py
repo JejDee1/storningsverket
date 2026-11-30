@@ -545,3 +545,45 @@ def latest_heatmap(conn: sqlite3.Connection, *, at_ts: str | None = None) -> dic
     hm = json.loads(row["data"])
     hm["ts"] = row["ts"]
     return hm
+
+
+# --- Playback (historical frames) ---------------------------------------
+
+def snapshot_times(conn: sqlite3.Connection, *, since: str, until: str | None = None) -> list[str]:
+    if until:
+        rows = conn.execute(
+            "SELECT DISTINCT ts FROM observations WHERE ts >= ? AND ts <= ? ORDER BY ts", (since, until)
+        ).fetchall()
+    else:
+        rows = conn.execute("SELECT DISTINCT ts FROM observations WHERE ts >= ? ORDER BY ts", (since,)).fetchall()
+    return [r["ts"] for r in rows]
+
+
+def observations_at(conn: sqlite3.Connection, ts: str, limit: int = 4000) -> tuple[str | None, list[dict[str, Any]]]:
+    """The newest snapshot at or before ``ts``."""
+    row = conn.execute("SELECT MAX(ts) AS ts FROM observations WHERE ts <= ?", (ts,)).fetchone()
+    snap = row["ts"] if row and row["ts"] else None
+    if not snap:
+        return None, []
+    rows = conn.execute(
+        "SELECT * FROM observations WHERE ts = ? ORDER BY degraded DESC, icao LIMIT ?", (snap, limit)
+    ).fetchall()
+    return snap, [dict(r) for r in rows]
+
+
+def hexes_at(conn: sqlite3.Connection, ts: str) -> list[dict[str, Any]]:
+    row = conn.execute("SELECT MAX(bucket_start) AS b FROM hex_stats WHERE bucket_start <= ?", (ts,)).fetchone()
+    if not row or not row["b"]:
+        return []
+    return [dict(r) for r in conn.execute(
+        "SELECT * FROM hex_stats WHERE bucket_start = ? ORDER BY pct_bad DESC", (row["b"],)
+    ).fetchall()]
+
+
+def vessels_at(conn: sqlite3.Connection, ts: str, limit: int = 4000) -> list[dict[str, Any]]:
+    row = conn.execute("SELECT MAX(ts) AS ts FROM ais_observations WHERE ts <= ?", (ts,)).fetchone()
+    if not row or not row["ts"]:
+        return []
+    return [dict(r) for r in conn.execute(
+        "SELECT * FROM ais_observations WHERE ts = ? ORDER BY mmsi LIMIT ?", (row["ts"], limit)
+    ).fetchall()]

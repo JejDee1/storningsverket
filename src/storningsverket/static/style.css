@@ -279,3 +279,14 @@ canvas { image-rendering: auto; }
 .status-bar .spoof { color: var(--spoof); }
 .alert.cls-spoofing .title { color: var(--spoof); }
 .alert.cls-spoofing { box-shadow: inset 2px 0 0 var(--spoof); }
+
+/* Playback bar (historical frames). Same type, no animation besides the shared tick. */
+.playback-bar { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 12px; padding: 6px 12px; background: rgba(12,16,14,0.92); border: 1px solid var(--cyan); color: var(--text); font-size: 11px; letter-spacing: 0.08em; font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; min-width: 560px; }
+.playback-bar.hidden { display: none; }
+.playback-bar .pb-tag { color: var(--cyan); font-weight: 600; }
+.playback-bar .pb-state { color: var(--amber); min-width: 6ch; }
+.playback-bar .pb-state.on { color: var(--green); }
+.playback-bar .pb-speed { color: var(--cyan); min-width: 3ch; }
+.playback-bar .pb-time, .playback-bar .pb-frame { min-width: 9ch; }
+.playback-bar input[type=range] { flex: 1; accent-color: #3dffc8; background: transparent; }
+.status-bar .pb { color: var(--cyan); }

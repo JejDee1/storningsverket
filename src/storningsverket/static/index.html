@@ -47,6 +47,14 @@
           <div><span class="k">LON</span> <span id="cur-lon">—</span></div>
           <div><span class="k">MGRS</span> <span id="cur-mgrs">—</span></div>
         </div>
+        <div class="playback-bar hidden" id="playback-bar" role="region" aria-label="Uppspelning">
+          <span class="pb-tag">UPPSPELNING</span>
+          <span id="pb-state" class="pb-state">PAUS</span>
+          <span id="pb-speed" class="pb-speed">1×</span>
+          <input type="range" id="pb-slider" min="0" max="0" value="0" step="1" aria-label="Tidslinje" />
+          <span id="pb-time" class="pb-time">--</span>
+          <span id="pb-frame" class="pb-frame">0/0</span>
+        </div>
         <div class="corner br" id="bearing-readout">
           <div><span class="k">HEM</span> <span id="home-label">FOTSKÄL</span></div>
           <div><span class="k">BRG</span> <span id="cur-brg">—</span></div>
@@ -95,6 +103,7 @@
 
     <footer class="status-bar" id="status-bar">
       <span id="st-view">VY C2</span>
+      <span id="st-pb" class="pb"></span>
       <span id="st-feed">FEED --</span>
       <span id="st-upd">UPD --</span>
       <span id="st-ac">AC 0</span>
@@ -142,6 +151,12 @@
           <tr><td>R</td><td>Lager: avståndsringar</td></tr>
           <tr><td>G</td><td>Lager: rutnät / svepline</td></tr>
           <tr><td>L</td><td>Lager: larmmarkörer</td></tr>
+          <tr><td>Y</td><td>Uppspelning av historik på/av (senaste 24 h ur SQLite)</td></tr>
+          <tr><td>Mellanslag</td><td>Uppspelning: spela / pausa</td></tr>
+          <tr><td>, / .</td><td>Uppspelning: ett steg bakåt / framåt</td></tr>
+          <tr><td>[ / ]</td><td>Uppspelning: tio steg bakåt / framåt</td></tr>
+          <tr><td>Home / End</td><td>Uppspelning: första / sista bilden</td></tr>
+          <tr><td>M</td><td>Uppspelning: hastighet 1× / 10× / 60×</td></tr>
           <tr><td>K</td><td>Lager: sannolikhetskarta för störkällans position</td></tr>
           <tr><td>Shift+K</td><td>Räkna om lokalisering och sannolikhetskarta nu</td></tr>
           <tr><td>P</td><td>Lager: spoofing (falsk position, rosa ringar)</td></tr>
@@ -161,6 +176,7 @@
           <p><span class="k">AIS.</span> Fartyg hämtas gratis från Fintraffic Digitraffic och Norges Kystverket, där anslutningen når.</p>
           <p><span class="k">Lokalisering.</span> Störkällan skattas ur geometrin hos berörda luftfartyg och fartyg. Resultatet är ett sökområde, inte en exakt koordinat. Underlaget är typiskt GPS L1 (civil ADS-B/AIS). L2 och övriga band kan bara infereras, inte bekräftas — ingen radiohårdvara används.</p>
           <p><span class="k">Sannolikhetskarta.</span> I stället för en enda punkt visas hur sannolikt det är att störkällan finns i varje 10 km-ruta (lager K). Kartan byggs av samma kostnadsytor som horisont- och NLS-metoden, omräknade till relativ sannolikhet. Ljusare bärnsten är mer sannolikt; tunn kontur visar området som rymmer 50 %. Statusraden anger ytan för 50 % och 90 %. Det är en modellbaserad uppskattning, inte en kalibrerad sannolikhet. Shift+K räknar om.</p>
+          <p><span class="k">Uppspelning.</span> Y växlar till historikläge: kartan visar då lagrade hämtningar ur den lokala SQLite-databasen i stället för live. Spola med tidslinjen eller tangenterna, pausa med mellanslag och välj 1×, 10× eller 60× realtid. Larmlistan, spoofing, hexar och sannolikhetskartan följer den valda tidpunkten. Y igen återgår till live.</p>
           <p><span class="k">Konfidens.</span> Varje händelse får en siffra 0–1 som väger urval, metodöverensstämmelse, NOTAM, EW-klass och persistens. Det är en indikation, inte ett facit.</p>
           <p><span class="k">Tysta perioder.</span> Systemet flaggar när inga röda eller gula H3-buckor synts på 24 eller 48 timmar. Ett avbrott i störningen är i sig en signal.</p>
           <p><span class="k">NOTAM.</span> Ingen officiell live-API är inkopplad. Operatören kan importera NOTAM-filer; korrelation i tid och rum är ett stödjande sammanträffande, inte ett bevis.</p>
