@@ -97,6 +97,22 @@ CREATE TABLE IF NOT EXISTS localizations (
     n_samples INTEGER,
     detail TEXT
 );
+
+CREATE TABLE IF NOT EXISTS notams (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    notam_id TEXT NOT NULL,
+    source TEXT,
+    location TEXT,
+    start TEXT,
+    end TEXT,
+    text TEXT,
+    lat REAL,
+    lon REAL,
+    radius_nm REAL,
+    gnss_related INTEGER NOT NULL DEFAULT 0,
+    raw TEXT,
+    UNIQUE(notam_id, start)
+);
 """
 
 
@@ -336,3 +352,34 @@ def ingest_history(conn: sqlite3.Connection, *, limit: int = 48) -> list[dict[st
         (limit,),
     ).fetchall()
     return [dict(r) for r in rows]
+
+
+
+def upsert_notams(conn: sqlite3.Connection, rows: list[dict[str, Any]]) -> int:
+    if not rows:
+        return 0
+    conn.executemany(
+        """
+        INSERT INTO notams (
+            notam_id, source, location, start, end, text, lat, lon, radius_nm, gnss_related, raw
+        ) VALUES (
+            :notam_id, :source, :location, :start, :end, :text, :lat, :lon, :radius_nm, :gnss_related, :raw
+        )
+        ON CONFLICT(notam_id, start) DO UPDATE SET
+            source=excluded.source,
+            location=excluded.location,
+            end=excluded.end,
+            text=excluded.text,
+            lat=excluded.lat,
+            lon=excluded.lon,
+            radius_nm=excluded.radius_nm,
+            gnss_related=excluded.gnss_related,
+            raw=excluded.raw
+        """,
+        [{**r, "gnss_related": 1 if r.get("gnss_related") else 0} for r in rows],
+    )
+    return len(rows)
+
+
+def list_notams(conn: sqlite3.Connection) -> list[dict[str, Any]]:
+    return [dict(r) for r in conn.execute("SELECT * FROM notams ORDER BY start IS NULL, start DESC").fetchall()]

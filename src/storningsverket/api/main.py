@@ -21,6 +21,7 @@ from storningsverket.db import (
     hex_trends,
     ingest_history,
     latest_hexes,
+    list_notams,
     latest_observations,
     latest_run,
     latest_localizations,
@@ -389,6 +390,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         finally:
             conn.close()
         return {"hours": hours, "hex_series": series, "ingest_runs": runs}
+
+
+    @app.get("/api/notams")
+    def api_notams() -> dict[str, Any]:
+        from storningsverket.notam.correlate import correlate
+
+        conn = connect(settings.db_path)
+        try:
+            notams = list_notams(conn)
+            hexes = latest_hexes(conn)
+        finally:
+            conn.close()
+        return {"notams": notams, "correlations": correlate(notams, hexes)}
 
     register_gnss_routes(app, settings)
 

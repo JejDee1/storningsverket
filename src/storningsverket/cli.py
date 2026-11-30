@@ -77,6 +77,19 @@ def cmd_localize(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_import_notam(args: argparse.Namespace) -> int:
+    from storningsverket.db import session, upsert_notams
+    from storningsverket.notam import load_notam_dir, load_notam_file
+
+    settings = load_settings(args.config)
+    path = Path(args.path) if args.path else settings.resolved_data_dir / "notam"
+    rows = load_notam_dir(path) if path.is_dir() else load_notam_file(path)
+    with session(settings.db_path) as conn:
+        n = upsert_notams(conn, rows)
+    print(f"imported {n} notams from {path}")
+    return 0
+
+
 def cmd_serve(args: argparse.Namespace) -> int:
     settings = load_settings(args.config)
     settings.resolved_data_dir.mkdir(parents=True, exist_ok=True)
@@ -145,6 +158,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     loc = sub.add_parser("localize", help="Estimate jammer location from stored ADS-B observations")
     loc.set_defaults(func=cmd_localize)
+
+    notam = sub.add_parser("import-notam", help="Import ICAO-text or JSON NOTAMs from a file or data/notam/")
+    notam.add_argument("path", nargs="?", help="File or directory (default data/notam)")
+    notam.set_defaults(func=cmd_import_notam)
 
     serve = sub.add_parser("serve", help="Start the local dashboard (ingest loop + API)")
     serve.add_argument("--host", help="Bind host (default 127.0.0.1)")
