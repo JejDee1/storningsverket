@@ -512,6 +512,17 @@
   }
 
 
+
+  function exportNow(kml) {
+    const path = kml ? "/api/export.kml" : "/api/export.geojson";
+    const name = kml ? "storningsverket.kml" : "storningsverket.geojson";
+    const a = document.createElement("a");
+    a.href = path;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
   function toggleTrend() {
     state.trend = !state.trend;
     document.getElementById("trend-panel").classList.toggle("hidden", !state.trend);
@@ -585,6 +596,7 @@
     const k = e.key;
     if (k === "?" || (k === "/" && e.shiftKey)) { e.preventDefault(); toggleHelp(); return; }
     if (k === "t" || k === "T") { e.preventDefault(); toggleTrend(); return; }
+    if (k === "e" || k === "E") { e.preventDefault(); exportNow(!!e.shiftKey); return; }
     if (k === "Escape") {
       if (state.help) { toggleHelp(); return; }
       if (state.trend) { toggleTrend(); return; }

@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, Query
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from storningsverket.adsb.ingest import ingest_once
@@ -427,6 +427,43 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         finally:
             conn.close()
         return quiet_status(history)
+
+
+    @app.get("/api/export.geojson")
+    def api_export_geojson() -> dict[str, Any]:
+        from storningsverket.export import build_geojson
+
+        conn = connect(settings.db_path)
+        try:
+            return build_geojson(
+                hexes=latest_hexes(conn),
+                aircraft=latest_observations(conn),
+                vessels=latest_vessels(conn),
+                localizations=latest_localizations(conn),
+                notams=list_notams(conn),
+                hex_feature=_hex_feature,
+            )
+        finally:
+            conn.close()
+
+    @app.get("/api/export.kml")
+    def api_export_kml() -> Response:
+        from storningsverket.export import build_geojson, geojson_to_kml
+
+        conn = connect(settings.db_path)
+        try:
+            fc = build_geojson(
+                hexes=latest_hexes(conn),
+                aircraft=latest_observations(conn),
+                vessels=latest_vessels(conn),
+                localizations=latest_localizations(conn),
+                notams=list_notams(conn),
+                hex_feature=_hex_feature,
+            )
+        finally:
+            conn.close()
+        body = geojson_to_kml(fc, name="Storningsverket")
+        return Response(content=body, media_type="application/vnd.google-earth.kml+xml")
 
     register_gnss_routes(app, settings)
 
