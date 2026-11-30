@@ -1,0 +1,258 @@
+/* Alternate "rutnät" view for Störningsverket – Pejl m/26.
+ *
+ * Rendering and GNSS-grid model ported from the sibling dashboard originally
+ * developed in /workspace/ara-klone (FastAPI + Leaflet PWA; later also named
+ * Störningsverket – Pejl m/26 in that tree). That view follows a gpsjam-style
+ * rectangular cell ratio (unique aircraft, levels <2% / 2–10% / >10%) rather
+ * than this app's C2 H3 hexes + GPSJAM n_bad-1 formula. Aircraft are drawn as
+ * heading-aware SVG silhouettes on dark-filtered OSM raster tiles.
+ *
+ * Leaflet is BSD-2-Clause. Map tiles © OpenStreetMap contributors.
+ * The sibling source tree was not modified; this is a re-implementation fed
+ * by storningsverket's own /api/aircraft, /api/status and /api/gnss/cells.
+ */
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? "–").replace(/[&<>"']/g, (c) => (
+    { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
+  ));
+  const levelColor = { "låg": "#2ea043", "medel": "#e3b341", "hög": "#f85149" };
+
+  let altMap = null;
+  let acLayer = null;
+  let gridLayer = null;
+  const markers = {};
+  let lastAircraft = [];
+  let lastGrid = null;
+  let syncing = false;
+  let ready = false;
+
+  function iconFor(a) {
+    const flagged = !!a.degraded;
+    const assessable = !a.integrity_unknown && a.nic != null;
+    const col = flagged ? "#ff3b30" : (assessable ? "#3fa7ff" : "#8b949e");
+    const s = flagged ? 26 : 20;
+    const track = a.track || a.heading || 0;
+    return L.divIcon({
+      className: "plane-icon",
+      iconSize: [s, s],
+      iconAnchor: [s / 2, s / 2],
+      html: `<svg width="${s}" height="${s}" viewBox="0 0 100 100" style="transform:rotate(${track}deg)"><path d="M50 5l7 30 38 25v10l-38-9v17l11 8v7l-18-4-18 4v-7l11-8V61l-38 9V60l38-25z" fill="${col}" stroke="#000" stroke-width="4"/></svg>`,
+    });
+  }
+
+  function popup(a) {
+    return `<b>${esc(a.flight || a.icao)}</b>${a.degraded ? ' <span style="color:#ff7a18">⚠ NIC/NACp låg</span>' : ""}<br>
+    ICAO: ${esc(a.icao)} · typ: ${esc(a.msg_type)}<br>
+    Höjd: ${esc(a.alt_baro)} ft · kurs: ${esc(a.track || a.heading)}°<br>
+    NIC: <b>${esc(a.nic)}</b> · NACp: ${esc(a.nac_p)} · SIL: ${esc(a.sil)} · Rc: ${esc(a.rc)} m<br>
+    Källa: ${esc(a.source)}`;
+  }
+
+  function ensureMap() {
+    if (altMap || typeof L === "undefined") return altMap;
+    altMap = L.map("alt-map", {
+      worldCopyJump: true,
+      zoomControl: false,
+      attributionControl: false,
+    }).setView([57.7, 12.4], 8);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 18,
+      className: "dark-tiles",
+      attribution: "&copy; OpenStreetMap-bidragsgivare",
+    }).addTo(altMap);
+    acLayer = L.layerGroup().addTo(altMap);
+    gridLayer = L.layerGroup().addTo(altMap);
+    altMap.on("moveend", () => {
+      if (syncing) return;
+      const stv = window.STV;
+      if (!stv || !stv.map || stv.state.view === "alt") {
+        /* still push to C2 so split stays in sync when this pane leads */
+      }
+      if (!stv || !stv.map || syncing) return;
+      if (stv.state.view === "c2") return;
+      syncing = true;
+      const c = altMap.getCenter();
+      stv.map.jumpTo({ center: [c.lng, c.lat], zoom: altMap.getZoom() });
+      syncing = false;
+    });
+    ready = true;
+    return altMap;
+  }
+
+  function resize() {
+    if (!altMap) return;
+    altMap.invalidateSize();
+  }
+
+  function syncFromC2() {
+    const stv = window.STV;
+    if (!stv || !stv.map || !altMap || syncing) return;
+    syncing = true;
+    const c = stv.map.getCenter();
+    altMap.setView([c.lat, c.lng], stv.map.getZoom(), { animate: false });
+    syncing = false;
+    resize();
+  }
+
+  function renderAircraft(list) {
+    if (!acLayer) return;
+    lastAircraft = list || [];
+    if ($("alt-lAc") && !$("alt-lAc").checked) {
+      acLayer.clearLayers();
+      Object.keys(markers).forEach((k) => delete markers[k]);
+      renderFlagged(lastAircraft);
+      return;
+    }
+    const flagOnly = $("alt-lFlagOnly") && $("alt-lFlagOnly").checked;
+    const seen = new Set();
+    for (const a of lastAircraft) {
+      if (a._lat == null || a._lng == null) continue;
+      if (flagOnly && !a.degraded) continue;
+      seen.add(a.icao);
+      const m = markers[a.icao];
+      if (m) {
+        m.setLatLng([a._lat, a._lng]).setIcon(iconFor(a)).setPopupContent(popup(a));
+        m.setZIndexOffset(a.degraded ? 1000 : 0);
+      } else {
+        markers[a.icao] = L.marker([a._lat, a._lng], {
+          icon: iconFor(a),
+          zIndexOffset: a.degraded ? 1000 : 0,
+        }).bindPopup(popup(a)).addTo(acLayer);
+      }
+    }
+    for (const k of Object.keys(markers)) {
+      if (!seen.has(k)) {
+        acLayer.removeLayer(markers[k]);
+        delete markers[k];
+      }
+    }
+    renderFlagged(lastAircraft);
+  }
+
+  function renderFlagged(list) {
+    const fl = (list || []).filter((a) => a.degraded).sort((a, b) => (a.nic ?? 99) - (b.nic ?? 99));
+    const nEl = $("alt-nFlag");
+    if (nEl && nEl.textContent !== String(fl.length)) nEl.textContent = String(fl.length);
+    const tb = $("alt-flagged") && $("alt-flagged").querySelector("tbody");
+    if (!tb) return;
+    const html = fl.length
+      ? fl.map((a) =>
+        `<tr data-icao="${esc(a.icao)}"><td>${esc((a.flight || "").trim() || "—")}</td><td>${esc(a.icao)}</td><td class="bad">${esc(a.nic)}</td><td>${esc(a.nac_p)}</td><td>${a.alt_baro != null ? Math.round(a.alt_baro) : "—"}</td></tr>`
+      ).join("")
+      : '<tr><td colspan="5" style="color:var(--text-dim)">Inga flaggade just nu</td></tr>';
+    if (tb.innerHTML !== html) tb.innerHTML = html;
+  }
+
+  async function refreshGrid() {
+    if (!gridLayer) return null;
+    gridLayer.clearLayers();
+    if ($("alt-lGrid") && !$("alt-lGrid").checked) return lastGrid;
+    const win = $("alt-win") ? $("alt-win").value : "60";
+    try {
+      const r = await fetch(`/api/gnss/cells?window_min=${encodeURIComponent(win)}`);
+      const d = await r.json();
+      lastGrid = d;
+      for (const c of (d.cells || [])) {
+        const sw = c.bounds[0], ne = c.bounds[1];
+        L.rectangle([[sw[0], sw[1]], [ne[0], ne[1]]], {
+          color: levelColor[c.level] || "#2ea043",
+          weight: 0.5,
+          fillOpacity: c.level === "låg" ? 0.12 : 0.4,
+        }).bindTooltip(
+          `${(c.ratio * 100).toFixed(1)} % flaggade (${c.aircraft_flagged}/${c.aircraft} flygplan, ${c.positions} positioner)`
+        ).addTo(gridLayer);
+      }
+      return d;
+    } catch (err) {
+      return null;
+    }
+  }
+
+  function renderStats(status, grid) {
+    const el = $("alt-stats");
+    if (!el) return;
+    const st = status || {};
+    const feed = st.feed || {};
+    const c = st.counts || {};
+    const rows = [
+      ["Källa", (feed.source || "–").toString()],
+      ["Flygplan (aktuella)", c.aircraft ?? "–"],
+      ["Flaggade (degraderade)", c.degraded ?? "–"],
+      ["Andel flaggade", c.aircraft ? `${(100 * (c.degraded || 0) / c.aircraft).toFixed(1)} %` : "–"],
+    ];
+    if (grid) {
+      rows.push(["Rutor i fönstret", (grid.cells || []).length]);
+      rows.push(["Historik: positioner", grid.positions ?? "–"]);
+      rows.push(["Historik: flaggade", grid.positions_flagged ?? "–"]);
+    }
+    const html = rows.map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join("");
+    if (el.innerHTML !== html) el.innerHTML = html;
+  }
+
+  async function onData() {
+    const stv = window.STV;
+    if (!stv) return;
+    if (!altMap) ensureMap();
+    renderAircraft(stv.state.aircraft || []);
+    const grid = await refreshGrid();
+    renderStats(stv.state.lastStatus, grid);
+  }
+
+  function bindPanel() {
+    const flagged = $("alt-flagged");
+    if (flagged) {
+      flagged.addEventListener("click", (e) => {
+        const tr = e.target.closest("tr[data-icao]");
+        if (!tr || !altMap) return;
+        const m = markers[tr.dataset.icao];
+        if (m) {
+          altMap.setView(m.getLatLng(), Math.max(altMap.getZoom(), 8));
+          m.openPopup();
+        }
+      });
+    }
+    ["alt-lFlagOnly", "alt-lGrid", "alt-win"].forEach((id) => {
+      const el = $(id);
+      if (el) el.addEventListener("change", () => onData());
+    });
+    const ac = $("alt-lAc");
+    if (ac) {
+      ac.addEventListener("change", () => {
+        if (!altMap || !acLayer) return;
+        if (ac.checked) acLayer.addTo(altMap);
+        else altMap.removeLayer(acLayer);
+        renderAircraft(lastAircraft);
+      });
+    }
+  }
+
+  function init() {
+    if (typeof L === "undefined") {
+      const pane = $("alt-pane");
+      if (pane) {
+        const msg = document.createElement("div");
+        msg.style.cssText = "position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--text-dim);z-index:5";
+        msg.textContent = "Leaflet kunde inte laddas (nätverk krävs för rutnätsvy).";
+        pane.appendChild(msg);
+      }
+      return;
+    }
+    ensureMap();
+    bindPanel();
+    syncFromC2();
+    onData();
+  }
+
+  window.STVAlt = {
+    resize,
+    syncFromC2,
+    refresh: onData,
+    getMap: () => altMap,
+    isSyncing: () => syncing,
+  };
+
+  if (window.STV && window.STV.map) init();
+  else window.addEventListener("stv:ready", init, { once: true });
+  window.addEventListener("stv:data", () => { if (ready || altMap) onData(); });
+})();

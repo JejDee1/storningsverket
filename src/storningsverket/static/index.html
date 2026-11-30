@@ -7,14 +7,20 @@
   <link rel="preload" href="/static/fonts/IBMPlexMono-Regular.woff" as="font" type="font/woff" crossorigin />
   <link rel="preload" href="/static/fonts/IBMPlexMono-SemiBold.woff" as="font" type="font/woff" crossorigin />
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <link rel="stylesheet" href="/static/style.css" />
 </head>
 <body>
-  <div id="app">
+  <div id="app" class="view-c2">
     <header class="top-hud">
       <div class="brand">
         <span class="callsign">STÖRNINGSVERKET</span>
         <span class="sub">Pejl m/26</span>
+      </div>
+      <div class="view-switch" id="view-switch" role="tablist" aria-label="Kartvy">
+        <button type="button" role="tab" data-view="c2" class="active" aria-pressed="true" title="C2-radar (V)">C2</button>
+        <button type="button" role="tab" data-view="alt" aria-pressed="false" title="Arvidsson / gpsjam-rutnät (V)">RUTNÄT</button>
+        <button type="button" role="tab" data-view="split" aria-pressed="false" title="Sida vid sida, synkad karta (V)">DELAD</button>
       </div>
       <div class="clock">
         <div><span class="k">UTC</span> <span id="clock-utc">--:--:--</span></div>
@@ -27,11 +33,56 @@
       <div id="alert-list" class="alert-list" tabindex="0"></div>
     </aside>
 
-    <main class="scope">
-      <div id="map"></div>
-      <canvas id="sweep" class="sweep"></canvas>
-      <div class="crosshair" aria-hidden="true"></div>
-      <div class="range-readout" id="range-readout">R 50 KM</div>
+    <main class="scope" id="scope">
+      <div class="map-pane c2-pane" id="c2-pane">
+        <div id="map"></div>
+        <canvas id="sweep" class="sweep"></canvas>
+        <div class="crosshair" aria-hidden="true"></div>
+        <div class="range-readout" id="range-readout">R 50 KM</div>
+        <div class="corner bl" id="cursor-readout">
+          <div><span class="k">LAT</span> <span id="cur-lat">—</span></div>
+          <div><span class="k">LON</span> <span id="cur-lon">—</span></div>
+          <div><span class="k">MGRS</span> <span id="cur-mgrs">—</span></div>
+        </div>
+        <div class="corner br" id="bearing-readout">
+          <div><span class="k">HEM</span> <span id="home-label">FOTSKÄL</span></div>
+          <div><span class="k">BRG</span> <span id="cur-brg">—</span></div>
+          <div><span class="k">RNG</span> <span id="cur-rng">—</span></div>
+        </div>
+      </div>
+      <div class="map-pane alt-pane" id="alt-pane">
+        <div id="alt-map"></div>
+        <aside class="alt-panel" id="alt-panel">
+          <section>
+            <h3>Lager</h3>
+            <label><input type="checkbox" id="alt-lAc" checked> Flygplan</label>
+            <label><input type="checkbox" id="alt-lFlagOnly"> Endast flaggade</label>
+            <label><input type="checkbox" id="alt-lGrid" checked> GNSS-störningsrutnät</label>
+            <label>Tidsfönster
+              <select id="alt-win" aria-label="Tidsfönster för rutnät">
+                <option value="15">15 min</option>
+                <option value="60" selected>1 h</option>
+                <option value="180">3 h</option>
+                <option value="360">6 h</option>
+              </select>
+            </label>
+            <div class="legend"><span class="sw lo"></span>&lt;2 % <span class="sw me"></span>2–10 % <span class="sw hi"></span>&gt;10 %</div>
+          </section>
+          <section>
+            <h3>Statistik</h3>
+            <div id="alt-stats">…</div>
+          </section>
+          <section class="grow">
+            <h3>Flaggade flygplan <span id="alt-nFlag" class="count">0</span></h3>
+            <div class="hint">Andel unika flygplan med låg GNSS-integritet per ruta — gpsjam-/Arvidsson-modell, inte H3.</div>
+            <table id="alt-flagged">
+              <thead><tr><th>Anrop</th><th>ICAO</th><th>NIC</th><th>NACp</th><th>Höjd</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </section>
+          <p class="alt-attrib">© OpenStreetMap · Leaflet · rutnätsvy portad från ara-klone</p>
+        </aside>
+      </div>
     </main>
 
     <aside class="panel right-panel" id="detail-panel">
@@ -40,6 +91,7 @@
     </aside>
 
     <footer class="status-bar" id="status-bar">
+      <span id="st-view">VY C2</span>
       <span id="st-feed">FEED --</span>
       <span id="st-upd">UPD --</span>
       <span id="st-ac">AC 0</span>
@@ -48,19 +100,8 @@
       <span id="st-alert">LARM 0</span>
       <span id="st-layers">LAGER HEX AC RING</span>
       <span class="grow"></span>
-      <span id="st-hint">? = HJÄLP</span>
+      <span id="st-hint">? = HJÄLP · V = VY</span>
     </footer>
-
-    <div class="corner bl" id="cursor-readout">
-      <div><span class="k">LAT</span> <span id="cur-lat">—</span></div>
-      <div><span class="k">LON</span> <span id="cur-lon">—</span></div>
-      <div><span class="k">MGRS</span> <span id="cur-mgrs">—</span></div>
-    </div>
-    <div class="corner br" id="bearing-readout">
-      <div><span class="k">HEM</span> <span id="home-label">FOTSKÄL</span></div>
-      <div><span class="k">BRG</span> <span id="cur-brg">—</span></div>
-      <div><span class="k">RNG</span> <span id="cur-rng">—</span></div>
-    </div>
   </div>
 
   <div id="help" class="help hidden" role="dialog" aria-label="Tangentbord">
@@ -74,8 +115,9 @@
         <tr><td>Tab / Shift+Tab</td><td>Nästa / föregående larm eller mål</td></tr>
         <tr><td>Enter</td><td>Öppna detalj för valt mål</td></tr>
         <tr><td>Esc</td><td>Stäng detalj / hjälp</td></tr>
-        <tr><td>A</td><td>Lager: luftfartyg</td></tr>
-        <tr><td>V</td><td>Lager: fartyg (AIS)</td></tr>
+        <tr><td>V</td><td>Växla vy: C2 / RUTNÄT / DELAD</td></tr>
+        <tr><td>A</td><td>Lager: luftfartyg (C2)</td></tr>
+        <tr><td>F</td><td>Lager: fartyg (AIS)</td></tr>
         <tr><td>X</td><td>Lager: H3-hex</td></tr>
         <tr><td>R</td><td>Lager: avståndsringar</td></tr>
         <tr><td>G</td><td>Lager: rutnät / svepline</td></tr>
@@ -83,11 +125,13 @@
         <tr><td>I</td><td>Hämta en ny ADS-B-snapshot nu</td></tr>
         <tr><td>?</td><td>Visa / dölj denna hjälp</td></tr>
       </table>
-      <p class="note">Ingen officiell Försvarsmakts-symbolik. Civil lokal övervakning.</p>
+      <p class="note">Ingen officiell Försvarsmakts-symbolik. Civil lokal övervakning. C2 är H3-hex och avståndsringar; RUTNÄT är den gpsjam-/Arvidsson-modell som portats från ara-klone. DELAD visar båda, med synkad mitt och zoom.</p>
     </div>
   </div>
 
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="/static/app.js"></script>
+  <script src="/static/alt-view.js"></script>
 </body>
 </html>

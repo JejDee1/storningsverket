@@ -1,9 +1,12 @@
 /* Störningsverket C2 display — keyboard-first, dark-only, no official insignia. */
 (() => {
   const PRESETS = [5, 20, 50, 100, 200];
+  const VIEWS = ["c2", "alt", "split"];
+  const VIEW_LABEL = { c2: "C2", alt: "RUTNÄT", split: "DELAD" };
   const state = {
     config: null,
     zoomKm: 50,
+    view: "c2",
     layers: { hex: true, aircraft: true, vessels: true, rings: true, grid: true, alerts: true },
     alerts: [],
     aircraft: [],
@@ -246,6 +249,12 @@
     state.cursor = { lat: e.lngLat.lat, lon: e.lngLat.lng };
   });
 
+  map.on("moveend", () => {
+    if (state.view !== "c2" && window.STVAlt && !window.STVAlt.isSyncing()) {
+      window.STVAlt.syncFromC2();
+    }
+  });
+
   function bearing(lat1, lon1, lat2, lon2) {
     const r1 = (lat1 * Math.PI) / 180, r2 = (lat2 * Math.PI) / 180;
     const d = ((lon2 - lon1) * Math.PI) / 180;
@@ -385,6 +394,7 @@
       }
       renderAlerts();
       if (state.selectedId) selectById(state.selectedId, { pan: false, detail: true });
+      window.dispatchEvent(new Event("stv:data"));
     } catch (err) {
       state.lastStatus = { feed: { ok: false, error: String(err) }, counts: {} };
     }
@@ -520,7 +530,7 @@
   }
 
   window.addEventListener("keydown", (e) => {
-    if (e.target && ["INPUT", "TEXTAREA"].includes(e.target.tagName)) return;
+    if (e.target && ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName)) return;
     const k = e.key;
     if (k === "?" || (k === "/" && e.shiftKey)) { e.preventDefault(); toggleHelp(); return; }
     if (k === "Escape") {
@@ -551,11 +561,51 @@
       return;
     }
     if (k === "a" || k === "A") { state.layers.aircraft = !state.layers.aircraft; applyLayerVisibility(); return; }
-    if (k === "v" || k === "V") { state.layers.vessels = !state.layers.vessels; applyLayerVisibility(); return; }
+    if (k === "f" || k === "F") { state.layers.vessels = !state.layers.vessels; applyLayerVisibility(); return; }
+    if (k === "v" || k === "V") { cycleView(); return; }
     if (k === "x" || k === "X") { state.layers.hex = !state.layers.hex; applyLayerVisibility(); return; }
     if (k === "r" || k === "R") { state.layers.rings = !state.layers.rings; applyLayerVisibility(); return; }
     if (k === "g" || k === "G") { state.layers.grid = !state.layers.grid; applyLayerVisibility(); return; }
     if (k === "l" || k === "L") { state.layers.alerts = !state.layers.alerts; applyLayerVisibility(); return; }
     if (k === "i" || k === "I") { ingestNow(); }
   });
+
+  function setView(mode) {
+    if (!VIEWS.includes(mode)) return;
+    state.view = mode;
+    const app = document.getElementById("app");
+    app.classList.remove("view-c2", "view-alt", "view-split");
+    app.classList.add("view-" + mode);
+    document.querySelectorAll("#view-switch [data-view]").forEach((btn) => {
+      const on = btn.dataset.view === mode;
+      btn.classList.toggle("active", on);
+      btn.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    setText("st-view", "VY " + VIEW_LABEL[mode]);
+    requestAnimationFrame(() => {
+      map.resize();
+      if (typeof resizeSweep === "function") resizeSweep();
+      if (window.STVAlt) {
+        window.STVAlt.resize();
+        window.STVAlt.syncFromC2();
+      }
+    });
+  }
+
+  function cycleView() {
+    const i = VIEWS.indexOf(state.view);
+    setView(VIEWS[(i + 1) % VIEWS.length]);
+  }
+
+  document.querySelectorAll("#view-switch [data-view]").forEach((btn) => {
+    btn.addEventListener("click", () => setView(btn.dataset.view));
+  });
+
+  window.addEventListener("resize", () => {
+    map.resize();
+    if (window.STVAlt) window.STVAlt.resize();
+  });
+
+  window.STV = { VIEWS, VIEW_LABEL, map, state, home, setView, cycleView, setRange };
+  window.dispatchEvent(new Event("stv:ready"));
 })();

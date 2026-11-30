@@ -66,3 +66,16 @@ Zoomförval `1`–`5` sätter synlig radie 5 / 20 / 50 / 100 / 200 km centrerat 
 - Blinkande/strobande larm (även för P1).
 - Påhittade klassificeringsstämplar (HEMLIG, HEMLIG/AVGRÄNSAD, osv.).
 - Påstående att detta är ett tjänstesystem, StriC-klient eller Giraffe-HMI.
+
+
+## Vylägen
+
+En segmenterad kontroll i mitten av topplisten växlar mellan tre lägen. Samma typografi, antialiasing och gemensamma tick (klocka, pekaravläsning, statusrad) gäller i alla lägen. `V` stegar igenom lägena; knapparna i listen gör samma sak.
+
+| Läge | Kod | Vad som visas |
+| --- | --- | --- |
+| C2 | `c2` | Militärinspirerad radaryta: MapLibre, avståndsringar, H3-hex, NIC-flaggade luftfartyg som punkter, svepline. Sidopaneler för larm och måldata. |
+| RUTNÄT | `alt` | Alternativ vy portad från ara-klone (Arvidssons / gpsjam-modell): Leaflet på mörkfiltrerade OSM-rasterbrickor, flygplanssilhuetter, rektangulärt lat/lon-rutnät med nivåerna låg &lt; 2 %, medel 2–10 %, hög &gt; 10 % (andel *unika* luftfartyg, inte H3 eller formeln med `n_bad - 1`). Egen sidopanel med lager, tidsfönster, statistik och flagglista. |
+| DELAD | `split` | Båda kartorna sida vid sida, samma mittpunkt och zoom. Panorering eller zoom i den ena följs av den andra. C2-sidopanelerna döljs så att jämförelsen får yta. |
+
+Tangenten `F` växlar AIS-fartygslagret i C2-vyn (`V` är reserverad för vyväxling). Inga nya typfamiljer: IBM Plex Mono även i rutnätspanelen och Leaflet-popupar.

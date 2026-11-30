@@ -62,7 +62,9 @@ Docker (`Dockerfile`, `docker-compose.yml`) finns som **valfritt** alternativ, i
 
 ## Dashboard (kort)
 
-Mörk C2-/radar-yta, tangentbordsstyrd. `1`–`5` zoomar 5/20/50/100/200 km runt hempositionen. Pilar och `W`/`S`/`D` panorera, `H` hem, `Tab` bladlar larm, `Enter` detalj, `Esc` tillbaka, `?` hjälp. Statusraden visar feedhälsa, senaste uppdatering, luftfartyg (`AC`), fartyg (`VS`) och larmantal. `V` växlar AIS-lagret. Larmnivåer: **P1** (röd hex), **P2** (gul hex), **P3** (enskilt luftfartyg) — utan blink.
+Mörk C2-/radar-yta, tangentbordsstyrd. `1`–`5` zoomar 5/20/50/100/200 km runt hempositionen. Pilar och `W`/`S`/`D` panorera, `H` hem, `Tab` bladlar larm, `Enter` detalj, `Esc` tillbaka, `?` hjälp. Statusraden visar feedhälsa, senaste uppdatering, luftfartyg (`AC`), fartyg (`VS`) och larmantal. Larmnivåer: **P1** (röd hex), **P2** (gul hex), **P3** (enskilt luftfartyg) — utan blink.
+
+**Vyväxling:** en segmenterad kontroll i mitten av topplisten (C2 / RUTNÄT / DELAD) och tangenten `V` stegar mellan lägena. C2 är den militärinspirerade radarytan (ringar, H3-hex, NIC-flaggade luftfartyg). RUTNÄT är den alternativa Leaflet-vyn portad från ara-klone (Arvidssons / gpsjam-modell: rektangulärt rutnät, flygplanssilhuetter, tidsfönster). DELAD visar båda sida vid sida med synkad mitt och zoom. `F` växlar AIS-fartygslagret i C2-vyn.
 
 Se [docs/style.md](docs/style.md), [docs/forsvarsmakten-ui.md](docs/forsvarsmakten-ui.md) och [docs/architecture.md](docs/architecture.md).
 
@@ -97,4 +99,4 @@ Install Python 3.11+ from python.org (add to PATH), then `.\scripts\start.ps1`. 
 
 Default home position for range rings is Fotskäl (57.70 N, 12.40 E), configurable in `config.yaml`. Data lives in `data/stv.sqlite`.
 
-**No SDR / HackRF / RTL-SDR / IQ input.** The stack is Python, FastAPI, SQLite, MapLibre and free map tiles (OpenFreeMap). Interfaces between ingest, inference, storage, API and UI are kept modular.
+**No SDR / HackRF / RTL-SDR / IQ input.** The stack is Python, FastAPI, SQLite, MapLibre and free map tiles (OpenFreeMap). Interfaces between ingest, inference, storage, API and UI are kept modular. The dashboard switches between the C2 radar view, an alternate gpsjam/Arvidsson-style Leaflet grid view (ported from ara-klone), and a synced side-by-side compare mode — `V` or the C2 / RUTNÄT / DELAD control in the top bar. `F` toggles the AIS vessel layer.

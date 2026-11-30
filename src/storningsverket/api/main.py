@@ -13,6 +13,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from storningsverket.adsb.ingest import ingest_once
+from storningsverket.api.gnss_cells import register_gnss_routes
 from storningsverket.config import Settings, load_settings
 from storningsverket.db import (
     connect,
@@ -358,6 +359,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         except Exception as exc:  # noqa: BLE001
             app.state.last_ais_error = str(exc)
             return JSONResponse({"ok": False, "error": str(exc)}, status_code=502)
+
+    register_gnss_routes(app, settings)
 
     static_dir = _static_dir()
 
