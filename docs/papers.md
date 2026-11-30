@@ -27,14 +27,14 @@ Sökningen är ett grovt-till-fint rutnät över lat/lon och ett litet antal sä
 - Tröskel i pappret: de valde 6 som avvägning och behandlar NIC-värden på **5 eller lägre** som anomala (normal NIC typiskt 7–10).
 - Radiohorisonten beskrivs kvalitativt som typiskt 400–500 km för luftfartyg på marschhöjd. Vi använder den vanliga 4/3-jord-approximeringen `d_km = 4.12 * (√h_tx + √h_rx)` med höjd i meter — **det är inte en formel kopierad ur pappret**, utan en standardmodell för samma fysik.
 
-## 3. auonssons öppna metod
+## 3. Enkel horisontmetod: första NIC 1–6
 
-- Publik beskrivning (X-tråd, bl.a. [ThreadReader 1776701617842073956](https://threadreaderapp.com/thread/1776701617842073956.html)): första unika rapport med **NIC 1–6** per luftfartyg i ett **3-timmarsfönster** behandlas som en punkt på radiohorisonten; horisontcirklar skär varandra i ett rutnät.
-- Inspirerad av samma horisontidé som Schäfer et al. 2023. Inte en formell tidskriftsartikel.
+- Första unika rapport med **NIC 1–6** per luftfartyg i ett **3-timmarsfönster** behandlas som en punkt på radiohorisonten; horisontcirklar skär varandra i ett rutnät.
+- Samma horisontidé som Schäfer et al. 2023, i förenklad form.
 
-### Rättelse mot auonsson
+### Rättelse av den enkla metoden
 
-En flygning som går direkt från NIC ≥ 7 till **NIC = 0** (vanligt i både Liu-scenarier och vårt syntetiska starka fall) fångas **inte** av NIC 1–6. I syntetiska tester blev auonsson-urvalet tomt precis då horisontmetoden behövde punkterna. **Korrektionen:** använd Schäfers start/slut-korsningar (NIC ≤ 5, inklusive 0) när minst tre sådana finns; fall tillbaka på auonssons första-unika NIC 1–6 annars. Båda räkningarna redovisas i resultatet.
+En flygning som går direkt från NIC ≥ 7 till **NIC = 0** (vanligt i både Liu-scenarier och vårt syntetiska starka fall) fångas **inte** av NIC 1–6. I syntetiska tester blev NIC 1–6-urvalet tomt precis då horisontmetoden behövde punkterna. **Korrektionen:** använd Schäfers start/slut-korsningar (NIC ≤ 5, inklusive 0) när minst tre sådana finns; fall tillbaka på första unika NIC 1–6 annars. Båda räkningarna redovisas i resultatet.
 
 ## 4. Integritet under spoofing / jamming
 

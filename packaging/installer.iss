@@ -1,10 +1,15 @@
 ﻿#define MyAppName "Störningsverket – Pejl m/26"
 #ifndef MyAppVersion
-#define MyAppVersion "0.3.0"
+#define MyAppVersion "0.3.1"
 #endif
 #define MyAppPublisher "JejDee1"
 #define MyAppURL "https://github.com/JejDee1/storningsverket"
 #define MyAppExeName "StorningsverketPejl.exe"
+; Shortcut (.lnk) name. Must not contain "/" or "\": Windows treats them as folder separators,
+; so "Pejl m/26" created a FOLDER "Störningsverket – Pejl m" with a shortcut "26" inside
+; (the folder icon Joel saw on the desktop in v0.3.0 and earlier).
+#define MyShortcutName "Störningsverket – Pejl m-26"
+#define OldShortcutDir "Störningsverket – Pejl m"
 
 ; Per-user installer. No administrator rights required.
 ; Compiled by scripts/build-exe.ps1 when Inno Setup 6 is installed.
@@ -20,7 +25,7 @@ AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}
 AppUpdatesURL={#MyAppURL}
 DefaultDirName={localappdata}\Programs\Storningsverket
-DefaultGroupName={#MyAppName}
+DefaultGroupName={#MyShortcutName}
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 ; Allow a user who *is* an admin to still install just for themselves.
@@ -45,6 +50,8 @@ DisableWelcomePage=no
 UsePreviousAppDir=yes
 CloseApplications=no
 RestartIfNeededByRun=no
+; Ask Explorer to refresh icons after install (SHChangeNotify), so the new icon shows at once.
+ChangesAssociations=yes
 
 [Languages]
 Name: "swedish"; MessagesFile: "compiler:Languages\Swedish.isl"
@@ -58,9 +65,16 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Source: "..\dist\StorningsverketPejl\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "icon.ico"; DestDir: "{app}"; Flags: ignoreversion
 
+[InstallDelete]
+; Remove the broken shortcut folders created by v0.3.0 and earlier (see MyShortcutName).
+Type: files; Name: "{autodesktop}\{#OldShortcutDir}\26.lnk"
+Type: dirifempty; Name: "{autodesktop}\{#OldShortcutDir}"
+Type: files; Name: "{autoprograms}\{#OldShortcutDir}\26.lnk"
+Type: dirifempty; Name: "{autoprograms}\{#OldShortcutDir}"
+
 [Icons]
-Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; IconFilename: "{app}\icon.ico"; Comment: "Öppna Pejl m/26-instrumentpanelen"
-Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; IconFilename: "{app}\icon.ico"; Tasks: desktopicon; Comment: "Öppna Pejl m/26-instrumentpanelen"
+Name: "{autoprograms}\{#MyShortcutName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; IconFilename: "{app}\icon.ico"; IconIndex: 0; Comment: "Öppna Pejl m/26-instrumentpanelen"
+Name: "{autodesktop}\{#MyShortcutName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; IconFilename: "{app}\icon.ico"; IconIndex: 0; Tasks: desktopicon; Comment: "Öppna Pejl m/26-instrumentpanelen"
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "Starta {#MyAppName}"; Flags: nowait postinstall skipifsilent

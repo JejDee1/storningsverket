@@ -1,6 +1,6 @@
 # X-bot för Störningsverket — forskningsunderlag och plan
 
-Projektet heter nu **Störningsverket – Pejl m/26** (kort STV). Inspirerad av auonssons ARA.
+Projektet heter nu **Störningsverket – Pejl m/26** (kort STV).
 
 
 **Status:** endast research och plan. Inget X-konto skapas i det här arbetet, och ingenting publiceras.
@@ -371,7 +371,7 @@ I SQLite (samma fil som övriga plattformen, `data/stv.sqlite`):
 - [ ] Separat botkonto, inte hans personliga huvudkonto som poster-identitet.
 - [ ] Personligt operatörskonto kopplat som *managing account*; Automated-märke påslaget.
 - [ ] Bio på svenska och engelska: att det är en bot, vad den gör, vem som driver den, att detektioner är obekräftade, ev. länk till det här GitHub-repot (länk i *bio* är bättre än i varje inlägg).
-- [ ] Profilbild och banner som inte imiterar en myndighet (inte Försvarsmakten, inte "officiell Störningsverket" och inte imitera auonssons ARA). Föreslå tydlig "community / öppen källkod / automatisk detektion".
+- [ ] Profilbild och banner som inte imiterar en myndighet (inte Försvarsmakten, inte "officiell Störningsverket" och inte imitera andra privata projekt). Föreslå tydlig "community / öppen källkod / automatisk detektion".
 - [ ] Telefonnummer verifierat; ev. vänta några dagar med enstaka manuella poster innan API-publicering.
 - [ ] Inga köpta följare, ingen massföljning, inga auto-likes, inga DM, inga svar.
 - [ ] Bara officiell API, från den här koden, från datorn i Fotskäl.

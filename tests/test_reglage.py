@@ -87,9 +87,9 @@ def test_keyboard_uses_the_same_registry():
 def test_panel_covers_every_key_from_help_modal():
     hints = set(_parsed().kbd)
     required = {
-        "1", "2", "3", "4", "5", "+", "-", "H", "V", "A", "F", "X", "R", "G", "L", "P", "K", "Shift+K",
+        "1", "2", "3", "4", "5", "+", "-", "H", "V", "Q", "F", "X", "R", "G", "L", "P", "K", "Shift+K",
         "Y", "Mellanslag", "M", ",", ".", "[", "]", "Home", "End", "Tab", "Shift+Tab", "Enter", "Esc",
-        "E", "Shift+E", "T", "I", "?", "B", "W / Pil upp", "S / Pil ner", "D / Pil höger", "Pil vänster",
+        "E", "Shift+E", "T", "I", "?", "B", "W / Pil upp", "S / Pil ner", "D / Pil höger", "A / Pil vänster",
     }
     assert required <= hints, required - hints
     assert "<td>B</td>" in HTML and "REGLAGE" in HTML[HTML.index('id="help"'):]
@@ -121,3 +121,19 @@ def test_panel_text_is_covered_by_the_bundled_font():
     text = re.sub(r"<[^>]+>", " ", panel)
     missing = {ch for ch in text if not ch.isspace() and ord(ch) not in cmap}
     assert not missing, missing
+
+
+def test_keys_are_unique_and_wasd_pans():
+    """Each key maps to one action; W A S D pan like the arrow keys (v0.3.1: A moved from aircraft to pan-left)."""
+    body = _registry("KEYMAP")
+    keys = re.findall(r'"([^"]+)":\s*"[a-z0-9-]+"', body)
+    assert len(keys) == len(set(keys)), [k for k in keys if keys.count(k) > 1]
+    km = dict(re.findall(r'"([^"]+)":\s*"([a-z0-9-]+)"', body))
+    assert (km["w"], km["a"], km["s"], km["d"]) == ("pan-up", "pan-left", "pan-down", "pan-right")
+    assert km["q"] == "layer-aircraft"
+    # Shift variants resolved in keyAction must not collide with plain keys
+    shifted = re.findall(r'if \(k === "([a-z])" && e\.shiftKey\) return "([a-z0-9-]+)"', JS)
+    assert dict(shifted)["h"] == "home-set"
+    pb = dict(re.findall(r'"([^"]+)":\s*"([a-z0-9-]+)"', _registry("PB_KEYMAP")))
+    assert not (set(pb) & {"q", "a", "w", "s", "d"})
+    assert "<td>Pilar / W A S D</td>" in HTML and "<td>Q</td><td>Lager: luftfartyg" in HTML

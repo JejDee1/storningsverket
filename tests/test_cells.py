@@ -1,4 +1,4 @@
-"""Tests for the gpsjam / Arvidsson-style rectangular cell aggregator."""
+"""Tests for the GPSJAM-like rectangular cell aggregator."""
 
 from storningsverket.gnss.cells import aggregate, cell_key, level
 

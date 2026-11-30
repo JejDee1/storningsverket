@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "storningsverket"
-version = "0.3.0"
+version = "0.3.1"
 description = "Störningsverket – Pejl m/26: local GNSS interference detection from free ADS-B and AIS data"
 readme = "README.md"
 requires-python = ">=3.11"

@@ -53,7 +53,7 @@ def test_index_has_view_switcher_and_shortcuts(tmp_path, monkeypatch):
     js = client.get("/static/app.js").text
     assert "cycleView" in js
     alt = client.get("/static/alt-view.js").text
-    assert "ara-klone" in alt
+    assert "Rutnät" in alt or "rutnät" in alt
     assert "L.map" in alt or "leaflet" in alt.lower()
 
 

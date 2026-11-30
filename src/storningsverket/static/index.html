@@ -21,7 +21,7 @@
       <div class="hud-tools">
         <div class="view-switch" id="view-switch" role="tablist" aria-label="Kartvy">
           <button type="button" role="tab" data-view="c2" class="active" aria-pressed="true" title="C2-radar (V)">C2</button>
-          <button type="button" role="tab" data-view="alt" aria-pressed="false" title="Arvidsson / gpsjam-rutnät (V)">RUTNÄT</button>
+          <button type="button" role="tab" data-view="alt" aria-pressed="false" title="Rutnätsvy, GPSJAM-liknande andel störda (V)">RUTNÄT</button>
           <button type="button" role="tab" data-view="split" aria-pressed="false" title="Sida vid sida, synkad karta (V)">DELAD</button>
         </div>
         <button type="button" id="reglage-btn" class="help-btn reglage-btn" aria-controls="reglage" aria-expanded="false" title="Reglage: knappanel för alla tangentbordsfunktioner (B)">REGLAGE</button>
@@ -50,14 +50,6 @@
           <div><span class="k">MGRS</span> <span id="cur-mgrs">—</span></div>
         </div>
         <div class="hover-card hidden" id="hover-card" role="tooltip" aria-live="off"></div>
-        <div class="playback-bar hidden" id="playback-bar" role="region" aria-label="Uppspelning">
-          <span class="pb-tag">UPPSPELNING</span>
-          <span id="pb-state" class="pb-state">PAUS</span>
-          <span id="pb-speed" class="pb-speed">1×</span>
-          <input type="range" id="pb-slider" min="0" max="0" value="0" step="1" aria-label="Tidslinje" />
-          <span id="pb-time" class="pb-time">--</span>
-          <span id="pb-frame" class="pb-frame">0/0</span>
-        </div>
         <div class="corner br" id="bearing-readout">
           <div><span class="k" id="home-label-k">HEM</span> <span id="home-label">FOTSKÄL</span></div>
           <div><span class="k">BRG</span> <span id="cur-brg">—</span></div>
@@ -89,14 +81,23 @@
           </section>
           <section class="grow">
             <h3>Flaggade flygplan <span id="alt-nFlag" class="count">0</span></h3>
-            <div class="hint">Andel unika flygplan med låg GNSS-integritet per ruta — gpsjam-/Arvidsson-modell, inte H3.</div>
+            <div class="hint">Andel unika flygplan med låg GNSS-integritet per ruta (GPSJAM-liknande andel störda), inte H3.</div>
             <table id="alt-flagged">
               <thead><tr><th>Anrop</th><th>ICAO</th><th>NIC</th><th>NACp</th><th>Höjd</th></tr></thead>
               <tbody></tbody>
             </table>
           </section>
-          <p class="alt-attrib">© OpenStreetMap · Leaflet · rutnätsvy portad från ara-klone</p>
+          <p class="alt-attrib">© OpenStreetMap-bidragsgivare · Leaflet</p>
         </aside>
+      </div>
+      <!-- Timeline sits on the scope (above C2 and RUTNÄT panes) so it is visible in every view. -->
+      <div class="playback-bar hidden" id="playback-bar" role="region" aria-label="Uppspelning">
+        <span class="pb-tag">UPPSPELNING</span>
+        <span id="pb-state" class="pb-state">PAUS</span>
+        <span id="pb-speed" class="pb-speed">1×</span>
+        <input type="range" id="pb-slider" min="0" max="0" value="0" step="1" aria-label="Tidslinje" />
+        <span id="pb-time" class="pb-time">--</span>
+        <span id="pb-frame" class="pb-frame">0/0</span>
       </div>
     </main>
 
@@ -153,14 +154,16 @@
           <button type="button" data-act="zoom-in"><span class="lbl">ZOOMA IN</span><kbd>+</kbd></button>
           <button type="button" data-act="zoom-out"><span class="lbl">ZOOMA UT</span><kbd>-</kbd></button>
           <button type="button" data-act="home"><span class="lbl">HEM</span><kbd>H</kbd></button>
-          <button type="button" data-act="ring-mode" aria-pressed="false"><span class="lbl" id="ctl-ring-label">RINGCENTRUM: HEM</span><kbd>C</kbd></button>
+          <button type="button" class="wide" data-act="ring-mode" aria-pressed="false"><span class="lbl" id="ctl-ring-label">RINGCENTRUM: HEM</span><kbd>C</kbd></button>
+          <button type="button" class="wide" data-act="home-set" title="Sätt hemposition (Shift+H)"><span class="lbl" id="ctl-home-label">SÄTT HEM</span><kbd>Shift+H</kbd></button>
+          <button type="button" class="wide" data-act="home-reset" title="Återställ hemposition till Fotskäl"><span class="lbl">HEM: FOTSKÄL (STANDARD)</span></button>
         </div>
       </section>
       <section class="reglage-group" aria-label="Panorera">
         <h3>PANORERA</h3>
         <div class="reglage-grid grid-4">
           <button type="button" data-act="pan-up"><span class="lbl">UPP</span><kbd>W / Pil upp</kbd></button>
-          <button type="button" data-act="pan-left"><span class="lbl">VÄNSTER</span><kbd>Pil vänster</kbd></button>
+          <button type="button" data-act="pan-left"><span class="lbl">VÄNSTER</span><kbd>A / Pil vänster</kbd></button>
           <button type="button" data-act="pan-right"><span class="lbl">HÖGER</span><kbd>D / Pil höger</kbd></button>
           <button type="button" data-act="pan-down"><span class="lbl">NER</span><kbd>S / Pil ner</kbd></button>
         </div>
@@ -168,7 +171,7 @@
       <section class="reglage-group" aria-label="Lager">
         <h3>LAGER</h3>
         <div class="reglage-grid">
-          <button type="button" data-act="layer-aircraft" aria-pressed="false"><span class="lbl">LUFTFARTYG</span><kbd>A</kbd></button>
+          <button type="button" data-act="layer-aircraft" aria-pressed="false"><span class="lbl">LUFTFARTYG</span><kbd>Q</kbd></button>
           <button type="button" data-act="layer-vessels" aria-pressed="false"><span class="lbl">FARTYG (AIS)</span><kbd>F</kbd></button>
           <button type="button" data-act="layer-hex" aria-pressed="false"><span class="lbl">H3-HEX</span><kbd>X</kbd></button>
           <button type="button" data-act="layer-rings" aria-pressed="false"><span class="lbl">RINGAR</span><kbd>R</kbd></button>
@@ -224,10 +227,34 @@
     </div>
   </div>
 
+  <div id="ctx-menu" class="ctx-menu hidden" role="menu" aria-label="Kartmeny">
+    <button type="button" role="menuitem" data-ctx="home-here">SÄTT HEM HÄR</button>
+    <div class="ctx-coord" id="ctx-coord"></div>
+  </div>
+  <div id="home-dlg" class="home-dlg hidden" role="dialog" aria-modal="true" aria-labelledby="home-dlg-title" aria-hidden="true">
+    <form class="home-card" id="home-form" autocomplete="off" novalidate>
+      <div class="home-head">
+        <h1 id="home-dlg-title">SÄTT HEM</h1>
+        <button type="button" class="help-close" id="home-close" aria-label="Stäng">Esc</button>
+      </div>
+      <div class="home-now" id="home-now"></div>
+      <label class="home-row"><span>NAMN</span><input id="home-name" type="text" maxlength="40" spellcheck="false" placeholder="t.ex. Fotskäl" /></label>
+      <label class="home-row"><span>LATITUD</span><input id="home-lat" type="text" inputmode="decimal" placeholder="57.70000" /><em>° N (decimalgrader)</em></label>
+      <label class="home-row"><span>LONGITUD</span><input id="home-lon" type="text" inputmode="decimal" placeholder="12.40000" /><em>° E</em></label>
+      <div class="home-err" id="home-err" role="status" aria-live="polite"></div>
+      <div class="home-actions">
+        <button type="button" id="home-center">KARTANS MITT</button>
+        <button type="button" id="home-reset">ÅTERSTÄLL: FOTSKÄL</button>
+        <button type="button" id="home-cancel">AVBRYT</button>
+        <button type="submit" id="home-save" class="primary">SPARA <kbd>Enter</kbd></button>
+      </div>
+      <div class="home-path" id="home-path"></div>
+    </form>
+  </div>
   <div id="help" class="help hidden" role="dialog" aria-modal="true" aria-labelledby="help-title" aria-hidden="true">
     <div class="help-card" role="document">
       <div class="help-head">
-        <img class="help-lockup" src="/static/brand/lockup-horizontal-dark.png" width="220" height="55" alt="Störningsverket" />
+        <img class="help-lockup" src="/static/brand/wordmark-white-1x.png" srcset="/static/brand/wordmark-white-1x.png 1x, /static/brand/wordmark-white-2x.png 2x" width="146" height="32" alt="Störningsverket – Pejl m/26" />
         <h1 id="help-title">HJÄLP</h1>
         <button type="button" id="help-close" class="help-close" aria-label="Stäng hjälp">Esc</button>
       </div>
@@ -237,14 +264,16 @@
           <tr><td>1–6</td><td>Zoom 5 / 20 / 50 / 100 / 200 / 500 km runt hemposition</td></tr>
           <tr><td>7</td><td>REGION: hela bevakningsområdet (Östersjön, Norden och Baltikum)</td></tr>
           <tr><td>C</td><td>Ringcentrum: HEM (fast på Fotskäl) eller KARTA (följer kartans mitt) – gäller ringar, svep och BRG/RNG</td></tr>
-          <tr><td>Pilar / W S D</td><td>Panorera kartan (A är lagerluftfartyg)</td></tr>
-          <tr><td>H</td><td>Hem (Fotskäl)</td></tr>
+          <tr><td>Pilar / W A S D</td><td>Panorera kartan</td></tr>
+          <tr><td>H</td><td>Centrera på hempositionen</td></tr>
+          <tr><td>Shift+H</td><td>Sätt hem: ruta för namn, latitud och longitud (eller kartans mitt). Sparas i config.yaml och gäller direkt för ringar, BRG/RNG, larmavstånd och notiser – ingen omstart. ÅTERSTÄLL ger Fotskäl.</td></tr>
+          <tr><td>Högerklick / långt tryck</td><td>På kartan (alla vyer): meny SÄTT HEM HÄR</td></tr>
           <tr><td>+ / -</td><td>Zoom in / ut</td></tr>
           <tr><td>Tab / Shift+Tab</td><td>Nästa / föregående larm eller mål</td></tr>
           <tr><td>Enter</td><td>Öppna detalj för valt mål</td></tr>
           <tr><td>Esc</td><td>Stäng hjälp, trend eller måldetalj</td></tr>
           <tr><td>V</td><td>Växla vy: C2 / RUTNÄT / DELAD</td></tr>
-          <tr><td>A</td><td>Lager: luftfartyg (C2)</td></tr>
+          <tr><td>Q</td><td>Lager: luftfartyg (C2)</td></tr>
           <tr><td>F</td><td>Lager: fartyg (AIS)</td></tr>
           <tr><td>X</td><td>Lager: H3-hex</td></tr>
           <tr><td>R</td><td>Lager: avståndsringar</td></tr>
@@ -288,7 +317,7 @@
           <p><span class="k">Flaggning.</span> Ett luftfartyg räknas som GNSS-degraderat när NIC är under sin gräns eller NACp under 8, om fältet finns. Gränsen är inlärd: STV lär sig vilken NIC varje transponder (ICAO) och varje flygplanstyp normalt håller, och flaggar bara avvikelser nedåt från det normala (högst den fasta gränsen 7). Tills en baslinje har tillräckligt många mätningar används den fasta gränsen NIC &lt; 7. Baslinjen lärs bara utanför röda och gula hexar, så pågående störning lär inte in sig själv. Måldata visar NIC-BAS. MLAT- och TIS-B-positioner exkluderas. Flygplan som aldrig rapporterar NIC bedöms varken som bra eller dåliga.</p>
           <p><span class="k">Spoofing.</span> Skilt från störning. Störning syns som låg NIC; spoofing ger en falsk men trovärdig position, ofta med NIC kvar på normal nivå. STV letar därför i spåren efter positionshopp, omöjliga hastigheter, positioner som inte stämmer med flygplanets egen markfart trots god NIC, cirkelmönster och flera flygplan på olika höjd som rapporterar samma punkt. Spoofing visas som rosa ringar (lager P) och egen larmklass. Cirkelmönster kan också vara ett vanligt väntemönster och får därför bara P3.</p>
           <p><span class="k">Korsvalidering.</span> Ungefär var femte minut hämtas samma område även från den andra gratiskällan (adsb.fi mot adsb.lol), högst 300 extra anrop per dygn så att adsb.lol:s gräns respekteras. Luftfartyg där källorna inte är överens om position eller NIC räknas som troliga dataartefakter: enskilda P3-larm döljs, hexlarm sänks ett steg och konfidensen dras ned. XS i statusraden visar överens/jämförda.</p>
-          <p><span class="k">Kartmodeller.</span> C2 aggregerar unika luftfartyg i H3-hexar med GPSJAM-formeln 100 × max(0, n_dåliga - 1) / (n_bra + n_dåliga). RUTNÄT (Arvidsson/gpsjam-stil) använder rektangulära lat/lon-rutor och andelen unika flaggade flygplan: låg &lt; 2 %, medel 2–10 %, hög &gt; 10 %. DELAD visar båda, med synkad mitt och zoom.</p>
+          <p><span class="k">Kartmodeller.</span> C2 aggregerar unika luftfartyg i H3-hexar med GPSJAM-formeln 100 × max(0, n_dåliga - 1) / (n_bra + n_dåliga). RUTNÄT (rutnätsvy, GPSJAM-liknande andel störda) använder rektangulära lat/lon-rutor och andelen unika flaggade flygplan: låg &lt; 2 %, medel 2–10 %, hög &gt; 10 %. DELAD visar båda, med synkad mitt och zoom.</p>
           <p><span class="k">AIS.</span> Fartyg hämtas gratis från Fintraffic Digitraffic, Norges Kystverket (där anslutningen når) och, med nyckel, aisstream.io – över hela bevakningsområdet (Östersjön, Nordsjöns östra del och norska kusten, se docs/coverage.md).</p>
           <p><span class="k">Lokalisering.</span> Störkällan skattas ur geometrin hos berörda luftfartyg och fartyg. Resultatet är ett sökområde, inte en exakt koordinat. Underlaget är typiskt GPS L1 (civil ADS-B/AIS). L2 och övriga band kan bara infereras, inte bekräftas — ingen radiohårdvara används.</p>
           <p><span class="k">Sannolikhetskarta.</span> I stället för en enda punkt visas hur sannolikt det är att störkällan finns i varje 10 km-ruta (lager K). Kartan byggs av samma kostnadsytor som horisont- och NLS-metoden, omräknade till relativ sannolikhet. Ljusare bärnsten är mer sannolikt; tunn kontur visar området som rymmer 50 %. Statusraden anger ytan för 50 % och 90 %. Det är en modellbaserad uppskattning, inte en kalibrerad sannolikhet. Shift+K räknar om.</p>

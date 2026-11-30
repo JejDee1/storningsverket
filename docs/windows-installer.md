@@ -4,13 +4,13 @@
 
 Du behöver **inte** Python eller Inno Setup på datorn i Fotskäl. Hämta en färdig build från [senaste utgåvan](https://github.com/JejDee1/storningsverket/releases/latest):
 
-1. Ladda ner **StorningsverketPejl-Setup-0.3.0.exe**.
+1. Ladda ner **StorningsverketPejl-Setup-0.3.1.exe**.
 2. Dubbelklicka. Om SmartScreen varnar: *Mer information* och sedan *Kör ändå* (filen är osignerad, se nedan).
 3. Installera för din användare — administratörslösenord behövs inte.
 4. Starta **Störningsverket – Pejl m/26**. Instrumentpanelen öppnas på [http://127.0.0.1:8000](http://127.0.0.1:8000).
 5. Konfiguration, SQLite och loggar: `%LOCALAPPDATA%\Storningsverket`.
 
-Portabelt alternativ: **StorningsverketPejl-portable-0.3.0.zip**. Packa upp hela mappen och kör `StorningsverketPejl.exe`.
+Portabelt alternativ: **StorningsverketPejl-portable-0.3.1.zip**. Packa upp hela mappen och kör `StorningsverketPejl.exe`.
 
 Resten av det här dokumentet beskriver hur *utvecklare* bygger installern själva, antingen på Windows eller med Wine på Linux.
 
@@ -87,7 +87,7 @@ Efter ett lyckat bygge, i repots rot:
 | --- | --- |
 | `dist\StorningsverketPejl\StorningsverketPejl.exe` | Själva programmet (onedir; katalogen `_internal` måste följa med) |
 | `dist\StorningsverketPejl\_internal\` | Inbakad runtime, beroenden och statiska filer |
-| `dist\StorningsverketPejl-Setup-0.3.0.exe` | Installationsprogram (finns bara om Inno Setup kördes; versionsnumret följer `pyproject.toml`) |
+| `dist\StorningsverketPejl-Setup-0.3.1.exe` | Installationsprogram (finns bara om Inno Setup kördes; versionsnumret följer `pyproject.toml`) |
 
 Onedir-mappen är körbar som den är: dubbelklicka på `StorningsverketPejl.exe`. Flytta i så fall **hela** mappen `StorningsverketPejl`, inte bara `.exe`-filen.
 
@@ -95,7 +95,7 @@ Installationsprogrammet är det du ger till datorn i Fotskäl om du vill ha Star
 
 ## Installera
 
-1. Kör `dist\StorningsverketPejl-Setup-0.3.0.exe` (versionsnumret kan vara högre).
+1. Kör `dist\StorningsverketPejl-Setup-0.3.1.exe` (versionsnumret kan vara högre).
 2. Windows SmartScreen kan varna eftersom filen är osignerad. Välj *Mer information* och sedan *Kör ändå* om du litar på bygget (se nedan).
 3. Guiden installerar som standard i `%LOCALAPPDATA%\Programs\Storningsverket`, alltså under din egen användarprofil. Administratörslösenord behövs inte.
 4. En genväg skapas i Start-menyn. Skrivbordsgenväg skapas bara om du kryssar för det.
@@ -131,7 +131,7 @@ Programkatalogen (under `%LOCALAPPDATA%\Programs\Storningsverket`) behandlas som
         storningsverket.log
 ```
 
-Befintlig `config.yaml` skrivs aldrig över av en uppgradering eller en ny start. Redigera den filen för att byta port, källor eller hemposition.
+Befintlig `config.yaml` skrivs aldrig över av en uppgradering eller en ny start. Redigera den filen för att byta port eller källor (kräver omstart). Hempositionen ändras enklast i programmet med **SÄTT HEM** (Shift+H, REGLAGE eller högerklick på kartan) – den sparas i samma fil och gäller direkt. Se [home.md](home.md).
 
 Miljövariabler som launchern sätter (du behöver normalt inte röra dem):
 
@@ -213,6 +213,12 @@ Detta är *inte* något slutanvändaren behöver köra.
 - `packaging/installer.iss` — Inno Setup-skript (per användare, ingen admin)
 - `packaging/icon.ico` — programikonen (16–256 px) för exe-filen, installationsprogrammet och genvägarna; byggs från Joels logotypöversikt `packaging/logo-overview.png` med `python scripts/make_brand.py`, som också skriver installationsprogrammets bilder (`packaging/installer/`), favikonen och logotyperna i instrumentpanelen; se [brand.md](brand.md)
 - `config.example.yaml` — förlagan som kopieras vid första körningen
+
+## Nytt i 0.3.1
+
+- **Genvägen på skrivbordet visade en mapp.** Genvägens namn innehöll ”Pejl m/26”, och Windows tolkar ”/” som mappavskiljare. Installationsprogrammet skapade därför en *mapp* ”Störningsverket – Pejl m” med en genväg ”26” i, både på skrivbordet och i Start-menyn. Från 0.3.1 heter genvägen **Störningsverket – Pejl m-26**, pekar på `StorningsverketPejl.exe` och har programikonen. Installationsprogrammet tar bort den gamla mappen (om den bara innehåller den gamla genvägen) och ber Utforskaren uppdatera ikonerna. Syns ändå en gammal ikon: ta bort den för hand och logga ut och in igen.
+- **REGLAGE, hjälprutan och trendpanelen hamnade bakom kartan i RUTNÄT och DELAD.** Kartorna är nu egna staplingslager, så inget i kartan kan lägga sig över paneler och dialoger. Tidslinjen för uppspelning syns nu i alla vyer.
+- **SÄTT HEM** i programmet: Shift+H, knapp i REGLAGE, högerklick eller långt tryck på kartan. Gäller direkt och sparas i `config.yaml`. Se [home.md](home.md).
 
 ## Nytt i 0.3.0
 

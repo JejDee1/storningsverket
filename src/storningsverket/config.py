@@ -374,24 +374,4 @@ def load_settings(explicit: str | Path | None = None) -> Settings:
         settings.data_dir = Path(env_data)
         if "database" not in raw:
             settings.database = settings.data_dir / "stv.sqlite"
-    maybe_migrate_legacy_db(settings)
     return settings
-
-
-def maybe_migrate_legacy_db(settings: Settings) -> None:
-    """If only the pre-rename SQLite file exists, move it to the new default path."""
-    dest = settings.db_path
-    if dest.exists():
-        return
-    seen: set[Path] = set()
-    for candidate in (Path.cwd() / "data" / "ara.sqlite", settings.resolved_data_dir / "ara.sqlite"):
-        try:
-            src = candidate.resolve()
-        except OSError:
-            continue
-        if src in seen or not src.is_file():
-            continue
-        seen.add(src)
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        src.rename(dest)
-        return

@@ -1,6 +1,6 @@
-"""Radio-horizon localization (Schäfer et al. 2023 / auonsson-style).
+"""Radio-horizon localization (Schäfer et al. 2023 and a simple NIC 1–6 variant).
 
-auonsson (public thread): first unique NIC 1–6 report per aircraft in a
+Simple variant: first unique NIC 1–6 report per aircraft in a
 3-hour window is treated as a horizon crossing; circles of
 altitude-dependent radio-horizon radius are intersected on a grid.
 
@@ -30,7 +30,7 @@ def first_unique_nic16(
     nic_min: int = 1,
     nic_max: int = 6,
 ) -> list[dict[str, Any]]:
-    """auonsson selection: first NIC in [nic_min, nic_max] per ICAO per window."""
+    """Simple selection: first NIC in [nic_min, nic_max] per ICAO per window."""
     by_icao: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for obs in observations:
         nic = obs.get("nic")

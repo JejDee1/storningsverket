@@ -916,6 +916,133 @@
     updateRings();
   }
 
+  /* ---- SÄTT HEM: change home in the app (saved to config.yaml, applied at once) ---- */
+  const homeDlg = document.getElementById("home-dlg");
+  const ctxMenu = document.getElementById("ctx-menu");
+  state.homeDlg = false;
+  const fmtDeg = (v) => (v == null || Number.isNaN(Number(v)) ? "" : Number(v).toFixed(5));
+  const parseDeg = (v) => Number(String(v || "").trim().replace(",", "."));
+  function homeDlgSet(name, lat, lon) {
+    document.getElementById("home-name").value = name || "";
+    document.getElementById("home-lat").value = fmtDeg(lat);
+    document.getElementById("home-lon").value = fmtDeg(lon);
+  }
+  async function openHomeDialog(pre) {
+    closeCtxMenu();
+    const h = home();
+    homeDlgSet(pre ? (pre.name || "") : h.name, pre ? pre.lat : h.lat, pre ? pre.lon : h.lon);
+    setText("home-err", "");
+    setText("home-now", `NU: ${(h.name || "").toUpperCase()}  ${fmtDeg(h.lat)} N  ${fmtDeg(h.lon)} E`);
+    state.homeDlg = true;
+    homeDlg.classList.remove("hidden");
+    homeDlg.setAttribute("aria-hidden", "false");
+    requestAnimationFrame(() => { const el = document.getElementById(pre ? "home-name" : "home-lat"); el.focus(); el.select(); });
+    try {
+      const info = await (await fetch("/api/home")).json();
+      setText("home-path", "Sparas i " + info.config_path);
+    } catch (_) { setText("home-path", ""); }
+  }
+  function closeHomeDialog() {
+    state.homeDlg = false;
+    homeDlg.classList.add("hidden");
+    homeDlg.setAttribute("aria-hidden", "true");
+  }
+  async function postHome(body) {
+    setText("home-err", "SPARAR …");
+    try {
+      const r = await fetch("/api/home", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const j = await r.json();
+      if (!j.ok) { setText("home-err", j.error || "Kunde inte spara."); return false; }
+      applyNewHome(j.config);
+      return true;
+    } catch (err) {
+      setText("home-err", "Kunde inte nå servern: " + err);
+      return false;
+    }
+  }
+  function applyNewHome(cfg) {
+    state.config = cfg;
+    state.ringSig = "";
+    paintRingMode();
+    setText("home-label", state.ringMode === "map" ? "KARTA" : (home().name || "HEM").toUpperCase());
+    if (state.zoomKm === "region") updateRings(); else setRange(state.zoomKm, { jump: false });
+    refresh();
+  }
+  async function saveHomeFromDialog(e) {
+    if (e) e.preventDefault();
+    const lat = parseDeg(document.getElementById("home-lat").value);
+    const lon = parseDeg(document.getElementById("home-lon").value);
+    const name = document.getElementById("home-name").value;
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) { setText("home-err", "Skriv latitud och longitud i decimalgrader, t.ex. 57.70 och 12.40."); return; }
+    if (await postHome({ name, lat, lon })) closeHomeDialog();
+  }
+  async function resetHome() {
+    if (await postHome({ reset: true })) closeHomeDialog();
+  }
+  if (homeDlg) {
+    document.getElementById("home-form").addEventListener("submit", saveHomeFromDialog);
+    document.getElementById("home-cancel").addEventListener("click", closeHomeDialog);
+    document.getElementById("home-close").addEventListener("click", closeHomeDialog);
+    document.getElementById("home-reset").addEventListener("click", resetHome);
+    document.getElementById("home-center").addEventListener("click", () => {
+      const c = state.view === "alt" && window.STVAlt && window.STVAlt.getMap() ? window.STVAlt.getMap().getCenter() : map.getCenter();
+      homeDlgSet(document.getElementById("home-name").value, c.lat, c.lng);
+    });
+    homeDlg.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeHomeDialog(); }
+    });
+    homeDlg.addEventListener("mousedown", (e) => { if (e.target === homeDlg) closeHomeDialog(); });
+  }
+
+  // Right-click (mouse) or long-press (touch) on a map: small menu "SÄTT HEM HÄR".
+  let ctxAt = null;
+  function openCtxMenu(clientX, clientY, lat, lon) {
+    if (!ctxMenu) return;
+    ctxAt = { lat, lon };
+    setText("ctx-coord", `${fmtDeg(lat)} N  ${fmtDeg(lon)} E`);
+    ctxMenu.classList.remove("hidden");
+    const w = ctxMenu.offsetWidth || 200, h = ctxMenu.offsetHeight || 60;
+    const x = Math.min(clientX, window.innerWidth - w - 6), y = Math.min(clientY, window.innerHeight - h - 6);
+    ctxMenu.style.transform = `translate(${Math.max(4, x)}px, ${Math.max(4, y)}px)`;
+    const btn = ctxMenu.querySelector("button");
+    if (btn) btn.focus();
+  }
+  function closeCtxMenu() { if (ctxMenu) ctxMenu.classList.add("hidden"); }
+  if (ctxMenu) {
+    ctxMenu.querySelector('[data-ctx="home-here"]').addEventListener("click", () => { if (ctxAt) openHomeDialog({ name: "", lat: ctxAt.lat, lon: ctxAt.lon }); });
+    ctxMenu.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); closeCtxMenu(); } });
+    window.addEventListener("mousedown", (e) => { if (!ctxMenu.contains(e.target)) closeCtxMenu(); }, true);
+  }
+  map.on("contextmenu", (e) => {
+    if (e.originalEvent) e.originalEvent.preventDefault();
+    const oe = e.originalEvent || {};
+    const t = oe.touches && oe.touches[0];
+    openCtxMenu(t ? t.clientX : oe.clientX, t ? t.clientY : oe.clientY, e.lngLat.lat, e.lngLat.lng);
+  });
+  // Long-press on touch screens (MapLibre has no touch contextmenu).
+  (function longPress() {
+    const el = map.getCanvasContainer();
+    let timer = null, start = null;
+    const clear = () => { if (timer) clearTimeout(timer); timer = null; };
+    el.addEventListener("touchstart", (e) => {
+      if (e.touches.length !== 1) { clear(); return; }
+      const t = e.touches[0];
+      start = { x: t.clientX, y: t.clientY };
+      clear();
+      timer = setTimeout(() => {
+        const r = el.getBoundingClientRect();
+        const ll = map.unproject([start.x - r.left, start.y - r.top]);
+        openCtxMenu(start.x, start.y, ll.lat, ll.lng);
+      }, 650);
+    }, { passive: true });
+    el.addEventListener("touchmove", (e) => {
+      const t = e.touches[0];
+      if (start && t && Math.hypot(t.clientX - start.x, t.clientY - start.y) > 10) clear();
+    }, { passive: true });
+    el.addEventListener("touchend", clear, { passive: true });
+    el.addEventListener("touchcancel", clear, { passive: true });
+  })();
+
   /* ---- Actions: one registry shared by the keyboard and the REGLAGE panel ---- */
   function zoomPreset(n) {
     const presets = state.config?.zoom_presets_km || PRESETS;
@@ -960,7 +1087,9 @@
     "ring-mode": () => setRingMode(state.ringMode === "map" ? "home" : "map"),
     "zoom-in": () => map.zoomTo(map.getZoom() + 0.4),
     "zoom-out": () => map.zoomTo(map.getZoom() - 0.4),
-    "home": () => setRange(state.zoomKm, { jump: false }),
+    "home": () => (state.zoomKm === "region" ? setRange(500, { jump: false }) : setRange(state.zoomKm, { jump: false })),
+    "home-set": () => openHomeDialog(null),
+    "home-reset": () => resetHome(),
     "pan-left": () => map.panBy([-PAN_PX, 0]),
     "pan-right": () => map.panBy([PAN_PX, 0]),
     "pan-up": () => map.panBy([0, -PAN_PX]),
@@ -1012,10 +1141,10 @@
     "1": "zoom-1", "2": "zoom-2", "3": "zoom-3", "4": "zoom-4", "5": "zoom-5", "6": "zoom-6", "7": "zoom-region", "c": "ring-mode",
     "+": "zoom-in", "=": "zoom-in", "-": "zoom-out", "_": "zoom-out",
     "h": "home",
-    "ArrowLeft": "pan-left", "ArrowRight": "pan-right", "d": "pan-right",
+    "ArrowLeft": "pan-left", "a": "pan-left", "ArrowRight": "pan-right", "d": "pan-right",
     "ArrowUp": "pan-up", "w": "pan-up", "ArrowDown": "pan-down", "s": "pan-down",
     "v": "view-cycle",
-    "a": "layer-aircraft", "f": "layer-vessels", "x": "layer-hex", "r": "layer-rings",
+    "q": "layer-aircraft", "f": "layer-vessels", "x": "layer-hex", "r": "layer-rings",
     "g": "layer-grid", "l": "layer-alerts", "p": "layer-spoof", "k": "layer-heat",
     "Enter": "alert-detail", "Escape": "alert-close", "Tab": "alert-next",
     "y": "pb-toggle", "t": "trend", "e": "export-geojson", "i": "ingest", "b": "controls", "?": "help",
@@ -1030,6 +1159,7 @@
     if (raw === "?" || (raw === "/" && e.shiftKey)) return "help";
     if (k === "k" && e.shiftKey) return "heat-recompute";
     if (k === "e" && e.shiftKey) return "export-kml";
+    if (k === "h" && e.shiftKey) return "home-set";
     if (k === "Tab" && e.shiftKey) return "alert-prev";
     if (state.playback.active) {
       if (PB_KEYMAP[k]) return PB_KEYMAP[k];
@@ -1040,6 +1170,7 @@
   const NO_PREVENT = new Set(["zoom-1", "zoom-2", "zoom-3", "zoom-4", "zoom-5", "zoom-6", "zoom-region", "zoom-in", "zoom-out", "home", "alert-detail", "alert-close"]);
 
   window.addEventListener("keydown", (e) => {
+    if (state.homeDlg) return; // the SÄTT HEM dialog handles its own keys (Esc, Enter)
     if (e.target && ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName) && e.target.type !== "range" && !state.help) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key;
@@ -1162,6 +1293,7 @@
     setText("ctl-play-label", state.playback.playing ? "PAUSA" : "SPELA");
     setText("ctl-speed-label", "HAST " + state.playback.speed + "×");
     setText("ctl-ring-label", state.ringMode === "map" ? "RINGCENTRUM: KARTA" : "RINGCENTRUM: HEM");
+    setText("ctl-home-label", "SÄTT HEM (NU: " + String(home().name || "").toUpperCase() + ")");
   }
   if (ctlEl) {
     ctlEl.addEventListener("click", (e) => {
@@ -1372,6 +1504,6 @@
     if (window.STVAlt) window.STVAlt.resize();
   });
 
-  window.STV = { VIEWS, VIEW_LABEL, map, state, home, setView, cycleView, setRange, ACTIONS, runAction, setControlsOpen, hoverHtml, setRingMode, regionView };
+  window.STV = { VIEWS, VIEW_LABEL, map, state, home, setView, cycleView, setRange, ACTIONS, runAction, setControlsOpen, hoverHtml, setRingMode, regionView, openHomeDialog, openCtxMenu };
   window.dispatchEvent(new Event("stv:ready"));
 })();

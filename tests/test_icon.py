@@ -83,7 +83,9 @@ def test_small_icon_sizes_use_simplified_symbol_and_brand_assets_exist():
     for rel in ("brand/wordmark-white-1x.png", "brand/wordmark-white-2x.png", "brand/lockup-horizontal-dark.png", "favicon.png", "favicon.ico"):
         assert (static / rel).is_file(), rel
     html = (static / "index.html").read_text(encoding="utf-8")
-    assert "/static/brand/lockup-horizontal-dark.png" in html
+    # Help header uses the same mono white wordmark as the top bar (v0.3.1), not the navy lockup box
+    help_head = html.split('id="help"', 1)[1].split("</h1>", 1)[0]
+    assert "wordmark-white-1x.png" in help_head and "lockup-horizontal-dark" not in help_head
     # Header: white mono wordmark (1x + 2x), transparent background, replaces symbol + text title
     assert "wordmark-white-1x.png 1x, /static/brand/wordmark-white-2x.png 2x" in html
     assert "STÖRNINGSVERKET</span>" not in html.split('class="brand"', 1)[1][:600]
@@ -93,3 +95,22 @@ def test_small_icon_sizes_use_simplified_symbol_and_brand_assets_exist():
     assert wm2.convert("RGBA").getpixel((0, 0))[3] == 0
     assert (ROOT / "docs" / "brand.md").is_file()
     assert (ROOT / "docs" / "brand" / "lockup-horizontal-dark.png").is_file()
+
+
+def test_shortcut_names_have_no_path_separator_and_point_at_exe():
+    """v0.3.0: "Pejl m/26" in the .lnk name made Windows create a folder "… Pejl m" (folder icon)."""
+    import re
+
+    iss = (ROOT / "packaging" / "installer.iss").read_text(encoding="utf-8")
+    name = re.search(r'#define MyShortcutName "([^"]+)"', iss).group(1)
+    assert "/" not in name and "\\" not in name
+    icons = iss.split("[Icons]", 1)[1].split("\n[", 1)[0]
+    lines = [ln for ln in icons.splitlines() if ln.startswith("Name:")]
+    assert len(lines) == 2
+    for ln in lines:
+        assert "{#MyShortcutName}" in ln and "{#MyAppName}" not in ln
+        assert 'Filename: "{app}\\{#MyAppExeName}"' in ln
+        assert 'IconFilename: "{app}\\icon.ico"' in ln and "IconIndex: 0" in ln
+    assert 'Source: "icon.ico"; DestDir: "{app}"' in iss
+    assert "[InstallDelete]" in iss and "26.lnk" in iss  # clean up the old broken folder
+    assert "ChangesAssociations=yes" in iss

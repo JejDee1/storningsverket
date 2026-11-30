@@ -16,9 +16,9 @@ def localize_observations(
     h_tx_m: float = 10.0,
     heatmap: bool = False,
 ) -> dict[str, Any]:
-    auonsson = first_unique_nic16(observations)
+    nic16 = first_unique_nic16(observations)
     crossings = schaefer_crossings(observations)
-    horizon_samples = crossings if len(crossings) >= 3 else auonsson
+    horizon_samples = crossings if len(crossings) >= 3 else nic16
     horizon = localize_horizon(
         horizon_samples,
         center_lat=settings.home.lat,
@@ -46,7 +46,7 @@ def localize_observations(
         "horizon": horizon,
         "nls": nls,
         "n_observations": len(observations),
-        "n_auonsson_samples": len(auonsson),
+        "n_nic16_samples": len(nic16),
         "n_schaefer_crossings": len(crossings),
-        "horizon_sample_kind": "schaefer_crossings" if len(crossings) >= 3 else "auonsson_first_unique",
+        "horizon_sample_kind": "schaefer_crossings" if len(crossings) >= 3 else "nic16_first_unique",
     }

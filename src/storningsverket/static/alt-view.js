@@ -1,15 +1,12 @@
 /* Alternate "rutnät" view for Störningsverket – Pejl m/26.
  *
- * Rendering and GNSS-grid model ported from the sibling dashboard originally
- * developed in /workspace/ara-klone (FastAPI + Leaflet PWA; later also named
- * Störningsverket – Pejl m/26 in that tree). That view follows a gpsjam-style
- * rectangular cell ratio (unique aircraft, levels <2% / 2–10% / >10%) rather
- * than this app's C2 H3 hexes + GPSJAM n_bad-1 formula. Aircraft are drawn as
- * heading-aware SVG silhouettes on dark-filtered OSM raster tiles.
+ * Rectangular GNSS-grid view (GPSJAM-like share of degraded aircraft per cell:
+ * unique aircraft, levels <2% / 2–10% / >10%) rather than the C2 view's H3
+ * hexes + GPSJAM n_bad-1 formula. Aircraft are drawn as heading-aware SVG
+ * silhouettes on dark-filtered OSM raster tiles.
  *
  * Leaflet is BSD-2-Clause. Map tiles © OpenStreetMap contributors.
- * The sibling source tree was not modified; this is a re-implementation fed
- * by storningsverket's own /api/aircraft, /api/status and /api/gnss/cells.
+ * Data: storningsverket's own /api/aircraft, /api/status and /api/gnss/cells.
  */
 (() => {
   const $ = (id) => document.getElementById(id);
@@ -91,6 +88,14 @@
       stv.map.jumpTo({ center: [c.lng, c.lat], zoom: altMap.getZoom() });
       syncing = false;
     });
+    // Right-click / long-press: same "SÄTT HEM HÄR" menu as in C2.
+    altMap.on("contextmenu", (e) => {
+      const stv = window.STV;
+      const oe = e.originalEvent || {};
+      if (oe.preventDefault) oe.preventDefault();
+      const t = oe.touches && oe.touches[0];
+      if (stv && stv.openCtxMenu) stv.openCtxMenu(t ? t.clientX : oe.clientX, t ? t.clientY : oe.clientY, e.latlng.lat, e.latlng.lng);
+    });
     // Only markers inside the (padded) view are drawn, so a whole-region feed stays fast.
     altMap.on("moveend", () => { renderAircraft(lastAircraft); renderVessels(lastVessels); });
     ready = true;
@@ -137,7 +142,7 @@
         markers[a.icao] = L.marker([a._lat, a._lng], {
           icon: iconFor(a),
           zIndexOffset: a.degraded ? 1000 : 0,
-        }).bindPopup(popup(a), { className: "stv-popup" }).bindTooltip(popup(a), { className: "stv-tip", direction: "right", offset: [12, 0] }).addTo(acLayer);
+        }).bindPopup(popup(a), { className: "stv-popup" }).bindTooltip(popup(a), { className: "stv-tip", direction: "auto", offset: [12, 0] }).addTo(acLayer);
       }
     }
     for (const k of Object.keys(markers)) {
@@ -167,7 +172,7 @@
         else {
           vsMarkers[k] = L.circleMarker([v._lat, v._lng], { pane: "stv-vessels", radius: 4, color: "#070908", weight: 1, fillColor: "#4ad4e8", fillOpacity: 0.95 })
             .bindPopup(html, { className: "stv-popup" })
-            .bindTooltip(html, { className: "stv-tip", direction: "right", offset: [8, 0] })
+            .bindTooltip(html, { className: "stv-tip", direction: "auto", offset: [8, 0] })
             .addTo(vsLayer);
         }
       }

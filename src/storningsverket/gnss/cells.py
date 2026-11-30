@@ -1,12 +1,6 @@
-"""Rectangular GNSS-interference cells in the gpsjam / Arvidsson style.
+"""Rectangular GNSS-interference cells (GPSJAM-like share of degraded aircraft).
 
-Ported (with adaptation to this codebase's observation records) from the
-sibling dashboard originally developed in /workspace/ara-klone, later renamed
-Störningsverket – Pejl m/26 in that tree. That project is MIT-licensed work
-on the same platform; this module was copied and re-homed rather than imported
-in place. The source tree of that sibling project was not modified.
-
-Model (as in that dashboard and the public gpsjam.org methodology):
+Model (after the public gpsjam.org methodology):
 - Grid: lat step = cell_deg, lon step = cell_deg / cos(mid-latitude), so cells
   stay roughly square (~55 km at cell_deg=0.5).
 - Ratio is unique aircraft per cell (flagged / all), not raw positions.

@@ -2,7 +2,7 @@
 
 The radio-horizon formula is the common 4/3-Earth approximation
 d_km = 4.12 * (sqrt(h_tx_m) + sqrt(h_rx_m)), not a formula copied from a
-paper. Schäfer et al. (2023) and auonsson use the same physical idea
+paper. Schäfer et al. (2023) and the simple NIC 1–6 method use the same physical idea
 (aircraft at a NIC transition lie near the jammer's line-of-sight horizon)
 without us reproducing their code.
 """

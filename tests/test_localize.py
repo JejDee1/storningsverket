@@ -6,7 +6,7 @@ from storningsverket.localize.horizon import first_unique_nic16, schaefer_crossi
 from storningsverket.localize.synthetic import make_scenario
 
 
-def test_auonsson_skips_nic0_schaefer_does_not():
+def test_nic16_selection_skips_nic0_schaefer_does_not():
     rows = make_scenario(jam_lat=57.5, jam_lon=13.0, fill_horizon=True, n_tracks=8)
     assert first_unique_nic16(rows) == []  # synthetic drops 8 -> 0, never 1-6
     assert len(schaefer_crossings(rows)) >= 8

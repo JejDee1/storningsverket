@@ -76,7 +76,7 @@ En segmenterad kontroll i mitten av topplisten växlar mellan tre lägen. Samma 
 | Läge | Kod | Vad som visas |
 | --- | --- | --- |
 | C2 | `c2` | Militärinspirerad radaryta: MapLibre, avståndsringar, H3-hex, NIC-flaggade luftfartyg som punkter, svepline. Sidopaneler för larm och måldata. |
-| RUTNÄT | `alt` | Alternativ vy portad från ara-klone (Arvidssons / gpsjam-modell): Leaflet på mörkfiltrerade OSM-rasterbrickor, flygplanssilhuetter, rektangulärt lat/lon-rutnät med nivåerna låg &lt; 2 %, medel 2–10 %, hög &gt; 10 % (andel *unika* luftfartyg, inte H3 eller formeln med `n_bad - 1`). Egen sidopanel med lager, tidsfönster, statistik och flagglista. |
+| RUTNÄT | `alt` | Alternativ rutnätsvy (GPSJAM-liknande andel störda): Leaflet på mörkfiltrerade OSM-rasterbrickor, flygplanssilhuetter, rektangulärt lat/lon-rutnät med nivåerna låg &lt; 2 %, medel 2–10 %, hög &gt; 10 % (andel *unika* luftfartyg, inte H3 eller formeln med `n_bad - 1`). Egen sidopanel med lager, tidsfönster, statistik och flagglista. |
 | DELAD | `split` | Båda kartorna sida vid sida, samma mittpunkt och zoom. Panorering eller zoom i den ena följs av den andra. C2-sidopanelerna döljs så att jämförelsen får yta. |
 
 Tangenten `F` växlar AIS-fartygslagret i C2-vyn (`V` är reserverad för vyväxling). Inga nya typfamiljer: IBM Plex Mono även i rutnätspanelen och Leaflet-popupar.
@@ -97,5 +97,24 @@ Statusraden har fått `XS` (korsvalidering överens/jämförda), `SANNOLIKHET` (
 - **Flygplanssymboler.** Siluetter per klass (tungt, jet, affärsjet, propeller, helikopter, segel, UAV, militärt, markfordon, okänt), mörk fyllning och grön kontur (#7cff6b), orange kontur och 15 % större vid GNSS-degradering (#ff7a18). Roteras efter kurs. Spoofing (rosa ring) och P1-markörer ritas ovanpå.
 - **Ringcentrum.** `C` växlar HEM (Fotskäl) / KARTA (kartans mitt). Ringar, svep och BRG/RNG följer valet; hemmarkören står kvar. Statusraden visar RING HEM / RING KARTA.
 - **Zoom 500 km och REGION.** `6` och `7`; REGION passar in hela `coverage.bbox`.
-- **Logotyp.** Färgsymbolen i topplistens vänstra hörn och den liggande mörka logotypen i hjälprutan. Logotypens blå/gula används bara som liten accent; radarpaletten och det enda typsnittet gäller i övrigt. Se [brand.md](brand.md).
+- **Logotyp.** Den vita monokroma ordbilden (symbol + ”Störningsverket PEJL m/26”) i topplistens vänstra hörn och i hjälprutans rubrik (från v0.3.1). Logotypens blå/gula används bara som liten accent; radarpaletten och det enda typsnittet gäller i övrigt. Se [brand.md](brand.md).
 - Teckensnittet saknar pilsymboler och U+2212; skriv ord och vanligt minustecken.
+
+## Stapling (v0.3.1)
+
+Kartorna (`#map` för C2 och `#alt-map` för RUTNÄT) och deras paneler är egna staplingslager (`isolation: isolate; z-index: 0`). Leaflets lager (z-index 400–1000) och MapLibres kontroller stannar därför inne i kartan. Ovanpå kartorna gäller en fast skala i `style.css`:
+
+| Lager | z-index |
+| --- | --- |
+| Inne i C2: svep 2, hårkors 3, avståndsetikett 4, hörnvärden 5, infokort 7 | (inom kartan) |
+| Tidslinje (uppspelning) | `--z-hud` 100 |
+| REGLAGE | `--z-reglage` 1500 |
+| Kartmeny (högerklick) | `--z-ctx` 1600 |
+| Dialoger (SÄTT HEM) | `--z-dialog` 1700 |
+| Hjälp och trendpanel | `--z-help` 1800 |
+
+`scripts/check_stacking.py` öppnar varje överlägg i varje vy i en riktig webbläsare och kontrollerar med `document.elementFromPoint` att det ligger överst. Det körs också i testsviten.
+
+## SÄTT HEM-dialogen
+
+Liten mörk ruta med cyan kant: NAMN, LATITUD och LONGITUD (tabellsiffror), knapparna KARTANS MITT, ÅTERSTÄLL: FOTSKÄL, AVBRYT och SPARA (Enter). Esc stänger. Fel visas i bärnsten under fälten, och sökvägen till `config.yaml` står längst ner.

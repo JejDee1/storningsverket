@@ -4,7 +4,7 @@
 
 Kortnamn: **STV**.
 
-Lokal, öppen plattform för att upptäcka GNSS-störning utifrån **gratis** ADS-B-data (och senare AIS). Inspirerad av auonssons ARA. Inte ett officiellt system och inte knutet till Försvarsmakten.
+Lokal, öppen plattform för att upptäcka GNSS-störning utifrån **gratis** ADS-B-data (och senare AIS). Inte ett officiellt system och inte knutet till Försvarsmakten.
 
 Allt är avsett att köras på **en vanlig Windows-PC** (t.ex. i Fotskäl), med SQLite på disk och en dashboard på [http://127.0.0.1:8000](http://127.0.0.1:8000). Ingen molntjänst, ingen Raspberry Pi, ingen radiohårdvara och inga betal-API:er krävs.
 
@@ -12,13 +12,13 @@ Allt är avsett att köras på **en vanlig Windows-PC** (t.ex. i Fotskäl), med 
 
 Du behöver **inte** installera Python eller Inno Setup. Hämta den färdiga Windows-versionen från [senaste utgåvan](https://github.com/JejDee1/storningsverket/releases/latest):
 
-1. Ladda ner **StorningsverketPejl-Setup-0.3.0.exe**.
+1. Ladda ner **StorningsverketPejl-Setup-0.3.1.exe**.
 2. Dubbelklicka på filen. Om Windows SmartScreen varnar: välj *Mer information* och sedan *Kör ändå*.
 3. Installera (ingen administratör behövs). Starta **Störningsverket – Pejl m/26** från Start-menyn.
 4. Instrumentpanelen öppnas på [http://127.0.0.1:8000](http://127.0.0.1:8000).
 5. Konfiguration, databas och loggar ligger i `%LOCALAPPDATA%\Storningsverket`.
 
-Som alternativ finns den portabla zip-filen **StorningsverketPejl-portable-0.3.0.zip**. Packa upp hela mappen och dubbelklicka på `StorningsverketPejl.exe` — exe-filen fungerar inte ensam utan katalogen `_internal`.
+Som alternativ finns den portabla zip-filen **StorningsverketPejl-portable-0.3.1.zip**. Packa upp hela mappen och dubbelklicka på `StorningsverketPejl.exe` — exe-filen fungerar inte ensam utan katalogen `_internal`.
 
 Utvecklare som vill bygga från källkod: se [docs/windows-installer.md](docs/windows-installer.md).
 
@@ -82,19 +82,25 @@ Docker (`Dockerfile`, `docker-compose.yml`) finns som **valfritt** alternativ, i
 
 Mörk C2-/radar-yta, tangentbordsstyrd. `1`–`6` zoomar 5/20/50/100/200/500 km runt hempositionen, `7` visar hela bevakningsområdet (REGION) och `C` växlar ringcentrum mellan hemmet (Fotskäl) och kartans mitt. Pilar och `W`/`S`/`D` panorera, `H` hem, `Tab` bladlar larm, `Enter` detalj, `Esc` tillbaka. `?` eller knappen `?` intill vyväxlaren öppnar hjälprutan. **Utan tangentbord:** knappen **REGLAGE** intill vyväxlaren (eller tangenten `B`) öppnar en flyttbar knappanel med *alla* tangentbordsfunktioner — se nedan. Statusraden visar feedhälsa, senaste uppdatering, luftfartyg (`AC`), fartyg (`VS`) och larmantal. Larmnivåer: **P1** (röd hex), **P2** (gul hex), **P3** (enskilt luftfartyg) — utan blink.
 
-**Vyväxling:** en segmenterad kontroll i mitten av topplisten (C2 / RUTNÄT / DELAD) och tangenten `V` stegar mellan lägena. C2 är den militärinspirerade radarytan (ringar, H3-hex, NIC-flaggade luftfartyg). RUTNÄT är den alternativa Leaflet-vyn portad från ara-klone (Arvidssons / gpsjam-modell: rektangulärt rutnät, flygplanssilhuetter, tidsfönster). DELAD visar båda sida vid sida med synkad mitt och zoom. `F` växlar AIS-fartygslagret i C2-vyn.
+**Vyväxling:** en segmenterad kontroll i mitten av topplisten (C2 / RUTNÄT / DELAD) och tangenten `V` stegar mellan lägena. C2 är den militärinspirerade radarytan (ringar, H3-hex, NIC-flaggade luftfartyg). RUTNÄT är den alternativa Leaflet-vyn (rutnätsvy med GPSJAM-liknande andel störda flygplan: rektangulärt rutnät, flygplanssilhuetter, tidsfönster). DELAD visar båda sida vid sida med synkad mitt och zoom. `F` växlar AIS-fartygslagret i C2-vyn.
 
 **REGLAGE (knappanel, v0.2.1):** ett eget flytande fönster med stora knappar för allt som annars görs med tangentbordet, så att mus eller pekskärm räcker:
 
 - **VY** — C2, RUTNÄT, DELAD, VÄXLA VY (`V`)
 - **ZOOM** — 5/20/50/100/200/500 KM (`1`–`6`), REGION (`7`), RINGCENTRUM: HEM / KARTA (`C`), ZOOMA IN (`+`), ZOOMA UT (`-`), HEM (`H`)
 - **PANORERA** — UPP, VÄNSTER, HÖGER, NER (pilar, `W`/`S`/`D`)
-- **LAGER** — LUFTFARTYG (`A`), FARTYG (AIS) (`F`), H3-HEX (`X`), RINGAR (`R`), SVEP / RUTNÄT (`G`), LARMMARKÖRER (`L`), SPOOFING (`P`), SANNOLIKHET (`K`), RÄKNA OM (`Shift+K`)
+- **LAGER** — LUFTFARTYG (`Q`), FARTYG (AIS) (`F`), H3-HEX (`X`), RINGAR (`R`), SVEP / RUTNÄT (`G`), LARMMARKÖRER (`L`), SPOOFING (`P`), SANNOLIKHET (`K`), RÄKNA OM (`Shift+K`)
 - **LARM OCH MÅL** — FÖREGÅENDE (`Shift+Tab`), NÄSTA (`Tab`), DETALJ (`Enter`), STÄNG (`Esc`)
 - **UPPSPELNING** — HISTORIK (`Y`), SPELA/PAUSA (mellanslag), HAST 1×/10×/60× (`M`), FÖRSTA (`Home`), -10 STEG (`[`), -1 STEG (`,`), +1 STEG (`.`), +10 STEG (`]`), SISTA (`End`)
 - **DATA** — HÄMTA NU (`I`), TREND (`T`), GEOJSON (`E`), KML (`Shift+E`), HJÄLP (`?`)
 
 Knapparna och tangenterna anropar samma funktioner, så av/på-lägen (lager, vy, zoomförval, uppspelning, trend, hjälp) visas alltid lika oavsett väg. Uppspelningsknapparna är gråa tills HISTORIK är på. Dra i rubriken för att flytta panelen; den håller sig inom fönstret och kommer ihåg både läge och om den var öppen (webbläsarens `localStorage`).
+
+### Nytt i v0.3.1
+
+- **SÄTT HEM** (Shift+H, REGLAGE, högerklick eller långt tryck på kartan): byt hemposition i programmet. Den gäller direkt och sparas i `%LOCALAPPDATA%\Storningsverket\config.yaml`. Se [docs/home.md](docs/home.md).
+- REGLAGE, hjälp och övriga paneler ligger alltid överst, även i RUTNÄT och DELAD.
+- Genvägen på skrivbordet och i Start-menyn har programikonen (tidigare blev den en mapp).
 
 ### Nytt i v0.3
 
@@ -107,7 +113,7 @@ Knapparna och tangenterna anropar samma funktioner, så av/på-lägen (lager, vy
 | Fartyg i RUTNÄT | AIS-fartyg visas nu också i den alternativa vyn. | — | — |
 | Ny logotyp och ikon | Programikon, installationsbilder och logotyp ur den officiella logotypöversikten. | — | [docs/brand.md](docs/brand.md) |
 
-### Nytt i v0.2 (bortom ARA)
+### Nytt i v0.2
 
 | Funktion | Kort | Tangent | Dokument |
 | --- | --- | --- | --- |
@@ -128,6 +134,7 @@ Se [docs/style.md](docs/style.md), [docs/forsvarsmakten-ui.md](docs/forsvarsmakt
 - [docs/ais.md](docs/ais.md) — AIS från Digitraffic, Kystverket och aisstream.io (gratis nyckel)
 - [docs/coverage.md](docs/coverage.md) — bevakningsområdet (hela Östersjöregionen), rutnät av ADS-B-frågor, gränser, lagringstid
 - [docs/brand.md](docs/brand.md) — logotyp, färger och typsnitt
+- [docs/home.md](docs/home.md) — hemposition: var `config.yaml` ligger och hur hemmet ändras
 - [docs/papers.md](docs/papers.md) — artiklar, lokalisering, rättelser och syntetisk validering
 - [docs/notam.md](docs/notam.md) — NOTAM-import och korrelation
 - [docs/confidence.md](docs/confidence.md) — konfidensformel 0–1, NIC-baslinje och korsvalidering
@@ -153,7 +160,7 @@ En fri CI-workflow ligger som mall i [docs/github-actions-ci.yml](docs/github-ac
 
 # Störningsverket – Pejl m/26 (English)
 
-A local, open GNSS-interference monitor built from **free** ADS-B data (AIS later). Inspired by auonsson’s ARA. Not an official system and not affiliated with the Swedish Armed Forces.
+A local, open GNSS-interference monitor built from **free** ADS-B data (AIS later). Not an official system and not affiliated with the Swedish Armed Forces.
 
 Designed to run on a **standard Windows PC** (e.g. in Fotskäl, Sweden): local SQLite, dashboard at http://127.0.0.1:8000. No cloud, no Pi, no radio hardware, no paid APIs.
 
@@ -161,6 +168,6 @@ Install Python 3.11+ from python.org (add to PATH), then `.\scripts\start.ps1`. 
 
 Default home position for range rings is Fotskäl (57.70 N, 12.40 E), configurable in `config.yaml`. Data lives in `data/stv.sqlite`.
 
-**No SDR / HackRF / RTL-SDR / IQ input.** The stack is Python, FastAPI, SQLite, MapLibre and free map tiles (OpenFreeMap). Interfaces between ingest, inference, storage, API and UI are kept modular. The dashboard switches between the C2 radar view, an alternate gpsjam/Arvidsson-style Leaflet grid view (ported from ara-klone), and a synced side-by-side compare mode — `V` or the C2 / RUTNÄT / DELAD control in the top bar. `F` toggles the AIS vessel layer.
+**No SDR / HackRF / RTL-SDR / IQ input.** The stack is Python, FastAPI, SQLite, MapLibre and free map tiles (OpenFreeMap). Interfaces between ingest, inference, storage, API and UI are kept modular. The dashboard switches between the C2 radar view, an alternate Leaflet grid view (GPSJAM-like share of degraded aircraft), and a synced side-by-side compare mode — `V` or the C2 / RUTNÄT / DELAD control in the top bar. `F` toggles the AIS vessel layer.
 
 v0.2 adds: spoofing detection kept separate from jamming (`P`), a learned per-airframe/per-type NIC baseline, adsb.fi ↔ adsb.lol cross-source validation feeding the confidence score, a jammer probability heatmap (`K`), timeline playback from SQLite (`Y`), Windows toast notifications for P1 alerts near home, aisstream.io west-coast AIS (free key via `AISSTREAM_API_KEY`, never committed), and an open daily report (GeoJSON/CSV/Swedish summary/≤300-char Bluesky draft, never auto-posted).

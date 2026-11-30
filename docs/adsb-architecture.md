@@ -1,6 +1,6 @@
 # Störningsverket: ADS-B-pipeline — arkitektur och dataflöde
 
-Första designdokumentet för Störningsverket (Pejl m/26). Inspirerad av auonssons ARA. Målet i den här milstolpen är en körbar ingest + aggregering + karta på en lokal Windows-PC. Tekniska termer lämnas på engelska där det är praxis.
+Första designdokumentet för Störningsverket (Pejl m/26). Målet i den här milstolpen är en körbar ingest + aggregering + karta på en lokal Windows-PC. Tekniska termer lämnas på engelska där det är praxis.
 
 Fakta nedan är hämtade från öppna källor. Där något är ett *designval* (inte ett publicerat tröskelvärde) står det uttryckligen.
 
@@ -66,7 +66,7 @@ Gemensamt internt schema (urval): `ts`, `icao`, `source`, `msg_type`, `flight`, 
 - https://navi.ion.org/content/72/3/navi.716
 - https://doi.org/10.33012/navi.716
 
-**auonsson (offentlig metod, X, 30 mars 2024):** vid lokalisering av “Baltic Jammer” filtrerades punkter till **NIC 1–6** (låg navigeringskvalitet), geografiskt avgränsade, och endast första unika luftfartygsmeddelande per 3-timmarsperiod behölls. Data från airplanes.live. Tråd: https://threadreaderapp.com/thread/1774173721185382667.html och https://x.com/auonsson/status/1774173721185382667
+**Enkel horisontmetod (NIC 1–6):** punkter filtreras till **NIC 1–6** (låg navigeringskvalitet), geografiskt avgränsade, och endast första unika luftfartygsmeddelande per 3-timmarsperiod behålls. Se [papers.md](papers.md).
 
 **Designval i den här pipelinen:**
 
@@ -133,4 +133,3 @@ Lokalt FastAPI:
 - 14 CFR 91.227: https://www.ecfr.gov/current/title-14/chapter-I/subchapter-F/part-91/subpart-C/section-91.227
 - Liu, Lo, Blanch, Chen, Walter (2025), *Locating GNSS Interference Sources using ADS-B with Non-linear Least Squares*, NAVIGATION 72(3): https://doi.org/10.33012/navi.716
 - Schäfer, Sõeruer, Kippak, Sadrak (2023), *Jammer on the Horizon*, ION GNSS+ 2023: https://disco.cs.rptu.de/downloads/publicationfiles/jammer_on_the_horizon.pdf
-- auonsson, 30 mars 2024: https://threadreaderapp.com/thread/1774173721185382667.html

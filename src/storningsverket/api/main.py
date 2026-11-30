@@ -8,7 +8,7 @@ from importlib import resources
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, Query
+from fastapi import Body, FastAPI, Query, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
@@ -111,7 +111,7 @@ def spoof_geojson(events: list[dict[str, Any]], settings: Settings) -> dict[str,
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     settings.resolved_data_dir.mkdir(parents=True, exist_ok=True)
-    app = FastAPI(title="Störningsverket", version="0.3.0")
+    app = FastAPI(title="Störningsverket", version="0.3.1")
     app.state.settings = settings
     app.state.ingest_lock = threading.Lock()
     app.state.last_ingest_error: str | None = None
@@ -198,6 +198,41 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/api/config")
     def api_config() -> dict[str, Any]:
         return settings.public_dict()
+
+    @app.get("/api/home")
+    def api_home() -> dict[str, Any]:
+        from storningsverket.homeconf import DEFAULT_HOME, config_write_path
+
+        h = settings.home
+        return {
+            "home": {"name": h.name, "lat": h.lat, "lon": h.lon},
+            "default": dict(DEFAULT_HOME),
+            "config_path": str(config_write_path(settings)),
+        }
+
+    @app.post("/api/home")
+    def api_set_home(request: Request, body: dict[str, Any] = Body(...)) -> JSONResponse:
+        """Set (or reset) home; written to the user's config.yaml and applied at once."""
+        from urllib.parse import urlparse
+
+        from storningsverket.homeconf import DEFAULT_HOME, HomeError, set_home
+
+        origin = request.headers.get("origin")
+        if origin:
+            o = urlparse(origin)
+            host = (request.headers.get("host") or "").split(":")[0]
+            if o.hostname not in ("127.0.0.1", "localhost", "::1", host):
+                return JSONResponse({"ok": False, "error": "Fel ursprung."}, status_code=403)
+        try:
+            if body.get("reset"):
+                res = set_home(settings, DEFAULT_HOME["name"], DEFAULT_HOME["lat"], DEFAULT_HOME["lon"])
+            else:
+                res = set_home(settings, body.get("name"), body.get("lat"), body.get("lon"))
+        except HomeError as exc:
+            return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
+        except OSError as exc:
+            return JSONResponse({"ok": False, "error": f"Kunde inte skriva config.yaml: {exc.strerror or exc}"}, status_code=500)
+        return JSONResponse({"ok": True, **res, "config": settings.public_dict()})
 
     @app.get("/api/status")
     def api_status() -> dict[str, Any]:
