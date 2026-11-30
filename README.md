@@ -44,6 +44,7 @@ Manuellt, utan skript:
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -e .
 .\.venv\Scripts\python.exe -m storningsverket ingest-adsb --once
+.\.venv\Scripts\python.exe -m storningsverket ingest-ais --once
 .\.venv\Scripts\python.exe -m storningsverket serve
 ```
 
@@ -61,13 +62,14 @@ Docker (`Dockerfile`, `docker-compose.yml`) finns som **valfritt** alternativ, i
 
 ## Dashboard (kort)
 
-Mörk C2-/radar-yta, tangentbordsstyrd. `1`–`5` zoomar 5/20/50/100/200 km runt hempositionen. Pilar och `W`/`S`/`D` panorera, `H` hem, `Tab` bladlar larm, `Enter` detalj, `Esc` tillbaka, `?` hjälp. Statusraden visar feedhälsa, senaste uppdatering och larmantal. Larmnivåer: **P1** (röd hex), **P2** (gul hex), **P3** (enskilt luftfartyg) — utan blink.
+Mörk C2-/radar-yta, tangentbordsstyrd. `1`–`5` zoomar 5/20/50/100/200 km runt hempositionen. Pilar och `W`/`S`/`D` panorera, `H` hem, `Tab` bladlar larm, `Enter` detalj, `Esc` tillbaka, `?` hjälp. Statusraden visar feedhälsa, senaste uppdatering, luftfartyg (`AC`), fartyg (`VS`) och larmantal. `V` växlar AIS-lagret. Larmnivåer: **P1** (röd hex), **P2** (gul hex), **P3** (enskilt luftfartyg) — utan blink.
 
 Se [docs/style.md](docs/style.md), [docs/forsvarsmakten-ui.md](docs/forsvarsmakten-ui.md) och [docs/architecture.md](docs/architecture.md).
 
 ## Design och källor
 
 - [docs/adsb-architecture.md](docs/adsb-architecture.md) — ADS-B-pipeline, NIC/NACp, H3, lagring
+- [docs/ais.md](docs/ais.md) — AIS från Digitraffic, Kystverket och valfri aisstream.io
 - [docs/architecture.md](docs/architecture.md) — runtime-val (ingen MuCore), Windows-drift, modulgränser
 
 Flaggning: NIC &lt; 7 eller NACp &lt; 8 räknas som degraderat när fältet finns. MLAT- och TIS-B-positioner exkluderas. Luftfartyg som aldrig rapporterar NIC räknas inte som vare sig bra eller dåliga. Hex-aggregering följer GPSJAM-formeln `100 * max(0, n_bad - 1) / (n_good + n_bad)`.

@@ -59,6 +59,33 @@ CREATE TABLE IF NOT EXISTS ingest_runs (
     ok INTEGER NOT NULL DEFAULT 1,
     error TEXT
 );
+
+CREATE TABLE IF NOT EXISTS ais_observations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts TEXT NOT NULL,
+    mmsi TEXT NOT NULL,
+    source TEXT,
+    name TEXT,
+    ship_type INTEGER,
+    lat REAL,
+    lon REAL,
+    sog REAL,
+    cog REAL,
+    heading INTEGER,
+    nav_stat INTEGER,
+    h3_cell TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_ais_ts ON ais_observations(ts);
+CREATE INDEX IF NOT EXISTS idx_ais_mmsi ON ais_observations(mmsi, ts);
+
+CREATE TABLE IF NOT EXISTS ais_runs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts TEXT NOT NULL,
+    source TEXT,
+    n_vessels INTEGER NOT NULL DEFAULT 0,
+    ok INTEGER NOT NULL DEFAULT 1,
+    error TEXT
+);
 """
 
 
@@ -176,5 +203,58 @@ def latest_hexes(conn: sqlite3.Connection) -> list[dict[str, Any]]:
     rows = conn.execute(
         "SELECT * FROM hex_stats WHERE bucket_start = ? ORDER BY pct_bad DESC",
         (last["ts"],),
+    ).fetchall()
+    return [dict(r) for r in rows]
+
+
+
+def insert_ais_observations(conn: sqlite3.Connection, rows: list[dict[str, Any]]) -> int:
+    if not rows:
+        return 0
+    cols = [
+        "ts", "mmsi", "source", "name", "ship_type", "lat", "lon",
+        "sog", "cog", "heading", "nav_stat", "h3_cell",
+    ]
+    conn.executemany(
+        f"INSERT INTO ais_observations ({', '.join(cols)}) VALUES ({', '.join(':' + c for c in cols)})",
+        rows,
+    )
+    return len(rows)
+
+
+def record_ais_run(
+    conn: sqlite3.Connection,
+    *,
+    source: str,
+    n_vessels: int,
+    ok: bool,
+    error: str | None = None,
+) -> None:
+    conn.execute(
+        """
+        INSERT INTO ais_runs (ts, source, n_vessels, ok, error)
+        VALUES (?, ?, ?, ?, ?)
+        """,
+        (utcnow_iso(), source, n_vessels, 1 if ok else 0, error),
+    )
+
+
+def latest_ais_run(conn: sqlite3.Connection) -> dict[str, Any] | None:
+    row = conn.execute("SELECT * FROM ais_runs ORDER BY id DESC LIMIT 1").fetchone()
+    return dict(row) if row else None
+
+
+def latest_vessels(conn: sqlite3.Connection, limit: int = 4000) -> list[dict[str, Any]]:
+    last = conn.execute("SELECT MAX(ts) AS ts FROM ais_observations").fetchone()
+    if not last or not last["ts"]:
+        return []
+    rows = conn.execute(
+        """
+        SELECT * FROM ais_observations
+        WHERE ts = ?
+        ORDER BY name IS NULL, mmsi
+        LIMIT ?
+        """,
+        (last["ts"], limit),
     ).fetchall()
     return [dict(r) for r in rows]

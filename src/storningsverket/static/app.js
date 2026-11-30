@@ -4,9 +4,10 @@
   const state = {
     config: null,
     zoomKm: 50,
-    layers: { hex: true, aircraft: true, rings: true, grid: true, alerts: true },
+    layers: { hex: true, aircraft: true, vessels: true, rings: true, grid: true, alerts: true },
     alerts: [],
     aircraft: [],
+    vessels: [],
     selectedId: null,
     help: false,
     lastStatus: null,
@@ -134,6 +135,7 @@
     set("hex-line", state.layers.hex);
     set("ac-dot", state.layers.aircraft);
     set("ac-deg", state.layers.aircraft);
+    set("vs-dot", state.layers.vessels);
     set("rings-line", state.layers.rings);
     set("home-pt", state.layers.rings);
     set("alert-pt", state.layers.alerts);
@@ -149,6 +151,7 @@
     map.addSource("rings", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
     map.addSource("home", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
     map.addSource("alerts", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+    map.addSource("vessels", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
 
     map.addLayer({
       id: "hex-fill",
@@ -216,6 +219,12 @@
       source: "aircraft",
       filter: ["==", ["get", "degraded"], 1],
       paint: { "circle-radius": 5, "circle-color": "#ff7a18", "circle-stroke-width": 1, "circle-stroke-color": "#070908" },
+    });
+    map.addLayer({
+      id: "vs-dot",
+      type: "circle",
+      source: "vessels",
+      paint: { "circle-radius": 3.2, "circle-color": "#4ad4e8", "circle-stroke-width": 0.5, "circle-stroke-color": "#070908" },
     });
     map.addLayer({
       id: "alert-pt",
@@ -350,17 +359,20 @@
 
   async function refresh() {
     try {
-      const [st, hex, ac, al] = await Promise.all([
+      const [st, hex, ac, vs, al] = await Promise.all([
         fetch("/api/status").then((r) => r.json()),
         fetch("/api/hexes").then((r) => r.json()),
         fetch("/api/aircraft").then((r) => r.json()),
+        fetch("/api/vessels").then((r) => r.json()),
         fetch("/api/alerts").then((r) => r.json()),
       ]);
       state.lastStatus = st;
       state.alerts = al.alerts || [];
       state.aircraft = (ac.features || []).map((f) => ({ ...f.properties, _lng: f.geometry.coordinates[0], _lat: f.geometry.coordinates[1] }));
+      state.vessels = (vs.features || []).map((f) => ({ ...f.properties, _lng: f.geometry.coordinates[0], _lat: f.geometry.coordinates[1] }));
       if (map.getSource("hexes")) map.getSource("hexes").setData(hex);
       if (map.getSource("aircraft")) map.getSource("aircraft").setData(ac);
+      if (map.getSource("vessels")) map.getSource("vessels").setData(vs);
       if (map.getSource("alerts")) {
         map.getSource("alerts").setData({
           type: "FeatureCollection",
@@ -386,6 +398,7 @@
     setClass("st-feed", ok ? "ok" : "bad");
     setText("st-upd", "UPD " + (feed.last_update ? feed.last_update.slice(11, 19) : "--:--:--"));
     setText("st-ac", "AC " + (st.counts?.aircraft || 0));
+    setText("st-vs", "VS " + (st.counts?.vessels || 0));
     setText("st-deg", "DEG " + (st.counts?.degraded || 0));
     setClass("st-deg", (st.counts?.degraded || 0) > 0 ? "warn" : "");
     const n = st.counts?.alerts || 0;
@@ -427,6 +440,7 @@
   function selectById(id, { pan, detail } = { pan: true, detail: true }) {
     const alert = state.alerts.find((a) => a.id === id);
     const ac = !alert ? state.aircraft.find((a) => `ac-${a.icao}` === id || a.icao === id) : null;
+    const vs = !alert && !ac ? state.vessels.find((v) => `vs-${v.mmsi}` === id || v.mmsi === id) : null;
     state.selectedId = id;
     renderAlerts();
     const target = alert || (ac && {
@@ -435,6 +449,12 @@
       lat: ac._lat, lon: ac._lng, mgrs: ac.mgrs, bearing: ac.bearing, range_km: ac.range_km,
       icao: ac.icao, flight: ac.flight, nic: ac.nic, nac_p: ac.nac_p, alt_baro: ac.alt_baro,
       priority: ac.degraded ? "P3" : "—",
+    }) || (vs && {
+      title: vs.name || vs.mmsi,
+      detail: `AIS ${vs.source || ""}  MMSI ${vs.mmsi}  SOG ${vs.sog ?? "—"} kn`,
+      lat: vs._lat, lon: vs._lng, mgrs: vs.mgrs, bearing: vs.bearing, range_km: vs.range_km,
+      icao: vs.mmsi, nic: "—", nac_p: "—", alt_baro: null,
+      priority: "—",
     });
     if (target && pan && target.lat != null) {
       map.easeTo({ center: [target.lon, target.lat], duration: 350 });
@@ -531,6 +551,7 @@
       return;
     }
     if (k === "a" || k === "A") { state.layers.aircraft = !state.layers.aircraft; applyLayerVisibility(); return; }
+    if (k === "v" || k === "V") { state.layers.vessels = !state.layers.vessels; applyLayerVisibility(); return; }
     if (k === "x" || k === "X") { state.layers.hex = !state.layers.hex; applyLayerVisibility(); return; }
     if (k === "r" || k === "R") { state.layers.rings = !state.layers.rings; applyLayerVisibility(); return; }
     if (k === "g" || k === "G") { state.layers.grid = !state.layers.grid; applyLayerVisibility(); return; }

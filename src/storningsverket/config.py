@@ -42,6 +42,17 @@ class AdsbConfig:
 
 
 @dataclass
+class AisConfig:
+    enabled: bool = True
+    digitraffic: bool = True
+    kystverket: bool = True
+    aisstream_key: str = ""
+    poll_seconds: int = 60
+    kystverket_seconds: float = 8.0
+    radius_nm: float = 400.0
+
+
+@dataclass
 class FlaggingConfig:
     nic_threshold: int = 7
     nacp_threshold: int = 8
@@ -68,6 +79,7 @@ class Settings:
     home: Home = field(default_factory=Home)
     zoom_presets_km: tuple[int, ...] = ZOOM_PRESETS_KM
     adsb: AdsbConfig = field(default_factory=AdsbConfig)
+    ais: AisConfig = field(default_factory=AisConfig)
     flagging: FlaggingConfig = field(default_factory=FlaggingConfig)
     aggregation: AggregationConfig = field(default_factory=AggregationConfig)
     config_path: Path | None = None
@@ -110,6 +122,14 @@ class Settings:
                 "poll_seconds": self.adsb.poll_seconds,
                 "has_readsb": bool(self.adsb.readsb_url),
                 "opensky": bool(self.adsb.opensky),
+            },
+            "ais": {
+                "enabled": bool(self.ais.enabled),
+                "digitraffic": bool(self.ais.digitraffic),
+                "kystverket": bool(self.ais.kystverket),
+                "has_aisstream_key": bool(self.ais.aisstream_key),
+                "poll_seconds": self.ais.poll_seconds,
+                "radius_nm": self.ais.radius_nm,
             },
         }
 
@@ -193,6 +213,16 @@ def load_settings(explicit: str | Path | None = None) -> Settings:
         min_sample_count=int(agg.get("min_sample_count", 5)),
         yellow_pct=float(agg.get("yellow_pct", 2.0)),
         red_pct=float(agg.get("red_pct", 10.0)),
+    )
+    ais = raw.get("ais") or {}
+    settings.ais = AisConfig(
+        enabled=bool(ais.get("enabled", True)),
+        digitraffic=bool(ais.get("digitraffic", True)),
+        kystverket=bool(ais.get("kystverket", True)),
+        aisstream_key=str(ais.get("aisstream_key") or os.environ.get("STV_AISSTREAM_KEY") or ""),
+        poll_seconds=int(ais.get("poll_seconds", 60)),
+        kystverket_seconds=float(ais.get("kystverket_seconds", 8.0)),
+        radius_nm=float(ais.get("radius_nm", 400.0)),
     )
     env_data = os.environ.get("STV_DATA_DIR")
     if env_data:

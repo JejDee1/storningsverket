@@ -36,6 +36,15 @@ def cmd_ingest(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_ingest_ais(args: argparse.Namespace) -> int:
+    settings = load_settings(args.config)
+    settings.resolved_data_dir.mkdir(parents=True, exist_ok=True)
+    from storningsverket.ais.ingest import ingest_ais_loop
+
+    ingest_ais_loop(settings, once=args.once)
+    return 0
+
+
 def cmd_serve(args: argparse.Namespace) -> int:
     settings = load_settings(args.config)
     settings.resolved_data_dir.mkdir(parents=True, exist_ok=True)
@@ -97,6 +106,10 @@ def build_parser() -> argparse.ArgumentParser:
     ingest = sub.add_parser("ingest-adsb", help="Poll free ADS-B sources into SQLite")
     ingest.add_argument("--once", action="store_true", help="Fetch one snapshot and exit")
     ingest.set_defaults(func=cmd_ingest)
+
+    ingest_ais = sub.add_parser("ingest-ais", help="Poll free AIS sources into SQLite")
+    ingest_ais.add_argument("--once", action="store_true", help="Fetch one snapshot and exit")
+    ingest_ais.set_defaults(func=cmd_ingest_ais)
 
     serve = sub.add_parser("serve", help="Start the local dashboard (ingest loop + API)")
     serve.add_argument("--host", help="Bind host (default 127.0.0.1)")

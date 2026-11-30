@@ -14,7 +14,14 @@ from fastapi.staticfiles import StaticFiles
 
 from storningsverket.adsb.ingest import ingest_once
 from storningsverket.config import Settings, load_settings
-from storningsverket.db import connect, latest_hexes, latest_observations, latest_run
+from storningsverket.db import (
+    connect,
+    latest_ais_run,
+    latest_hexes,
+    latest_observations,
+    latest_run,
+    latest_vessels,
+)
 from storningsverket.geo import bearing_deg, haversine_m, h3_boundary_lonlat, ring_polygon, to_mgrs
 
 
@@ -148,6 +155,26 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         thread = threading.Thread(target=runner, name="stv-adsb-ingest", daemon=True)
         app.state.ingest_thread = thread
         thread.start()
+        if settings.ais.enabled:
+            def ais_runner() -> None:
+                from storningsverket.ais.ingest import ingest_ais_once
+
+                interval = max(30, int(settings.ais.poll_seconds))
+                try:
+                    ingest_ais_once(settings)
+                except Exception as exc:  # noqa: BLE001
+                    app.state.last_ais_error = str(exc)
+                while not stop_event.wait(interval):
+                    try:
+                        ingest_ais_once(settings)
+                        app.state.last_ais_error = None
+                    except Exception as exc:  # noqa: BLE001
+                        app.state.last_ais_error = str(exc)
+
+            app.state.last_ais_error = None
+            ais_thread = threading.Thread(target=ais_runner, name="stv-ais-ingest", daemon=True)
+            app.state.ais_thread = ais_thread
+            ais_thread.start()
 
     @app.on_event("shutdown")
     def _shutdown() -> None:
@@ -168,6 +195,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             run = latest_run(conn)
             hexes = latest_hexes(conn)
             aircraft = latest_observations(conn)
+            ais_run = latest_ais_run(conn)
+            vessels = latest_vessels(conn)
         finally:
             conn.close()
         degraded = sum(1 for a in aircraft if a.get("degraded"))
@@ -184,8 +213,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "error": app.state.last_ingest_error or (run or {}).get("error"),
                 "poll_seconds": settings.adsb.poll_seconds,
             },
+            "ais": {
+                "ok": bool(ais_run and ais_run.get("ok")) and not getattr(app.state, "last_ais_error", None),
+                "source": (ais_run or {}).get("source"),
+                "last_update": (ais_run or {}).get("ts"),
+                "n_vessels": (ais_run or {}).get("n_vessels", 0),
+                "error": getattr(app.state, "last_ais_error", None) or (ais_run or {}).get("error"),
+            },
             "counts": {
                 "aircraft": len(aircraft),
+                "vessels": len(vessels),
                 "degraded": degraded,
                 "hexes": len(hexes),
                 "alerts": len(alerts),
@@ -283,6 +320,44 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return JSONResponse({"ok": False, "error": str(exc)}, status_code=502)
         finally:
             app.state.ingest_lock.release()
+
+
+    @app.get("/api/vessels")
+    def api_vessels() -> dict[str, Any]:
+        conn = connect(settings.db_path)
+        try:
+            rows = latest_vessels(conn)
+        finally:
+            conn.close()
+        home = settings.home
+        features = []
+        for vs in rows:
+            if vs.get("lat") is None or vs.get("lon") is None:
+                continue
+            props = dict(vs)
+            props["mgrs"] = to_mgrs(vs["lat"], vs["lon"], 4)
+            props["range_km"] = round(haversine_m(home.lat, home.lon, vs["lat"], vs["lon"]) / 1000.0, 1)
+            props["bearing"] = round(bearing_deg(home.lat, home.lon, vs["lat"], vs["lon"]), 1)
+            features.append(
+                {
+                    "type": "Feature",
+                    "properties": props,
+                    "geometry": {"type": "Point", "coordinates": [vs["lon"], vs["lat"]]},
+                }
+            )
+        return {"type": "FeatureCollection", "features": features}
+
+    @app.post("/api/ingest-ais")
+    def api_ingest_ais() -> JSONResponse:
+        from storningsverket.ais.ingest import ingest_ais_once
+
+        try:
+            result = ingest_ais_once(settings)
+            app.state.last_ais_error = None
+            return JSONResponse({"ok": result["ok"], **{k: result[k] for k in result if k != "ok"}})
+        except Exception as exc:  # noqa: BLE001
+            app.state.last_ais_error = str(exc)
+            return JSONResponse({"ok": False, "error": str(exc)}, status_code=502)
 
     static_dir = _static_dir()
 
