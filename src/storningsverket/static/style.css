@@ -418,3 +418,16 @@ canvas { image-rendering: auto; }
 .alt-brand { display: flex; align-items: center; gap: 8px; padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid var(--line, #1d2a24); }
 .alt-brand .alt-logo { height: 32px; width: auto; display: block; border-radius: 2px; }
 .alt-brand span { font-size: 10px; letter-spacing: 0.14em; color: var(--text-dim); }
+/* v0.3.2: AIS sources */
+.st-click { cursor: pointer; }
+.st-click:hover, .st-click:focus-visible { text-decoration: underline; outline: none; }
+.ais-src-list { display: grid; gap: 3px; margin: 4px 0 6px; }
+.ais-src { display: grid; grid-template-columns: 120px 190px 1fr; gap: 8px; font-size: 10.5px; padding: 3px 6px; border-left: 2px solid var(--text-dim); background: rgba(255, 255, 255, 0.02); }
+.ais-src b { font-weight: 600; letter-spacing: 0.06em; }
+.ais-src .ar { color: var(--text-dim); }
+.ais-src.ok { border-left-color: var(--green); } .ais-src.ok .st { color: var(--green); }
+.ais-src.warn { border-left-color: var(--amber); } .ais-src.warn .st { color: var(--amber); }
+.ais-src.bad { border-left-color: var(--danger); } .ais-src.bad .st { color: var(--danger); }
+.ais-src.off .st { color: var(--text-dim); }
+.ais-hint { color: var(--amber); font-size: 11px; margin: 0 0 8px; }
+.ais-hint:empty { display: none; }

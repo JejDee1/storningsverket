@@ -19,7 +19,9 @@ Digitraffic täcker finska farvatten. Från Fotskäl (57.70 N, 12.40 E) når sta
 - Täckning: norsk ekonomisk zon m.m. Den öppna matningen **utesluter** fiskefartyg under 15 m och fritidsfartyg under 45 m.
 - Licens: [Norsk lisens for offentlige data (NLOD)](https://data.norge.no/nlod/en/2.0). Extern användning ska kreditera Kystverket.
 
-Klienten tar ett kort stickprov (standard 8 s) per poll och behåller positionsrapporter (typ 1, 2, 3, 18, 19) inom `ais.radius_nm`.
+Från v0.3.2 håller `serve` en **bestående anslutning** öppen (återanslutning 5 s upp till 2 min) och sparar senaste position per MMSI; AIS-hämtningen varje minut tar med fartyg som hörts de senaste 15 minuterna. `stv ingest-ais --once` tar i stället ett kort stickprov (standard 8 s). Positionsrapporter (typ 1, 2, 3, 18, 19) och fartygsdata (typ 5, 24) används.
+
+**Rättat i v0.3.2:** Kystverket skickar rader med talarkoden `!BSVDM` (basstation) och ett IEC-taggblock före, t.ex. `\s:2573555,c:1764531240*0B\!BSVDM,…`. Tidigare versioner godtog bara `!AIVDM` och kastade därför **alla** Kystverket-rader – källan gav alltid 0 fartyg även när anslutningen fungerade. Nu godtas alla talarkoder (`!xxVDM`/`!xxVDO`) och flerdelade meddelanden hålls isär per mottagarstation.
 
 ## aisstream.io (gratis nyckel)
 
@@ -28,7 +30,7 @@ Digitraffic täcker bara Östersjön och Kystverket når inte alltid fram. För 
 - Dokumentation: [aisstream.io/documentation](https://aisstream.io/documentation). Gratis; konto skapas genom inloggning med GitHub, därefter *API Keys → Create*.
 - Adress: `wss://stream.aisstream.io/v0/stream`. STV prenumererar på **en** rektangel. Från v0.3 är det bevakningsområdet `coverage.bbox` (standard 53–71,5° N, 4–32° Ö, se [coverage.md](coverage.md)) när `coverage.ais_follow` är på; annars `ais.aisstream_bbox` (55,3–59,7° N, 9,6–13,2° Ö).
 - Meddelanden: positionsrapporter klass A och B samt `ShipStaticData` för namn, fartygstyp, anropssignal, IMO-nummer och destination (visas i infokortet).
-- I `serve` körs en bakgrundsklient som håller en enda anslutning öppen och sparar senaste position per MMSI; AIS-hämtningen varje minut tar med fartyg som hörts de senaste 15 minuterna. Tappas anslutningen återansluter STV med växande väntetid (5 s upp till 5 min). `stv ingest-ais --once` lyssnar i stället `ais.aisstream_seconds` (20 s).
+- I `serve` körs en bakgrundsklient som håller en enda anslutning öppen och sparar senaste position per MMSI; AIS-hämtningen varje minut tar med fartyg som hörts de senaste 15 minuterna. Handskakningen mot aisstream tar ofta **13–36 sekunder** (uppmätt 2026-11-30). v0.3.1 gav upp efter 15 s och väntade sedan allt längre (upp till 5 min) – på många datorer kom anslutningen därför aldrig upp. Från v0.3.2 väntar STV upp till 90 s på handskakningen och högst 60 s mellan försöken. `stv ingest-ais --once` lyssnar i stället `ais.aisstream_seconds` (20 s).
 - **Utan nyckel är aisstream helt avstängt** — ingen anslutning görs och inget fel visas.
 
 ### Lägga in nyckeln på Windows
@@ -55,7 +57,17 @@ Ordning: `ais.aisstream_key` i config går före `AISSTREAM_API_KEY`, som går f
 
 ### Kända begränsningar
 
-aisstream.io är en gratistjänst utan garanti. Under 2026 har det periodvis rapporterats utgångna certifikat, handskakningar som tar för lång tid och anslutningar som stängs strax efter prenumerationen när tjänsten är hårt belastad ([aisstream/issues](https://github.com/aisstream/issues/issues)). STV hanterar det genom att återansluta med växande väntetid och fortsätta med övriga källor under tiden. Tjänsten tillåter högst några få samtidiga anslutningar per konto/IP; STV använder en.
+aisstream.io är en gratistjänst utan garanti. Under 2026 har det periodvis rapporterats utgångna certifikat, handskakningar som tar för lång tid och anslutningar som stängs strax efter prenumerationen när tjänsten är hårt belastad ([aisstream/issues](https://github.com/aisstream/issues/issues)). STV hanterar det genom att återansluta med växande väntetid och fortsätta med övriga källor under tiden. Tjänsten tillåter i praktiken bara **en** samtidig anslutning per nyckel; kör samma nyckel i två program (eller två datorer) samtidigt så kopplar tjänsten ner eller låter handskakningen gå ut för den ena. STV använder en.
+
+## Status per källa (v0.3.2)
+
+Statusfältet har fältet **AIS** (klickbart – öppnar INSTÄLLNINGAR):
+
+- `AIS DT+KV+AS` (grönt) – förkortningar för källor som levererar fartyg: DT Digitraffic, KV Kystverket, AS aisstream, BW BarentsWatch, AH AISHub.
+- `AIS BARA ÖSTERSJÖN` (gult) – bara Digitraffic levererar. Då syns inga fartyg på västkusten, i Nordsjön eller längs Norge.
+- Muspekaren visar varje källa med läge, antal och senaste fel.
+
+I **INSTÄLLNINGAR → AIS-KÄLLOR** listas varje källa med täckningsområde och läge: **LEVERERAR** (n fartyg), **ANSLUTEN**, **FEL** (med orsak på svenska, t.ex. ”ingen kontakt (tidsgräns) – brandvägg eller nätet blockerar port 5631?”) eller **AV** (ingen nyckel / avstängd). Under listan står ett tips om vad som saknas för att få hela Skandinavien. Samma data finns i `GET /api/status` under `ais.sources` – nycklar visas aldrig.
 
 ## Körning
 

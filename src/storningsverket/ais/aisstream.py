@@ -181,10 +181,16 @@ class _Store:
         return out
 
 
+# aisstream.io answers the WebSocket upgrade slowly: 13–36 s measured on 2026-11-30 (TCP and
+# TLS < 0.5 s). v0.3.1 gave up after 15 s and backed off up to 5 min, so on many machines it
+# never got through and only Digitraffic (Baltic) was shown.
+OPEN_TIMEOUT_S = 90
+
+
 def _default_connect(url: str):
     from websockets.sync.client import connect
 
-    return connect(url, open_timeout=15, close_timeout=3, max_size=2**22, user_agent_header="storningsverket")
+    return connect(url, open_timeout=OPEN_TIMEOUT_S, close_timeout=3, max_size=2**22, user_agent_header="storningsverket")
 
 
 def fetch_aisstream_window(
@@ -237,6 +243,9 @@ class AisStreamCollector:
         self.connected = False
         self.last_error: str | None = None
         self.connects = 0
+        self.connecting = False
+        self.attempts = 0
+        self.handshake_s: float | None = None
 
     @property
     def configured(self) -> bool:
@@ -259,7 +268,14 @@ class AisStreamCollector:
             if not key:
                 return
             try:
-                ws = self.connect(AISSTREAM_URL)
+                self.connecting = True
+                self.attempts += 1
+                t0 = time.monotonic()
+                try:
+                    ws = self.connect(AISSTREAM_URL)
+                finally:
+                    self.connecting = False
+                self.handshake_s = round(time.monotonic() - t0, 1)
                 self.connects += 1
                 try:
                     ws.send(subscription(key, self.box))
@@ -285,7 +301,8 @@ class AisStreamCollector:
                 self.last_error = f"{type(exc).__name__}: {str(exc)[:160]}"
             if self.stop_event.wait(backoff):
                 return
-            backoff = min(300.0, backoff * 2)
+            # aisstream.io often refuses a handshake for a while; keep retrying at most every minute
+            backoff = min(60.0, backoff * 2)
 
     def snapshot(self, max_age_s: float = 900.0) -> list[dict[str, Any]]:
         return self.store.snapshot(max_age_s)
@@ -298,6 +315,9 @@ class AisStreamCollector:
             "n_messages": self.store.n_messages,
             "bbox": self.box,
             "error": self.last_error,
+            "connecting": self.connecting,
+            "attempts": self.attempts,
+            "handshake_s": self.handshake_s,
         }
 
 

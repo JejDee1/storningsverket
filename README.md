@@ -96,6 +96,12 @@ Mörk C2-/radar-yta, tangentbordsstyrd. `1`–`6` zoomar 5/20/50/100/200/500 km 
 
 Knapparna och tangenterna anropar samma funktioner, så av/på-lägen (lager, vy, zoomförval, uppspelning, trend, hjälp) visas alltid lika oavsett väg. Uppspelningsknapparna är gråa tills HISTORIK är på. Dra i rubriken för att flytta panelen; den håller sig inom fönstret och kommer ihåg både läge och om den var öppen (webbläsarens `localStorage`).
 
+### Nytt i v0.3.2
+
+- **Fartyg i hela Skandinavien.** Kystverkets öppna AIS-ström (Norges kust till Barents hav) gav 0 fartyg på grund av ett avkodningsfel (`!BSVDM`-rader kastades) – rättat, och anslutningen hålls nu öppen. aisstream.io (västkusten, Kattegatt, Danmark, Nordsjön) gav upp för tidigt eftersom tjänsten ofta tar 15–40 s att svara; nu väntar STV upp till 90 s och försöker igen inom en minut. Se [docs/ais.md](docs/ais.md).
+- **AIS-status per källa:** fältet **AIS** i statusfältet (grönt/gult/rött, klicka för detaljer) och listan **AIS-KÄLLOR** i INSTÄLLNINGAR visar för varje källa om den levererar, antal fartyg och senaste fel.
+- **DELAD:** C2 och RUTNÄT visar nu alltid samma mittpunkt och samma skala – även vid zoomnivåerna 1–7, H, piltangenterna och ringcentrering, och när du drar eller zoomar i RUTNÄT.
+
 ### Nytt i v0.3.1
 
 - **PEJLPLATS** (tidigare ”hem”): högerklicka på kartan → **Ange pejlplats här**, eller Shift+H / REGLAGE → ANGE PEJLPLATS. Gäller direkt och sparas i `%LOCALAPPDATA%\Storningsverket\config.yaml`. Se [docs/home.md](docs/home.md).

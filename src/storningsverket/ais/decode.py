@@ -6,6 +6,7 @@ and two-part type 5 messages. Positions use 1/10 000 minute units.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 
 
@@ -78,8 +79,11 @@ def nmea_checksum_ok(sentence: str) -> bool:
     return acc == expect
 
 
+_VDM_RE = re.compile(r"^![A-Z]{2}VD[MO],")
+
+
 def split_nmea(line: str) -> str | None:
-    """Return the !AIVDM/!AIVDO sentence, stripping IEC tag blocks."""
+    """Return the !xxVDM/!xxVDO sentence (any talker), stripping IEC tag blocks."""
     raw = line.strip()
     if not raw:
         return None
@@ -89,7 +93,9 @@ def split_nmea(line: str) -> str | None:
             raw = raw[idx:]
     elif "!" in raw and not raw.startswith("!"):
         raw = raw[raw.index("!") :]
-    if raw.startswith("!AIVDM") or raw.startswith("!AIVDO"):
+    # Any talker: !AIVDM (own transponder/receiver), !BSVDM (base station – the whole
+    # Kystverket open stream), !ABVDM, !ANVDM, !ARVDM, !AXVDM, !SAVDM … and the *VDO variants.
+    if _VDM_RE.match(raw):
         return raw
     return None
 
@@ -228,7 +234,15 @@ class AisStreamDecoder:
             return None
         if total == 1:
             return decode_payload(payload, channel=channel, raw=sentence, fill_bits=fill_bits)
-        key = (msg_id, channel)
+        # Multi-part messages from different base stations (Kystverket: tag block "s:<station>")
+        # can share the sequential id; keep them apart by source.
+        src = ""
+        raw_line = line.strip()
+        if raw_line.startswith("\\"):
+            for part in raw_line[1:].split("\\", 1)[0].split("*", 1)[0].split(","):
+                if part.startswith("s:"):
+                    src = part[2:]
+        key = (src + "|" + msg_id, channel)
         buf = self._buf.get(key) or MultipartBuffer()
         assembled = buf.add(seq, payload, total, channel, fill_bits)
         if assembled is None:

@@ -127,6 +127,10 @@ def test_source(settings: Settings, source: str, values: dict[str, Any] | None =
         if source == "barentswatch":
             return _test_barentswatch(settings, vals, client=client)
         return _test_aishub(settings, vals["aishub_username"], client=client)
+    except TimeoutError:
+        return {"ok": False, "detail": "Ingen kontakt inom tidsgränsen – aisstream.io svarar ibland mycket långsamt. "
+                "Nyckeln kan ändå vara rätt: spara den, programmet fortsätter försöka i bakgrunden."
+                if source == "aisstream" else "Ingen kontakt inom tidsgränsen."}
     except Exception as exc:  # noqa: BLE001
         msg = str(exc)
         for v in vals.values():
@@ -134,7 +138,7 @@ def test_source(settings: Settings, source: str, values: dict[str, Any] | None =
         return {"ok": False, "detail": f"Fel: {type(exc).__name__}: {msg[:160]}"}
 
 
-def _test_aisstream(settings: Settings, key: str, *, connect=None, seconds: float = 10.0) -> dict[str, Any]:
+def _test_aisstream(settings: Settings, key: str, *, connect=None, seconds: float = 20.0) -> dict[str, Any]:
     import json
     import time
 

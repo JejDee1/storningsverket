@@ -401,6 +401,12 @@
       window.STVAlt.syncFromC2();
     }
   });
+  // DELAD: follow C2 while it animates (zoom presets, H, pan keys), not only at the end.
+  let syncRaf = 0;
+  map.on("move", () => {
+    if (state.view !== "split" || syncRaf || !window.STVAlt || window.STVAlt.isSyncing()) return;
+    syncRaf = requestAnimationFrame(() => { syncRaf = 0; if (!window.STVAlt.isSyncing()) window.STVAlt.syncFromC2(); });
+  });
 
   function bearing(lat1, lon1, lat2, lon2) {
     const r1 = (lat1 * Math.PI) / 180, r2 = (lat2 * Math.PI) / 180;
@@ -593,6 +599,7 @@
     setText("st-upd", "UPD " + (feed.last_update ? feed.last_update.slice(11, 19) : "--:--:--"));
     setText("st-ac", "AC " + (st.counts?.aircraft || 0));
     setText("st-vs", "VS " + (st.counts?.vessels || 0));
+    paintAisSources(st.ais || {});
     setText("st-deg", "DEG " + (st.counts?.degraded || 0));
     setClass("st-deg", (st.counts?.degraded || 0) > 0 ? "warn" : "");
     const xs = st.crosscheck?.agreement;
@@ -1121,6 +1128,31 @@
     if (sec.querySelector('[data-rx="kind"]').value === "av") resLine(res, null, `Välj typ av ${TERMS.sensorLc} och tryck SPARA ${TERMS.sensors}.`);
     else resLine(res, null, `Ny ${TERMS.sensorPlaceLc} ifylld – tryck SPARA ${TERMS.sensors}.`);
   }
+  // Per-source AIS state: status bar (AIS …) and the list at the top of INSTÄLLNINGAR.
+  const AIS_ABBR = { digitraffic: "DT", kystverket: "KV", aisstream: "AS", barentswatch: "BW", aishub: "AH", egen: "EGEN" };
+  const AIS_STATE_TXT = { ok: "LEVERERAR", warn: "ANSLUTEN", bad: "FEL", off: "AV" };
+  function paintAisSources(ais) {
+    const src = ais.sources || [];
+    if (!src.length) return;
+    const live = src.filter((x) => x.state === "ok" || x.state === "warn");
+    const txt = ais.hint && /^Bara Östersjön/.test(ais.hint) ? "AIS BARA ÖSTERSJÖN" : "AIS " + ((src.some((x) => x.state === "ok") ? src.filter((x) => x.state === "ok") : live).map((x) => AIS_ABBR[x.id] || x.id).join("+") || "--");
+    setText("st-ais", txt);
+    setClass("st-ais", ais.hint ? "warn" : live.length ? "ok" : "bad");
+    const el = document.getElementById("st-ais");
+    if (el) el.title = src.map((x) => `${x.label}: ${AIS_STATE_TXT[x.state]}${x.n != null ? " · " + x.n + " fartyg" : ""}${x.detail ? " · " + x.detail : ""} (${x.area})`).join("\n") + (ais.hint ? "\n\n" + ais.hint : "") + "\n\nKlicka för INSTÄLLNINGAR (O).";
+    const list = document.getElementById("ais-src-list");
+    if (list) {
+      const html = src.map((x) => `<div class="ais-src ${x.state}"><b>${escapeHtml(x.label)}</b><span class="st">${AIS_STATE_TXT[x.state]}${x.n != null ? " · " + x.n + " FARTYG" : ""}</span><span class="ar">${escapeHtml(x.area)}${x.detail ? " – " + escapeHtml(x.detail) : ""}</span></div>`).join("");
+      if (list.innerHTML !== html) list.innerHTML = html;
+    }
+    setText("ais-hint", ais.hint || "");
+  }
+  (() => {
+    const el = document.getElementById("st-ais");
+    if (!el) return;
+    el.addEventListener("click", () => openSettings());
+    el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); openSettings(); } });
+  })();
   async function openSettings(focus, prefill) {
     if (!setDlg) return;
     closeCtxMenu();
@@ -1182,7 +1214,7 @@
     const res = sec.querySelector(".set-res");
     try {
       if (act === "test") {
-        resLine(res, null, "TESTAR …");
+        resLine(res, null, src === "aisstream" ? "TESTAR … aisstream.io kan ta upp till en minut att svara" : "TESTAR …");
         const j = await postJson("/api/settings/test-key", { source: src, values: keyValues(sec) });
         resLine(res, !!j.ok, j.detail || (j.ok ? "OK" : "Misslyckades"));
       } else if (act === "save") {

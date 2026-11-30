@@ -140,6 +140,8 @@ wineserver -w
 
 EXE="$REPO_ROOT/dist/StorningsverketPejl/StorningsverketPejl.exe"
 [[ -f "$EXE" ]] || die "PyInstaller finished but $EXE is missing"
+# pip's direct_url.json records the local build folder path; it is not needed at runtime.
+find "$REPO_ROOT/dist/StorningsverketPejl" -path '*.dist-info/direct_url.json' -delete
 file "$EXE" | grep -qi 'PE32' || die "Built file is not a Windows PE executable: $(file "$EXE")"
 echo "Onedir exe: $EXE"
 file "$EXE"

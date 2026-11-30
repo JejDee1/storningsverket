@@ -1,11 +1,12 @@
-"""Headless UI regression for Störningsverket (v0.3.1).
+"""Headless UI regression for Störningsverket (v0.3.2).
 
 Opens the dashboard in all three views (C2, RUTNÄT, DELAD) and
   * clicks every REGLAGE button (data-act), and
   * presses every keyboard shortcut,
 asserting no JavaScript errors and the expected state after each action
 (view, layer on/off, zoom, pan, dialogs, help, trend, playback, owner filter,
-ring centre, exports downloaded). Prints one line per check and a summary;
+ring centre, exports downloaded) and, in DELAD, that both maps share centre and ground
+scale after every action. Prints one line per check and a summary;
 exit code 1 on any failure.
 
     STV_URL=http://127.0.0.1:8766/ python scripts/regression_ui.py
@@ -29,7 +30,15 @@ SNAP = """() => {
   const S = window.STV, st = S.state, m = S.map, alt = window.STVAlt && STVAlt.getMap();
   const vis = (id) => { const e = document.getElementById(id); return !!e && !e.classList.contains('hidden') && getComputedStyle(e).display !== 'none'; };
   const c = m.getCenter(), ac = alt ? alt.getCenter() : null;
-  return { view: st.view, layers: JSON.stringify(st.layers), zoom: +m.getZoom().toFixed(3), center: [+c.lng.toFixed(4), +c.lat.toFixed(4)],
+  let scale = null;
+  if (alt && st.view === 'split') {
+    const r = m.getContainer().getBoundingClientRect();
+    const a1 = m.unproject([r.width / 2 - 50, r.height / 2]), a2 = m.unproject([r.width / 2 + 50, r.height / 2]);
+    const s1 = alt.getSize(), b1 = alt.containerPointToLatLng([s1.x / 2 - 50, s1.y / 2]), b2 = alt.containerPointToLatLng([s1.x / 2 + 50, s1.y / 2]);
+    const mC2 = a1.distanceTo(a2), mAlt = alt.distance(b1, b2);
+    scale = +(mAlt / mC2).toFixed(4);
+  }
+  return { view: st.view, scale, layers: JSON.stringify(st.layers), zoom: +m.getZoom().toFixed(3), center: [+c.lng.toFixed(4), +c.lat.toFixed(4)],
     alt: ac ? [+ac.lng.toFixed(4), +ac.lat.toFixed(4), alt.getZoom()] : null,
     help: !!st.help, controls: !!st.controls, trend: !!st.trend, pb: !!st.playback.active, playing: !!st.playback.playing,
     speed: st.playback.speed, idx: st.playback.idx, nframes: st.playback.frames.length,
@@ -165,6 +174,13 @@ async def do(pg, run: Run, errs: list, view: str, how: str, act: str, fire) -> N
         good, d = expect(act, a, b)
         run.check(good, f"{view} {how} {act}", d)
     run.check(len(errs) == n_err, f"{view} {how} {act} JS-fel", "; ".join(map(str, errs[n_err:])))
+    if b["view"] == "split" and b["alt"]:
+        await pg.wait_for_timeout(400)
+        b = await pg.evaluate(SNAP)
+        same_c = abs(b["alt"][0] - b["center"][0]) < 0.01 and abs(b["alt"][1] - b["center"][1]) < 0.01
+        same_s = b["scale"] is not None and abs(b["scale"] - 1) < 0.02
+        run.check(same_c and same_s, f"{view} {how} {act} DELAD-synk",
+                  f"c2={b['center']} rutnät={b['alt'][:2]} skala rutnät/c2={b['scale']} zoom c2={b['zoom']} rutnät={b['alt'][2]}")
     t1 = time.time()
     await undo(pg, act, b)
     if act.startswith("view-"):

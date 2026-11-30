@@ -115,6 +115,7 @@
       <span id="st-upd">UPD --</span>
       <span id="st-ac">AC 0</span>
       <span id="st-vs">VS 0</span>
+      <span id="st-ais" class="st-click" role="button" tabindex="0" title="AIS-källor – klicka för INSTÄLLNINGAR">AIS --</span>
       <span id="st-deg">DEG 0</span>
       <span id="st-xs" title="Korsvalidering adsb.fi / adsb.lol: överens / jämförda i senaste hämtningen">XS --</span>
       <span id="st-heat" title="Sannolikhetskarta för störkällan: yta för 50 % och 90 % av sannolikheten">SANNOLIKHET --</span>
@@ -267,6 +268,9 @@
         <button type="button" class="help-close" id="set-close" aria-label="Stäng">Esc</button>
       </div>
       <div class="set-body">
+        <h2>AIS-KÄLLOR <em>(läge just nu)</em></h2>
+        <div class="ais-src-list" id="ais-src-list" aria-live="polite"></div>
+        <p class="ais-hint" id="ais-hint"></p>
         <h2>AIS-NYCKLAR</h2>
         <p class="set-note">Nycklar sparas bara på den här datorn (<code id="set-keys-file">keys.json</code>), krypterade för din Windows-användare. De visas aldrig igen och skrivs aldrig i loggar. Gäller direkt, utan omstart. Miljövariabeln <code>AISSTREAM_API_KEY</code> fungerar fortfarande.</p>
         <section class="set-src" data-src="aisstream">

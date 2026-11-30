@@ -59,8 +59,16 @@ def ingest_ais_once(settings: Settings) -> dict[str, Any]:
         except Exception as exc:  # noqa: BLE001
             errors.append(f"digitraffic: {exc}")
     if ais.kystverket:
+        from storningsverket.ais.kystverket import get_collector as kv_collector
+
+        kv = kv_collector()
         try:
-            rows = fetch_kystverket(settings)
+            if kv is not None:  # the app keeps a live connection (see ais/kystverket.py)
+                rows = kv.snapshot()
+                if not rows and kv.last_error:
+                    errors.append(f"kystverket: {kv.last_error}")
+            else:  # CLI `stv ingest-ais --once`: short sample
+                rows = fetch_kystverket(settings)
             batches.append(rows)
             used.append(f"kystverket:{len(rows)}")
         except Exception as exc:  # noqa: BLE001

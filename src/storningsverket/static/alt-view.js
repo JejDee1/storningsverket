@@ -25,6 +25,9 @@
   let lastAircraft = [];
   let lastGrid = null;
   let syncing = false;
+  // Same ground scale in DELAD: MapLibre uses 512 px tiles, Leaflet 256 px, so
+  // Leaflet zoom = MapLibre zoom + 1. Leaflet zooms fractionally (zoomSnap 0) to match exactly.
+  const Z_OFF = 1;
   let ready = false;
 
   // Same vector silhouettes and colours as C2 (acicons.js), as inline SVG: crisp at any zoom / DPI.
@@ -86,6 +89,9 @@
       worldCopyJump: true,
       zoomControl: false,
       attributionControl: false,
+      zoomSnap: 0,
+      zoomDelta: 0.5,
+      wheelPxPerZoomLevel: 120,
     }).setView([57.7, 12.4], 8);
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 18,
@@ -109,9 +115,11 @@
       if (!stv || !stv.map || syncing) return;
       if (stv.state.view === "c2") return;
       syncing = true;
-      const c = altMap.getCenter();
-      stv.map.jumpTo({ center: [c.lng, c.lat], zoom: altMap.getZoom() });
-      syncing = false;
+      try {
+        const c = altMap.getCenter();
+        stv.map.stop();
+        stv.map.jumpTo({ center: [c.lng, c.lat], zoom: altMap.getZoom() - Z_OFF });
+      } finally { syncing = false; }
     });
     // Right-click / long-press: same ANGE PEJLPLATS / ANGE SENSORPLATS menu as in C2.
     altMap.on("contextmenu", (e) => {
@@ -137,10 +145,10 @@
     const stv = window.STV;
     if (!stv || !stv.map || !altMap || syncing) return;
     syncing = true;
-    const c = stv.map.getCenter();
-    altMap.setView([c.lat, c.lng], stv.map.getZoom(), { animate: false });
-    syncing = false;
-    resize();
+    try {
+      const c = stv.map.getCenter();
+      altMap.setView([c.lat, c.lng], stv.map.getZoom() + Z_OFF, { animate: false });
+    } finally { syncing = false; }
   }
 
   function renderAircraft(list) {

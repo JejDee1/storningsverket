@@ -12,6 +12,7 @@ from fastapi import Body, FastAPI, Query, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
+from storningsverket import __version__
 from storningsverket.adsb.ingest import ingest_once
 from storningsverket.alerts import build_alerts, recent_spoof_events  # noqa: F401 — re-exported
 from storningsverket.api.gnss_cells import register_gnss_routes
@@ -71,6 +72,72 @@ def _aisstream_status(settings: Settings) -> dict[str, Any]:
     return {"configured": bool(resolve_key(settings)), "connected": False, "n_vessels": 0, "bbox": bbox(settings), "error": None}
 
 
+def _ais_sources(settings: Settings, ais_run: dict[str, Any] | None) -> dict[str, Any]:
+    """Per-source AIS state for the status bar and INSTÄLLNINGAR (never any key)."""
+    import re as _re
+
+    from storningsverket.ais.aisstream import resolve_key
+    from storningsverket.ais.keyed import aishub_configured, barentswatch_configured
+    from storningsverket.ais.kystverket import get_collector as kv_collector
+
+    counts = {m.group(1): int(m.group(2)) for m in _re.finditer(r"([a-z]+):(\d+)", (ais_run or {}).get("source") or "")}
+    errs = {}
+    for part in ((ais_run or {}).get("error") or "").split("; "):
+        name, _, msg = part.partition(": ")
+        if msg:
+            errs[name.strip()] = msg.strip()
+    ais = settings.ais
+    out: list[dict[str, Any]] = []
+
+    def add(sid: str, label: str, area: str, *, enabled: bool, n: int | None, detail: str = "", state: str | None = None) -> None:
+        if state is None:
+            state = "off" if not enabled else ("ok" if (n or 0) > 0 else "bad")
+        out.append({"id": sid, "label": label, "area": area, "state": state, "n": n, "detail": detail})
+
+    add("digitraffic", "Digitraffic", "Östersjön, Bottniska viken, Finska viken", enabled=bool(ais.digitraffic),
+        n=counts.get("digitraffic"), detail=errs.get("digitraffic", "") if ais.digitraffic else "avstängd i config.yaml")
+    kv = kv_collector()
+    if ais.kystverket:
+        st = kv.status() if kv is not None else {}
+        n = st.get("n_vessels", counts.get("kystverket"))
+        if kv is not None and st.get("connected") and not n:
+            add("kystverket", "Kystverket", "Norges kust till Barents hav, Skagerrak, Nordsjön vid Norge", enabled=True, n=0,
+                detail="ansluten, tar emot …", state="warn")
+        else:
+            add("kystverket", "Kystverket", "Norges kust till Barents hav, Skagerrak, Nordsjön vid Norge", enabled=True, n=n,
+                detail=(st.get("error") or errs.get("kystverket") or ""))
+    else:
+        add("kystverket", "Kystverket", "Norges kust", enabled=False, n=None, detail="avstängd i config.yaml")
+    a_st = _aisstream_status(settings)
+    if not resolve_key(settings):
+        add("aisstream", "aisstream.io", "hela regionen: västkusten, Kattegatt, Danmark, Nordsjön, Norge", enabled=False, n=None,
+            detail="ingen nyckel – lägg in en gratis nyckel under INSTÄLLNINGAR (O)", state="off")
+    elif a_st.get("connecting") and not a_st.get("n_vessels"):
+        add("aisstream", "aisstream.io", "hela regionen", enabled=True, n=0, state="warn",
+            detail=f"ansluter (försök {a_st.get('attempts') or 1}) – aisstream svarar långsamt, upp till en minut"
+            + (f"; senast: {a_st['error']}" if a_st.get("error") else ""))
+    elif a_st.get("connected") and not a_st.get("n_vessels"):
+        add("aisstream", "aisstream.io", "hela regionen", enabled=True, n=0, detail="ansluten, tar emot …", state="warn")
+    else:
+        add("aisstream", "aisstream.io", "hela regionen", enabled=True, n=a_st.get("n_vessels"),
+            detail=a_st.get("error") or ("" if a_st.get("connected") else "ansluter …"))
+    for sid, label, conf in (("barentswatch", "BarentsWatch", barentswatch_configured(settings)), ("aishub", "AISHub", aishub_configured(settings))):
+        add(sid, label, "Norge" if sid == "barentswatch" else "delade stationer", enabled=conf, n=counts.get(sid) if conf else None,
+            detail=errs.get(sid, "") if conf else "ingen nyckel", state=None if conf else "off")
+    if counts.get("egen") is not None:
+        e_err = errs.get("egen mottagare", "")
+        add("egen", "Egen sensor", "egen antenn", enabled=True, n=counts.get("egen"),
+            detail=e_err or ("" if counts.get("egen") else "inga fartyg hörda ännu"),
+            state=None if (e_err or counts.get("egen")) else "warn")
+    live = {x["id"] for x in out if x["state"] in ("ok", "warn")}
+    hint = ""
+    if not live & {"aisstream", "kystverket", "barentswatch", "aishub"}:
+        hint = "Bara Östersjön: Kystverket (Norge) nås inte och ingen aisstream-nyckel finns. Lägg in en gratis nyckel under INSTÄLLNINGAR (O)."
+    elif "aisstream" not in live and not (live & {"barentswatch", "aishub"}):
+        hint = "Västkusten, Kattegatt, Danmark och Nordsjön kräver en gratis aisstream-nyckel (INSTÄLLNINGAR, O)."
+    return {"sources": out, "hint": hint}
+
+
 def cross_source_term(aircraft: list[dict[str, Any]]) -> dict[str, Any]:
     from storningsverket.adsb.crosscheck import cross_source_term as _t
 
@@ -121,7 +188,7 @@ def _receiver_status() -> dict[str, Any] | None:
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     settings.resolved_data_dir.mkdir(parents=True, exist_ok=True)
-    app = FastAPI(title="Störningsverket", version="0.3.1")
+    app = FastAPI(title="Störningsverket", version=__version__)
     app.state.settings = settings
     app.state.ingest_lock = threading.Lock()
     app.state.last_ingest_error: str | None = None
@@ -176,6 +243,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 interval = max(30, int(settings.ais.poll_seconds))
                 try:
                     ingest_ais_once(settings)
+                    # the streaming sources (Kystverket, aisstream) fill up during the first
+                    # minute; one early extra round puts them on the map sooner
+                    if not stop_event.wait(25):
+                        ingest_ais_once(settings)
                 except Exception as exc:  # noqa: BLE001
                     app.state.last_ais_error = str(exc)
                 while not stop_event.wait(interval):
@@ -190,6 +261,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
             # Free west-coast AIS from aisstream.io (only when a key is configured).
             app.state.aisstream = start_collector(settings)
+            # Keyless Norway (Kystverket): one long-lived TCP connection.
+            from storningsverket.ais.kystverket import start_collector as start_kystverket
+
+            app.state.kystverket = start_kystverket(settings)
             ais_thread = threading.Thread(target=ais_runner, name="stv-ais-ingest", daemon=True)
             app.state.ais_thread = ais_thread
             ais_thread.start()
@@ -206,6 +281,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         from storningsverket.ais.aisstream import stop_collector
 
         stop_collector()
+        from storningsverket.ais.kystverket import stop_collector as stop_kystverket
+
+        stop_kystverket()
         from storningsverket.receivers.manager import stop_manager
 
         stop_manager()
@@ -395,6 +473,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "n_vessels": (ais_run or {}).get("n_vessels", 0),
                 "error": getattr(app.state, "last_ais_error", None) or (ais_run or {}).get("error"),
                 "aisstream": _aisstream_status(settings),
+                **_ais_sources(settings, ais_run),
             },
             "receivers": _receiver_status(),
             "crosscheck": cross_source_term(aircraft) | {"agreement": _xs_agreement(aircraft)},
