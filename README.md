@@ -6,9 +6,25 @@ Lokal, öppen plattform för att upptäcka GNSS-störning utifrån **gratis** AD
 
 Allt är avsett att köras på **en vanlig Windows-PC** (t.ex. i Fotskäl), med SQLite på disk och en dashboard på [http://127.0.0.1:8000](http://127.0.0.1:8000). Ingen molntjänst, ingen Raspberry Pi, ingen radiohårdvara och inga betal-API:er krävs.
 
+## Ladda ner
+
+Du behöver **inte** installera Python eller Inno Setup. Hämta den färdiga Windows-versionen från [senaste utgåvan](https://github.com/JejDee1/storningsverket/releases/latest):
+
+1. Ladda ner **StorningsverketPejl-Setup-0.1.0.exe**.
+2. Dubbelklicka på filen. Om Windows SmartScreen varnar: välj *Mer information* och sedan *Kör ändå*.
+3. Installera (ingen administratör behövs). Starta **Störningsverket – Pejl m/26** från Start-menyn.
+4. Instrumentpanelen öppnas på [http://127.0.0.1:8000](http://127.0.0.1:8000).
+5. Konfiguration, databas och loggar ligger i `%LOCALAPPDATA%\Storningsverket`.
+
+Som alternativ finns den portabla zip-filen **StorningsverketPejl-portable-0.1.0.zip**. Packa upp hela mappen och dubbelklicka på `StorningsverketPejl.exe` — exe-filen fungerar inte ensam utan katalogen `_internal`.
+
+Utvecklare som vill bygga från källkod: se [docs/windows-installer.md](docs/windows-installer.md).
+
 The English description follows the Swedish sections below.
 
 ## Krav
+
+Om du kör den färdiga `.exe`-filen från [utgåvan](https://github.com/JejDee1/storningsverket/releases/latest) behövs ingen Python-installation. För körning från källkod:
 
 - Windows 10/11 (eller Linux/macOS). Python **3.11+** från [python.org](https://www.python.org/downloads/) — kryssa i *Add python.exe to PATH* vid installationen.
 - Nätverk utåt för att hämta ADS-B: `adsb.fi` open data som primärkälla (1 req/s, ingen nyckel), med reserv `adsb.lol` (håll under ~500 anrop/dygn) och `airplanes.live`. Valfri anonym OpenSky som komplement. Flightradar24 används inte.

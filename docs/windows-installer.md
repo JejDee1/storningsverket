@@ -1,5 +1,19 @@
 # Windows-installation — Störningsverket – Pejl m/26
 
+## Ladda ner (rekommenderat)
+
+Du behöver **inte** Python eller Inno Setup på datorn i Fotskäl. Hämta en färdig build från [senaste utgåvan](https://github.com/JejDee1/storningsverket/releases/latest):
+
+1. Ladda ner **StorningsverketPejl-Setup-0.1.0.exe**.
+2. Dubbelklicka. Om SmartScreen varnar: *Mer information* och sedan *Kör ändå* (filen är osignerad, se nedan).
+3. Installera för din användare — administratörslösenord behövs inte.
+4. Starta **Störningsverket – Pejl m/26**. Instrumentpanelen öppnas på [http://127.0.0.1:8000](http://127.0.0.1:8000).
+5. Konfiguration, SQLite och loggar: `%LOCALAPPDATA%\Storningsverket`.
+
+Portabelt alternativ: **StorningsverketPejl-portable-0.1.0.zip**. Packa upp hela mappen och kör `StorningsverketPejl.exe`.
+
+Resten av det här dokumentet beskriver hur *utvecklare* bygger installern själva, antingen på Windows eller med Wine på Linux.
+
 Allt körs lokalt på din Windows-dator. Ingen molntjänst, ingen hårdvara och inga betal-API:er krävs. Det här dokumentet beskriver hur du bygger en installerbar `.exe`, vad som följer med, och var filerna hamnar efter installationen.
 
 Målet är en **per-användare-installation** som inte kräver administratörsrättigheter. Startmenyn får en genväg, skrivbordsgenväg är valfri, och avinstallationsprogrammet följer med.
@@ -172,9 +186,28 @@ PyInstaller korskompilerar inte. Windows-installern måste byggas på en Windows
 
 Filen [`docs/github-actions-windows-build.yml`](github-actions-windows-build.yml) är en färdig arbetsflödesmall. Lägg den som `.github/workflows/windows-build.yml` när GitHub-tokenet har `workflow`-behörighet. Mallen bygger på `windows-latest`, installerar Inno Setup via Chocolatey och laddar upp Setup-`.exe` som artefakt.
 
+
+## Bygga på Linux med Wine
+
+Utvecklare utan en Windows-dator kan bygga samma officiella Windows-Python + Inno Setup-kedja under Wine 10 (gratis):
+
+```bash
+# Förutsättningar: wine, wine64, wine32:i386, curl, zip (Debian/Ubuntu).
+./scripts/build-exe-wine.sh
+```
+
+Skriptet installerar tyst officiell Windows Python 3.12 och Inno Setup 6 i ett eget Wine-prefix och skriver:
+
+- `dist/StorningsverketPejl/StorningsverketPejl.exe` (onedir)
+- `dist/StorningsverketPejl-Setup-<version>.exe`
+- `dist/StorningsverketPejl-portable-<version>.zip`
+
+Detta är *inte* något slutanvändaren behöver köra.
+
 ## Relaterade filer i repot
 
-- `scripts/build-exe.ps1` — byggscriptet
+- `scripts/build-exe.ps1` — byggscriptet för Windows (kräver Python och ev. Inno Setup på byggdatorn)
+- `scripts/build-exe-wine.sh` — samma Windows-binärer, byggda under Wine på Linux
 - `packaging/launcher.py` — startpunkt som förbereder användarkatalog, startar servern och öppnar webbläsaren
 - `packaging/storningsverket.spec` — PyInstaller-specifikation (onedir)
 - `packaging/installer.iss` — Inno Setup-skript (per användare, ingen admin)

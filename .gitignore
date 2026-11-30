@@ -23,3 +23,7 @@ Thumbs.db
 .DS_Store
 
 config.yaml
+
+# Wine / Windows packaging (local prefix and downloaded official installers)
+.wine-build/
+.cache-winbuild/
