@@ -465,6 +465,43 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         body = geojson_to_kml(fc, name="Storningsverket")
         return Response(content=body, media_type="application/vnd.google-earth.kml+xml")
 
+
+    @app.get("/api/confidence")
+    def api_confidence() -> dict[str, Any]:
+        from storningsverket.infer.confidence import score_confidence
+        from storningsverket.infer.ew import classify_ew
+        from storningsverket.infer.quiet import load_hex_history, quiet_status
+        from storningsverket.notam.correlate import correlate
+
+        conn = connect(settings.db_path)
+        try:
+            aircraft = latest_observations(conn)
+            hexes = latest_hexes(conn)
+            locs = latest_localizations(conn)
+            notams = list_notams(conn)
+            history = load_hex_history(conn, hours=168.0)
+        finally:
+            conn.close()
+        horizon = next((x for x in locs if "horizon" in str(x.get("method") or "")), None)
+        nls = next((x for x in locs if "nls" in str(x.get("method") or "")), None)
+        quiet = quiet_status(history)
+        ew = classify_ew(aircraft)
+        hits = correlate(notams, hexes)
+        result = score_confidence(
+            n_degraded=sum(1 for a in aircraft if a.get("degraded")),
+            n_red_hex=sum(1 for h in hexes if h.get("band") == "red"),
+            n_yellow_hex=sum(1 for h in hexes if h.get("band") == "yellow"),
+            horizon=horizon,
+            nls=nls,
+            n_notam_hits=len(hits),
+            ew_confidence=float(ew.get("confidence") or 0.0),
+            quiet_24h=bool(quiet.get("quiet_24h")),
+            hours_since_alert=quiet.get("hours_since_alert"),
+        )
+        result["ew_label"] = ew.get("label")
+        result["quiet"] = quiet
+        return result
+
     register_gnss_routes(app, settings)
 
 
