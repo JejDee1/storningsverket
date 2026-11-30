@@ -13,6 +13,8 @@
     vessels: [],
     selectedId: null,
     help: false,
+    trend: false,
+    trendData: null,
     lastStatus: null,
     cursor: null,
     alertsSig: "",
@@ -509,6 +511,55 @@
     selectById(ids[i], { pan: true, detail: true });
   }
 
+
+  function toggleTrend() {
+    state.trend = !state.trend;
+    document.getElementById("trend-panel").classList.toggle("hidden", !state.trend);
+    if (state.trend) loadTrends();
+  }
+  async function loadTrends() {
+    try {
+      const data = await (await fetch("/api/trends?hours=24")).json();
+      state.trendData = data;
+      drawTrends();
+    } catch (err) {
+      setText("trend-legend", "Kunde inte hämta trend: " + err);
+    }
+  }
+  function drawTrends() {
+    const data = state.trendData;
+    const canvas = document.getElementById("trend-chart");
+    if (!data || !canvas) return;
+    const ctx = canvas.getContext("2d");
+    const w = canvas.width, h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+    const series = data.hex_series || [];
+    setText("trend-meta", "Hex-historik " + data.hours + " h, " + series.length + " buckor. T stänger.");
+    if (series.length < 2) {
+      setText("trend-legend", "För få buckor i fönstret. Kör ingest över tid for att fylla serien.");
+      return;
+    }
+    const ys = series.map((s) => Number(s.pct_bad) || 0);
+    const maxY = Math.max(10, ...ys);
+    ctx.strokeStyle = "#3a4a40";
+    ctx.lineWidth = 1;
+    [2, 10].forEach((th) => {
+      const y = h - 16 - ((th / maxY) * (h - 32));
+      ctx.beginPath(); ctx.moveTo(24, y); ctx.lineTo(w - 8, y); ctx.stroke();
+    });
+    ctx.strokeStyle = "#f5a623";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ys.forEach((v, i) => {
+      const x = 24 + (i / (ys.length - 1)) * (w - 36);
+      const y = h - 16 - ((v / maxY) * (h - 32));
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+    const last = series[series.length - 1];
+    setText("trend-legend", "Senaste pct_bad " + Number(last.pct_bad).toFixed(1) + " %; röda hex " + (last.n_red || 0) + ", gula " + (last.n_yellow || 0));
+  }
+
   function toggleHelp() {
     state.help = !state.help;
     document.getElementById("help").classList.toggle("hidden", !state.help);
@@ -533,8 +584,10 @@
     if (e.target && ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName)) return;
     const k = e.key;
     if (k === "?" || (k === "/" && e.shiftKey)) { e.preventDefault(); toggleHelp(); return; }
+    if (k === "t" || k === "T") { e.preventDefault(); toggleTrend(); return; }
     if (k === "Escape") {
       if (state.help) { toggleHelp(); return; }
+      if (state.trend) { toggleTrend(); return; }
       state.selectedId = null;
       showDetail(null);
       renderAlerts();

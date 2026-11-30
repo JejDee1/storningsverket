@@ -1,0 +1,63 @@
+﻿#define MyAppName "Störningsverket – Pejl m/26"
+#ifndef MyAppVersion
+#define MyAppVersion "0.1.0"
+#endif
+#define MyAppPublisher "JejDee1"
+#define MyAppURL "https://github.com/JejDee1/storningsverket"
+#define MyAppExeName "StorningsverketPejl.exe"
+
+; Per-user installer. No administrator rights required.
+; Compiled by scripts/build-exe.ps1 when Inno Setup 6 is installed.
+; Output filename uses OutputBaseFilename and MyAppVersion (see below).
+
+[Setup]
+AppId={{A7C3E91F-4B2D-4E8A-9C15-8F6D2B1A0E47}
+AppName={#MyAppName}
+AppVersion={#MyAppVersion}
+AppVerName={#MyAppName} {#MyAppVersion}
+AppPublisher={#MyAppPublisher}
+AppPublisherURL={#MyAppURL}
+AppSupportURL={#MyAppURL}
+AppUpdatesURL={#MyAppURL}
+DefaultDirName={localappdata}\Programs\Storningsverket
+DefaultGroupName={#MyAppName}
+DisableProgramGroupPage=yes
+PrivilegesRequired=lowest
+; Allow a user who *is* an admin to still install just for themselves.
+PrivilegesRequiredOverridesAllowed=dialog
+OutputDir=..\dist
+OutputBaseFilename=StorningsverketPejl-Setup-{#MyAppVersion}
+Compression=lzma2
+SolidCompression=yes
+WizardStyle=modern
+UninstallDisplayIcon={app}\{#MyAppExeName}
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+LicenseFile=..\LICENSE
+SetupLogging=yes
+DisableWelcomePage=no
+UsePreviousAppDir=yes
+CloseApplications=no
+RestartIfNeededByRun=no
+
+[Languages]
+Name: "swedish"; MessagesFile: "compiler:Languages\Swedish.isl"
+Name: "english"; MessagesFile: "compiler:Default.isl"
+
+[Tasks]
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+
+[Files]
+; Onedir output from PyInstaller (exe + _internal).
+Source: "..\dist\StorningsverketPejl\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+[Icons]
+Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; Comment: "Öppna Pejl m/26-instrumentpanelen"
+Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; Tasks: desktopicon; Comment: "Öppna Pejl m/26-instrumentpanelen"
+
+[Run]
+Filename: "{app}\{#MyAppExeName}"; Description: "Starta {#MyAppName}"; Flags: nowait postinstall skipifsilent
+
+[UninstallDelete]
+; Do not remove %LOCALAPPDATA%\Storningsverket (config, SQLite, logs).
+; The user may want to keep history after uninstall.

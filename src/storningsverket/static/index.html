@@ -104,6 +104,15 @@
     </footer>
   </div>
 
+  <div id="trend-panel" class="help hidden" role="dialog" aria-label="Trend">
+    <div class="help-card">
+      <h1>TREND</h1>
+      <p class="note" id="trend-meta">Hex-aggregering över tid (GPSJAM-formel). T stänger.</p>
+      <canvas id="trend-chart" width="640" height="160" style="width:100%;height:160px;background:#0a1210;border:1px solid var(--line);"></canvas>
+      <div id="trend-legend" class="note"></div>
+    </div>
+  </div>
+
   <div id="help" class="help hidden" role="dialog" aria-label="Tangentbord">
     <div class="help-card">
       <h1>TANGENTBORD</h1>
@@ -123,6 +132,7 @@
         <tr><td>G</td><td>Lager: rutnät / svepline</td></tr>
         <tr><td>L</td><td>Lager: larmmarkörer</td></tr>
         <tr><td>I</td><td>Hämta en ny ADS-B-snapshot nu</td></tr>
+        <tr><td>T</td><td>Visa / dölj trend (hex-historik)</td></tr>
         <tr><td>?</td><td>Visa / dölj denna hjälp</td></tr>
       </table>
       <p class="note">Ingen officiell Försvarsmakts-symbolik. Civil lokal övervakning. C2 är H3-hex och avståndsringar; RUTNÄT är den gpsjam-/Arvidsson-modell som portats från ara-klone. DELAD visar båda, med synkad mitt och zoom.</p>

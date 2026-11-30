@@ -297,3 +297,42 @@ def latest_localizations(conn: sqlite3.Connection, limit: int = 20) -> list[dict
         (limit,),
     ).fetchall()
     return [dict(r) for r in rows]
+
+
+
+def hex_trends(conn: sqlite3.Connection, *, hours: float = 24.0) -> list[dict[str, Any]]:
+    """Aggregate hex_stats across the map for each time bucket in the window."""
+    from datetime import datetime, timedelta, timezone
+    cutoff = (datetime.now(timezone.utc) - timedelta(hours=float(hours))).strftime("%Y-%m-%dT%H:%M:%SZ")
+    rows = conn.execute(
+        """
+        SELECT bucket_start,
+               SUM(n_good) AS n_good,
+               SUM(n_bad) AS n_bad,
+               SUM(n_unknown) AS n_unknown,
+               SUM(CASE WHEN band = 'red' THEN 1 ELSE 0 END) AS n_red,
+               SUM(CASE WHEN band = 'yellow' THEN 1 ELSE 0 END) AS n_yellow,
+               SUM(CASE WHEN band = 'green' THEN 1 ELSE 0 END) AS n_green
+        FROM hex_stats
+        WHERE bucket_start >= ?
+        GROUP BY bucket_start
+        ORDER BY bucket_start
+        """,
+        (cutoff,),
+    ).fetchall()
+    out = []
+    for r in rows:
+        d = dict(r)
+        good = d["n_good"] or 0
+        bad = d["n_bad"] or 0
+        d["pct_bad"] = (100.0 * max(0, bad - 1) / (good + bad)) if (good + bad) else 0.0
+        out.append(d)
+    return out
+
+
+def ingest_history(conn: sqlite3.Connection, *, limit: int = 48) -> list[dict[str, Any]]:
+    rows = conn.execute(
+        "SELECT ts, source, n_aircraft, n_degraded, n_excluded, ok FROM ingest_runs ORDER BY id DESC LIMIT ?",
+        (limit,),
+    ).fetchall()
+    return [dict(r) for r in rows]

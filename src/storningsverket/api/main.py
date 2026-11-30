@@ -18,6 +18,8 @@ from storningsverket.config import Settings, load_settings
 from storningsverket.db import (
     connect,
     latest_ais_run,
+    hex_trends,
+    ingest_history,
     latest_hexes,
     latest_observations,
     latest_run,
@@ -376,6 +378,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         result["n_aircraft"] = len(aircraft)
         result["n_vessels"] = len(vessels)
         return result
+
+
+    @app.get("/api/trends")
+    def api_trends(hours: float = Query(default=24.0, ge=1.0, le=168.0)) -> dict[str, Any]:
+        conn = connect(settings.db_path)
+        try:
+            series = hex_trends(conn, hours=hours)
+            runs = ingest_history(conn, limit=96)
+        finally:
+            conn.close()
+        return {"hours": hours, "hex_series": series, "ingest_runs": runs}
 
     register_gnss_routes(app, settings)
 

@@ -1,0 +1,65 @@
+# Mall för GitHub Actions. Kan inte checkas in under .github/workflows/
+# förrän tokenet har "workflow"-behörighet. När det är klart, kopiera den här
+# filen till .github/workflows/windows-build.yml och pusha.
+#
+# Bygger onedir-appen och (om Chocolatey kan installera Inno Setup) Setup-.exe
+# på windows-latest, och laddar upp installern som artefakt.
+
+name: Windows installer
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["main"]
+    paths:
+      - "src/**"
+      - "packaging/**"
+      - "scripts/build-exe.ps1"
+      - "pyproject.toml"
+      - "config.example.yaml"
+      - "docs/github-actions-windows-build.yml"
+  pull_request:
+    paths:
+      - "src/**"
+      - "packaging/**"
+      - "scripts/build-exe.ps1"
+      - "pyproject.toml"
+      - "config.example.yaml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Inno Setup 6
+        run: choco install innosetup --no-progress --yes
+        continue-on-error: true
+
+      - name: Build onedir app and installer
+        shell: pwsh
+        run: .\scripts\build-exe.ps1
+
+      - name: Upload Setup installer
+        uses: actions/upload-artifact@v4
+        if: hashFiles('dist/StorningsverketPejl-Setup-*.exe') != ''
+        with:
+          name: StorningsverketPejl-Setup
+          path: dist/StorningsverketPejl-Setup-*.exe
+          if-no-files-found: error
+
+      - name: Upload onedir fallback
+        uses: actions/upload-artifact@v4
+        with:
+          name: StorningsverketPejl-onedir
+          path: dist/StorningsverketPejl/**
+          if-no-files-found: error
