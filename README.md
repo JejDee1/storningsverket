@@ -78,9 +78,21 @@ Docker (`Dockerfile`, `docker-compose.yml`) finns som **valfritt** alternativ, i
 
 ## Dashboard (kort)
 
-Mörk C2-/radar-yta, tangentbordsstyrd. `1`–`5` zoomar 5/20/50/100/200 km runt hempositionen. Pilar och `W`/`S`/`D` panorera, `H` hem, `Tab` bladlar larm, `Enter` detalj, `Esc` tillbaka. `?` eller knappen `?` intill vyväxlaren öppnar hjälprutan. Statusraden visar feedhälsa, senaste uppdatering, luftfartyg (`AC`), fartyg (`VS`) och larmantal. Larmnivåer: **P1** (röd hex), **P2** (gul hex), **P3** (enskilt luftfartyg) — utan blink.
+Mörk C2-/radar-yta, tangentbordsstyrd. `1`–`5` zoomar 5/20/50/100/200 km runt hempositionen. Pilar och `W`/`S`/`D` panorera, `H` hem, `Tab` bladlar larm, `Enter` detalj, `Esc` tillbaka. `?` eller knappen `?` intill vyväxlaren öppnar hjälprutan. **Utan tangentbord:** knappen **REGLAGE** intill vyväxlaren (eller tangenten `B`) öppnar en flyttbar knappanel med *alla* tangentbordsfunktioner — se nedan. Statusraden visar feedhälsa, senaste uppdatering, luftfartyg (`AC`), fartyg (`VS`) och larmantal. Larmnivåer: **P1** (röd hex), **P2** (gul hex), **P3** (enskilt luftfartyg) — utan blink.
 
 **Vyväxling:** en segmenterad kontroll i mitten av topplisten (C2 / RUTNÄT / DELAD) och tangenten `V` stegar mellan lägena. C2 är den militärinspirerade radarytan (ringar, H3-hex, NIC-flaggade luftfartyg). RUTNÄT är den alternativa Leaflet-vyn portad från ara-klone (Arvidssons / gpsjam-modell: rektangulärt rutnät, flygplanssilhuetter, tidsfönster). DELAD visar båda sida vid sida med synkad mitt och zoom. `F` växlar AIS-fartygslagret i C2-vyn.
+
+**REGLAGE (knappanel, v0.2.1):** ett eget flytande fönster med stora knappar för allt som annars görs med tangentbordet, så att mus eller pekskärm räcker:
+
+- **VY** — C2, RUTNÄT, DELAD, VÄXLA VY (`V`)
+- **ZOOM** — 5/20/50/100/200 KM (`1`–`5`), ZOOMA IN (`+`), ZOOMA UT (`-`), HEM (`H`)
+- **PANORERA** — UPP, VÄNSTER, HÖGER, NER (pilar, `W`/`S`/`D`)
+- **LAGER** — LUFTFARTYG (`A`), FARTYG (AIS) (`F`), H3-HEX (`X`), RINGAR (`R`), SVEP / RUTNÄT (`G`), LARMMARKÖRER (`L`), SPOOFING (`P`), SANNOLIKHET (`K`), RÄKNA OM (`Shift+K`)
+- **LARM OCH MÅL** — FÖREGÅENDE (`Shift+Tab`), NÄSTA (`Tab`), DETALJ (`Enter`), STÄNG (`Esc`)
+- **UPPSPELNING** — HISTORIK (`Y`), SPELA/PAUSA (mellanslag), HAST 1×/10×/60× (`M`), FÖRSTA (`Home`), -10 STEG (`[`), -1 STEG (`,`), +1 STEG (`.`), +10 STEG (`]`), SISTA (`End`)
+- **DATA** — HÄMTA NU (`I`), TREND (`T`), GEOJSON (`E`), KML (`Shift+E`), HJÄLP (`?`)
+
+Knapparna och tangenterna anropar samma funktioner, så av/på-lägen (lager, vy, zoomförval, uppspelning, trend, hjälp) visas alltid lika oavsett väg. Uppspelningsknapparna är gråa tills HISTORIK är på. Dra i rubriken för att flytta panelen; den håller sig inom fönstret och kommer ihåg både läge och om den var öppen (webbläsarens `localStorage`).
 
 ### Nytt i v0.2 (bortom ARA)
 

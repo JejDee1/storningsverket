@@ -13,6 +13,8 @@
     vessels: [],
     selectedId: null,
     help: false,
+    controls: false,
+    controlsPos: null,
     trend: false,
     trendData: null,
     lastStatus: null,
@@ -414,6 +416,7 @@
     paintClock(now);
     paintCursor();
     if (state.lastStatus) paintStatus(state.lastStatus);
+    paintControls();
   }
 
   async function loadHeatmap(recompute) {
@@ -696,8 +699,127 @@
     }
   }
 
+  /* ---- Actions: one registry shared by the keyboard and the REGLAGE panel ---- */
+  function zoomPreset(n) {
+    const presets = state.config?.zoom_presets_km || PRESETS;
+    const km = presets[n - 1];
+    if (km) setRange(km, { jump: false });
+  }
+  function toggleLayer(name) {
+    state.layers[name] = !state.layers[name];
+    applyLayerVisibility();
+  }
+  function toggleHeat() {
+    state.layers.heat = !state.layers.heat;
+    applyLayerVisibility();
+    if (state.layers.heat) loadHeatmap(false);
+  }
+  function recomputeHeat() {
+    state.layers.heat = true;
+    applyLayerVisibility();
+    loadHeatmap(true);
+  }
+  function escapeAction() {
+    if (state.trend) { toggleTrend(); return; }
+    state.selectedId = null;
+    showDetail(null);
+    renderAlerts();
+  }
+  function openDetail() {
+    if (state.selectedId) selectById(state.selectedId, { pan: true, detail: true });
+    else cycle(1);
+  }
+  const PAN_PX = 80;
+  const ACTIONS = {
+    "zoom-1": () => zoomPreset(1),
+    "zoom-2": () => zoomPreset(2),
+    "zoom-3": () => zoomPreset(3),
+    "zoom-4": () => zoomPreset(4),
+    "zoom-5": () => zoomPreset(5),
+    "zoom-in": () => map.zoomTo(map.getZoom() + 0.4),
+    "zoom-out": () => map.zoomTo(map.getZoom() - 0.4),
+    "home": () => setRange(state.zoomKm, { jump: false }),
+    "pan-left": () => map.panBy([-PAN_PX, 0]),
+    "pan-right": () => map.panBy([PAN_PX, 0]),
+    "pan-up": () => map.panBy([0, -PAN_PX]),
+    "pan-down": () => map.panBy([0, PAN_PX]),
+    "view-c2": () => setView("c2"),
+    "view-alt": () => setView("alt"),
+    "view-split": () => setView("split"),
+    "view-cycle": () => cycleView(),
+    "layer-aircraft": () => toggleLayer("aircraft"),
+    "layer-vessels": () => toggleLayer("vessels"),
+    "layer-hex": () => toggleLayer("hex"),
+    "layer-rings": () => toggleLayer("rings"),
+    "layer-grid": () => toggleLayer("grid"),
+    "layer-alerts": () => toggleLayer("alerts"),
+    "layer-spoof": () => toggleLayer("spoof"),
+    "layer-heat": () => toggleHeat(),
+    "heat-recompute": () => recomputeHeat(),
+    "alert-next": () => cycle(1),
+    "alert-prev": () => cycle(-1),
+    "alert-detail": () => openDetail(),
+    "alert-close": () => escapeAction(),
+    "pb-toggle": () => setPlayback(!state.playback.active),
+    "pb-play": () => togglePlay(),
+    "pb-back1": () => stepPlayback(-1),
+    "pb-fwd1": () => stepPlayback(1),
+    "pb-back10": () => stepPlayback(-10),
+    "pb-fwd10": () => stepPlayback(10),
+    "pb-first": () => stepPlayback(-1e9),
+    "pb-last": () => stepPlayback(1e9),
+    "pb-speed": () => cycleSpeed(),
+    "ingest": () => { if (!state.playback.active) ingestNow(); },
+    "trend": () => toggleTrend(),
+    "export-geojson": () => exportNow(false),
+    "export-kml": () => exportNow(true),
+    "help": () => toggleHelp(),
+    "controls": () => setControlsOpen(!state.controls),
+  };
+  const PB_ONLY = new Set(["pb-play", "pb-back1", "pb-fwd1", "pb-back10", "pb-fwd10", "pb-first", "pb-last", "pb-speed"]);
+  function runAction(id) {
+    const fn = ACTIONS[id];
+    if (!fn) return false;
+    if (PB_ONLY.has(id) && !state.playback.active) return false;
+    fn();
+    return true;
+  }
+
+  /* Keyboard map -> action id. Shift variants are resolved in keyAction(). */
+  const KEYMAP = {
+    "1": "zoom-1", "2": "zoom-2", "3": "zoom-3", "4": "zoom-4", "5": "zoom-5",
+    "+": "zoom-in", "=": "zoom-in", "-": "zoom-out", "_": "zoom-out",
+    "h": "home",
+    "ArrowLeft": "pan-left", "ArrowRight": "pan-right", "d": "pan-right",
+    "ArrowUp": "pan-up", "w": "pan-up", "ArrowDown": "pan-down", "s": "pan-down",
+    "v": "view-cycle",
+    "a": "layer-aircraft", "f": "layer-vessels", "x": "layer-hex", "r": "layer-rings",
+    "g": "layer-grid", "l": "layer-alerts", "p": "layer-spoof", "k": "layer-heat",
+    "Enter": "alert-detail", "Escape": "alert-close", "Tab": "alert-next",
+    "y": "pb-toggle", "t": "trend", "e": "export-geojson", "i": "ingest", "b": "controls", "?": "help",
+  };
+  const PB_KEYMAP = {
+    " ": "pb-play", "Spacebar": "pb-play", ",": "pb-back1", ".": "pb-fwd1", "[": "pb-back10", "]": "pb-fwd10",
+    "Home": "pb-first", "End": "pb-last", "m": "pb-speed",
+  };
+  function keyAction(e) {
+    const raw = e.key;
+    const k = raw.length === 1 ? raw.toLowerCase() : raw;
+    if (raw === "?" || (raw === "/" && e.shiftKey)) return "help";
+    if (k === "k" && e.shiftKey) return "heat-recompute";
+    if (k === "e" && e.shiftKey) return "export-kml";
+    if (k === "Tab" && e.shiftKey) return "alert-prev";
+    if (state.playback.active) {
+      if (PB_KEYMAP[k]) return PB_KEYMAP[k];
+      if (k === "i") return null; // no live ingest while reviewing history
+    }
+    return KEYMAP[k] || null;
+  }
+  const NO_PREVENT = new Set(["zoom-1", "zoom-2", "zoom-3", "zoom-4", "zoom-5", "zoom-in", "zoom-out", "home", "alert-detail", "alert-close"]);
+
   window.addEventListener("keydown", (e) => {
     if (e.target && ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName) && e.target.type !== "range" && !state.help) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key;
     if (state.help) {
       if (k === "Tab") {
@@ -716,64 +838,152 @@
       }
       return;
     }
-    if (k === "?" || (k === "/" && e.shiftKey)) { e.preventDefault(); toggleHelp(); return; }
-    if (k === "t" || k === "T") { e.preventDefault(); toggleTrend(); return; }
-    if (k === "y" || k === "Y") { e.preventDefault(); setPlayback(!state.playback.active); return; }
-    if (state.playback.active) {
-      if (k === " " || k === "Spacebar") { e.preventDefault(); togglePlay(); return; }
-      if (k === ",") { e.preventDefault(); stepPlayback(-1); return; }
-      if (k === ".") { e.preventDefault(); stepPlayback(1); return; }
-      if (k === "[") { e.preventDefault(); stepPlayback(-10); return; }
-      if (k === "]") { e.preventDefault(); stepPlayback(10); return; }
-      if (k === "Home") { e.preventDefault(); stepPlayback(-1e9); return; }
-      if (k === "End") { e.preventDefault(); stepPlayback(1e9); return; }
-      if (k === "m" || k === "M") { e.preventDefault(); cycleSpeed(); return; }
-      if (k === "i" || k === "I") { return; } // no live ingest while reviewing history
-    }
-    if (k === "e" || k === "E") { e.preventDefault(); exportNow(!!e.shiftKey); return; }
-    if (k === "Escape") {
-      if (state.trend) { toggleTrend(); return; }
-      state.selectedId = null;
-      showDetail(null);
-      renderAlerts();
-      return;
-    }
-    if (k >= "1" && k <= "5") {
-      const presets = state.config?.zoom_presets_km || PRESETS;
-      const km = presets[Number(k) - 1];
-      if (km) setRange(km, { jump: false });
-      return;
-    }
-    const pan = 80;
-    if (k === "ArrowLeft") { map.panBy([-pan, 0]); e.preventDefault(); return; }
-    if (k === "ArrowRight" || k === "d" || k === "D") { map.panBy([pan, 0]); e.preventDefault(); return; }
-    if (k === "ArrowUp" || k === "w" || k === "W") { map.panBy([0, -pan]); e.preventDefault(); return; }
-    if (k === "ArrowDown" || k === "s" || k === "S") { map.panBy([0, pan]); e.preventDefault(); return; }
-    if (k === "h" || k === "H") { setRange(state.zoomKm, { jump: false }); return; }
-    if (k === "+" || k === "=") { map.zoomTo(map.getZoom() + 0.4); return; }
-    if (k === "-" || k === "_") { map.zoomTo(map.getZoom() - 0.4); return; }
-    if (k === "Tab") { e.preventDefault(); cycle(e.shiftKey ? -1 : 1); return; }
-    if (k === "Enter") {
-      if (state.selectedId) selectById(state.selectedId, { pan: true, detail: true });
-      else cycle(1);
-      return;
-    }
-    if (k === "a" || k === "A") { state.layers.aircraft = !state.layers.aircraft; applyLayerVisibility(); return; }
-    if (k === "f" || k === "F") { state.layers.vessels = !state.layers.vessels; applyLayerVisibility(); return; }
-    if (k === "v" || k === "V") { cycleView(); return; }
-    if (k === "x" || k === "X") { state.layers.hex = !state.layers.hex; applyLayerVisibility(); return; }
-    if (k === "r" || k === "R") { state.layers.rings = !state.layers.rings; applyLayerVisibility(); return; }
-    if (k === "g" || k === "G") { state.layers.grid = !state.layers.grid; applyLayerVisibility(); return; }
-    if (k === "l" || k === "L") { state.layers.alerts = !state.layers.alerts; applyLayerVisibility(); return; }
-    if (k === "k" || k === "K") {
-      if (e.shiftKey) { state.layers.heat = true; applyLayerVisibility(); loadHeatmap(true); return; }
-      state.layers.heat = !state.layers.heat; applyLayerVisibility();
-      if (state.layers.heat) loadHeatmap(false);
-      return;
-    }
-    if (k === "p" || k === "P") { state.layers.spoof = !state.layers.spoof; applyLayerVisibility(); return; }
-    if (k === "i" || k === "I") { ingestNow(); }
+    // A focused on-screen button handles its own Space/Enter (native click), never both.
+    if ((k === " " || k === "Enter") && e.target && e.target.tagName === "BUTTON") return;
+    const id = keyAction(e);
+    if (!id) return;
+    if (!NO_PREVENT.has(id)) e.preventDefault();
+    runAction(id);
   });
+
+  /* ---- REGLAGE: floating on-screen control panel (same actions as the keyboard) ---- */
+  const CTL_OPEN_KEY = "stv.reglage.open";
+  const CTL_POS_KEY = "stv.reglage.pos";
+  function lsGet(key) { try { return window.localStorage.getItem(key); } catch (_) { return null; } }
+  function lsSet(key, val) { try { window.localStorage.setItem(key, val); } catch (_) { /* private mode */ } }
+  const ctlEl = document.getElementById("reglage");
+  const ctlBtn = document.getElementById("reglage-btn");
+  function clampControls(x, y) {
+    if (!ctlEl) return { x, y };
+    const w = ctlEl.offsetWidth || 320, h = ctlEl.offsetHeight || 200;
+    const maxX = Math.max(0, window.innerWidth - w), maxY = Math.max(0, window.innerHeight - h);
+    return { x: Math.round(Math.min(Math.max(0, x), maxX)), y: Math.round(Math.min(Math.max(0, y), maxY)) };
+  }
+  function placeControls(x, y, save) {
+    if (!ctlEl) return;
+    const p = clampControls(x, y);
+    ctlEl.style.left = p.x + "px";
+    ctlEl.style.top = p.y + "px";
+    state.controlsPos = p;
+    if (save) lsSet(CTL_POS_KEY, JSON.stringify(p));
+  }
+  function setControlsOpen(open) {
+    state.controls = !!open;
+    if (ctlEl) {
+      ctlEl.classList.toggle("hidden", !state.controls);
+      ctlEl.setAttribute("aria-hidden", state.controls ? "false" : "true");
+    }
+    if (ctlBtn) {
+      ctlBtn.setAttribute("aria-expanded", state.controls ? "true" : "false");
+      ctlBtn.classList.toggle("active", state.controls);
+    }
+    lsSet(CTL_OPEN_KEY, state.controls ? "1" : "0");
+    if (state.controls) {
+      let p = state.controlsPos;
+      if (!p) {
+        try { p = JSON.parse(lsGet(CTL_POS_KEY) || "null"); } catch (_) { p = null; }
+      }
+      if (!p || typeof p.x !== "number" || typeof p.y !== "number") {
+        p = { x: window.innerWidth - (ctlEl ? ctlEl.offsetWidth : 340) - 316, y: 56 };
+      }
+      placeControls(p.x, p.y, false);
+      paintControls();
+    }
+  }
+  /* Active / disabled state, painted on the shared tick; only changed attributes are touched. */
+  function controlActive(id) {
+    const L = state.layers, pb = state.playback;
+    switch (id) {
+      case "zoom-1": case "zoom-2": case "zoom-3": case "zoom-4": case "zoom-5": {
+        const presets = state.config?.zoom_presets_km || PRESETS;
+        return presets[Number(id.slice(5)) - 1] === state.zoomKm;
+      }
+      case "view-c2": return state.view === "c2";
+      case "view-alt": return state.view === "alt";
+      case "view-split": return state.view === "split";
+      case "layer-aircraft": return L.aircraft;
+      case "layer-vessels": return L.vessels;
+      case "layer-hex": return L.hex;
+      case "layer-rings": return L.rings;
+      case "layer-grid": return L.grid;
+      case "layer-alerts": return L.alerts;
+      case "layer-spoof": return L.spoof;
+      case "layer-heat": return L.heat;
+      case "pb-toggle": return pb.active;
+      case "pb-play": return pb.active && pb.playing;
+      case "trend": return state.trend;
+      case "help": return state.help;
+      case "alert-detail": return !!state.selectedId;
+      default: return null; // momentary button
+    }
+  }
+  function controlDisabled(id) {
+    if (PB_ONLY.has(id)) return !state.playback.active;
+    if (id === "ingest") return state.playback.active;
+    return false;
+  }
+  function paintControls() {
+    if (!ctlEl || !state.controls) return;
+    ctlEl.querySelectorAll("button[data-act]").forEach((btn) => {
+      const id = btn.dataset.act;
+      const on = controlActive(id);
+      if (on !== null) {
+        const want = on ? "true" : "false";
+        if (btn.getAttribute("aria-pressed") !== want) btn.setAttribute("aria-pressed", want);
+        if (btn.classList.contains("on") !== !!on) btn.classList.toggle("on", !!on);
+      }
+      const dis = controlDisabled(id);
+      if (btn.disabled !== dis) btn.disabled = dis;
+    });
+    setText("ctl-play-label", state.playback.playing ? "PAUSA" : "SPELA");
+    setText("ctl-speed-label", "HAST " + state.playback.speed + "×");
+  }
+  if (ctlEl) {
+    ctlEl.addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-act]");
+      if (!btn || btn.disabled) return;
+      runAction(btn.dataset.act);
+      paintControls();
+    });
+    // Mouse clicks must not steal focus from the map/keyboard flow.
+    ctlEl.addEventListener("mousedown", (e) => {
+      if (e.target.closest("button")) e.preventDefault();
+    });
+    const handle = document.getElementById("reglage-head");
+    let drag = null;
+    if (handle) {
+      handle.addEventListener("pointerdown", (e) => {
+        if (e.target.closest("button")) return;
+        const r = ctlEl.getBoundingClientRect();
+        drag = { id: e.pointerId, dx: e.clientX - r.left, dy: e.clientY - r.top };
+        handle.setPointerCapture(e.pointerId);
+        ctlEl.classList.add("dragging");
+        e.preventDefault();
+      });
+      handle.addEventListener("pointermove", (e) => {
+        if (!drag || e.pointerId !== drag.id) return;
+        placeControls(e.clientX - drag.dx, e.clientY - drag.dy, false);
+      });
+      const end = (e) => {
+        if (!drag || e.pointerId !== drag.id) return;
+        drag = null;
+        ctlEl.classList.remove("dragging");
+        if (state.controlsPos) lsSet(CTL_POS_KEY, JSON.stringify(state.controlsPos));
+      };
+      handle.addEventListener("pointerup", end);
+      handle.addEventListener("pointercancel", end);
+    }
+    window.addEventListener("resize", () => {
+      if (state.controls && state.controlsPos) placeControls(state.controlsPos.x, state.controlsPos.y, true);
+    });
+  }
+  if (ctlBtn) ctlBtn.addEventListener("click", () => setControlsOpen(!state.controls));
+  // Top-bar buttons: a mouse click must not leave focus on the button, otherwise a later
+  // Space/Enter would re-trigger it instead of reaching the keyboard map.
+  document.querySelectorAll(".hud-tools button").forEach((btn) => {
+    btn.addEventListener("mousedown", (e) => e.preventDefault());
+  });
+  setControlsOpen(lsGet(CTL_OPEN_KEY) === "1");
 
   /* ---- Playback: historical frames from SQLite on the shared tick ---- */
   const tsMs = (ts) => Date.parse(ts);
@@ -937,6 +1147,6 @@
     if (window.STVAlt) window.STVAlt.resize();
   });
 
-  window.STV = { VIEWS, VIEW_LABEL, map, state, home, setView, cycleView, setRange };
+  window.STV = { VIEWS, VIEW_LABEL, map, state, home, setView, cycleView, setRange, ACTIONS, runAction, setControlsOpen };
   window.dispatchEvent(new Event("stv:ready"));
 })();

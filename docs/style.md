@@ -43,6 +43,7 @@ Kartstil: egen MapLibre-stil mot OpenFreeMap vektorkakor (`https://tiles.openfre
 - **Måldata-panel:** nyckel/värde i monovidd, MGRS, bäring och avstånd från hem.
 - **Statusrad (alltid synlig):** feedhälsa, senaste uppdatering, antal luftfartyg, degraderade, larm, aktiva lager.
 - **Hörnavläsningar:** pekarens lat/lon + MGRS (nedre vänster); hem, bäring, avstånd (nedre höger).
+- **REGLAGE (knappanel):** knappen `REGLAGE` står mellan vyväxlaren och `?` (tangent `B`). Den öppnar ett flytande, flyttbart fönster (cyan ram, samma typsnitt, ingen animation) med grupperade knappar för varje tangentbordsfunktion. Varje knapp har svensk etikett och tangenten som liten grå markering under. Av/på-knappar får cyan text, mörkgrön bakgrund och en cyan kantlinje till vänster när de är aktiva; läget målas på den gemensamma 100 ms-ticken och bara ändrade attribut skrivs, så inget flimrar. Klickytor är minst 40 px höga och fungerar med pekskärm. Läge och öppet/stängt sparas i `localStorage`. Panelen ligger under hjälpmodalen (z-index 15 mot 20).
 - **Hjälpöverlägg:** en `?`-knapp direkt till höger om vyväxlaren (aria-label *Hjälp*, tangentbordsfokuserbar). Öppnar samma modal som tangenten `?`. Esc stänger, fokus fångas i rutan. Samma typografi, cyan ram. Innehåller tangentbordstabell och avsnittet *Så fungerar Störningsverket*.
 
 ## Layout

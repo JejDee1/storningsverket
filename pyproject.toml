@@ -19,7 +19,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0"]
+dev = ["pytest>=8.0", "fonttools>=4.40"]
 
 [project.scripts]
 storningsverket = "storningsverket.cli:main"
