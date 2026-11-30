@@ -1,0 +1,196 @@
+"""Load YAML configuration with safe defaults. Paths use pathlib only."""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+DEFAULT_HOME_LAT = 57.70
+DEFAULT_HOME_LON = 12.40
+ZOOM_PRESETS_KM = (5, 20, 50, 100, 200)
+
+
+def _project_root() -> Path:
+    return Path(__file__).resolve().parents[2]
+
+
+@dataclass
+class Region:
+    lat: float = DEFAULT_HOME_LAT
+    lon: float = DEFAULT_HOME_LON
+    radius_nm: float = 250.0
+
+
+@dataclass
+class Home:
+    name: str = "Fotskal"
+    lat: float = DEFAULT_HOME_LAT
+    lon: float = DEFAULT_HOME_LON
+
+
+@dataclass
+class AdsbConfig:
+    sources: list[str] = field(default_factory=lambda: ["airplanes.live", "adsb.lol"])
+    poll_seconds: int = 60
+    readsb_url: str = ""
+    user_agent: str = "ara-clone/0.1 (+https://github.com/JejDee1/ara-clone)"
+
+
+@dataclass
+class FlaggingConfig:
+    nic_threshold: int = 7
+    nacp_threshold: int = 8
+    exclude_mlat: bool = True
+    exclude_tisb: bool = True
+
+
+@dataclass
+class AggregationConfig:
+    h3_resolution: int = 5
+    bucket_seconds: int = 900
+    min_sample_count: int = 5
+    yellow_pct: float = 2.0
+    red_pct: float = 10.0
+
+
+@dataclass
+class Settings:
+    data_dir: Path = field(default_factory=lambda: Path("data"))
+    database: Path = field(default_factory=lambda: Path("data") / "ara.sqlite")
+    host: str = "127.0.0.1"
+    port: int = 8000
+    region: Region = field(default_factory=Region)
+    home: Home = field(default_factory=Home)
+    zoom_presets_km: tuple[int, ...] = ZOOM_PRESETS_KM
+    adsb: AdsbConfig = field(default_factory=AdsbConfig)
+    flagging: FlaggingConfig = field(default_factory=FlaggingConfig)
+    aggregation: AggregationConfig = field(default_factory=AggregationConfig)
+    config_path: Path | None = None
+
+    @property
+    def db_path(self) -> Path:
+        return self.database if self.database.is_absolute() else Path.cwd() / self.database
+
+    @property
+    def resolved_data_dir(self) -> Path:
+        return self.data_dir if self.data_dir.is_absolute() else Path.cwd() / self.data_dir
+
+    def pid_path(self) -> Path:
+        return self.resolved_data_dir / "ara-clone.pid"
+
+    def public_dict(self) -> dict[str, Any]:
+        return {
+            "host": self.host,
+            "port": self.port,
+            "home": {"name": self.home.name, "lat": self.home.lat, "lon": self.home.lon},
+            "region": {
+                "lat": self.region.lat,
+                "lon": self.region.lon,
+                "radius_nm": self.region.radius_nm,
+            },
+            "zoom_presets_km": list(self.zoom_presets_km),
+            "aggregation": {
+                "h3_resolution": self.aggregation.h3_resolution,
+                "bucket_seconds": self.aggregation.bucket_seconds,
+                "min_sample_count": self.aggregation.min_sample_count,
+                "yellow_pct": self.aggregation.yellow_pct,
+                "red_pct": self.aggregation.red_pct,
+            },
+            "flagging": {
+                "nic_threshold": self.flagging.nic_threshold,
+                "nacp_threshold": self.flagging.nacp_threshold,
+            },
+            "adsb": {
+                "sources": list(self.adsb.sources),
+                "poll_seconds": self.adsb.poll_seconds,
+                "has_readsb": bool(self.adsb.readsb_url),
+            },
+        }
+
+
+def _as_path(value: Any, default: Path) -> Path:
+    if value is None or value == "":
+        return default
+    return Path(str(value))
+
+
+def find_config_path(explicit: str | Path | None = None) -> Path | None:
+    if explicit:
+        path = Path(explicit)
+        return path if path.is_file() else None
+    env = os.environ.get("ARA_CLONE_CONFIG")
+    if env:
+        path = Path(env)
+        return path if path.is_file() else None
+    cwd = Path.cwd() / "config.yaml"
+    if cwd.is_file():
+        return cwd
+    bundled = _project_root() / "config.yaml"
+    if bundled.is_file():
+        return bundled
+    example = Path.cwd() / "config.example.yaml"
+    if example.is_file():
+        return example
+    bundled_example = _project_root() / "config.example.yaml"
+    return bundled_example if bundled_example.is_file() else None
+
+
+def load_settings(explicit: str | Path | None = None) -> Settings:
+    path = find_config_path(explicit)
+    raw: dict[str, Any] = {}
+    if path is not None:
+        raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    settings = Settings()
+    settings.config_path = path
+    if "data_dir" in raw:
+        settings.data_dir = _as_path(raw["data_dir"], settings.data_dir)
+    if "database" in raw:
+        settings.database = _as_path(raw["database"], settings.database)
+    settings.host = str(raw.get("host", settings.host))
+    settings.port = int(raw.get("port", settings.port))
+    region = raw.get("region") or {}
+    settings.region = Region(
+        lat=float(region.get("lat", DEFAULT_HOME_LAT)),
+        lon=float(region.get("lon", DEFAULT_HOME_LON)),
+        radius_nm=float(region.get("radius_nm", 250.0)),
+    )
+    home = raw.get("home") or {}
+    settings.home = Home(
+        name=str(home.get("name", "Fotskal")),
+        lat=float(home.get("lat", settings.region.lat)),
+        lon=float(home.get("lon", settings.region.lon)),
+    )
+    if raw.get("zoom_presets_km"):
+        settings.zoom_presets_km = tuple(int(x) for x in raw["zoom_presets_km"])
+    adsb = raw.get("adsb") or {}
+    settings.adsb = AdsbConfig(
+        sources=list(adsb.get("sources") or ["airplanes.live", "adsb.lol"]),
+        poll_seconds=int(adsb.get("poll_seconds", 60)),
+        readsb_url=str(adsb.get("readsb_url") or ""),
+        user_agent=str(adsb.get("user_agent") or AdsbConfig.user_agent),
+    )
+    flag = raw.get("flagging") or {}
+    settings.flagging = FlaggingConfig(
+        nic_threshold=int(flag.get("nic_threshold", 7)),
+        nacp_threshold=int(flag.get("nacp_threshold", 8)),
+        exclude_mlat=bool(flag.get("exclude_mlat", True)),
+        exclude_tisb=bool(flag.get("exclude_tisb", True)),
+    )
+    agg = raw.get("aggregation") or {}
+    settings.aggregation = AggregationConfig(
+        h3_resolution=int(agg.get("h3_resolution", 5)),
+        bucket_seconds=int(agg.get("bucket_seconds", 900)),
+        min_sample_count=int(agg.get("min_sample_count", 5)),
+        yellow_pct=float(agg.get("yellow_pct", 2.0)),
+        red_pct=float(agg.get("red_pct", 10.0)),
+    )
+    env_data = os.environ.get("ARA_CLONE_DATA_DIR")
+    if env_data:
+        settings.data_dir = Path(env_data)
+        if "database" not in raw:
+            settings.database = settings.data_dir / "ara.sqlite"
+    return settings

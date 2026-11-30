@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ara-clone"
+version = "0.1.0"
+description = "Local GNSS interference detection from free ADS-B and AIS data (ARA-inspired)"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "JejDee1" }]
+dependencies = [
+  "httpx>=0.27",
+  "h3>=4.1",
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.32",
+  "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+ara-clone = "ara_clone.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+ara_clone = ["static/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+pythonpath = ["src"]

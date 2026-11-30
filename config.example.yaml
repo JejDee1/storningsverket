@@ -1,0 +1,51 @@
+# Copy to config.yaml (same folder as this file) or set ARA_CLONE_CONFIG.
+# All paths are relative to the working directory unless absolute.
+
+data_dir: data
+database: data/ara.sqlite
+
+# Dashboard / API bind. Default is local-only.
+host: 127.0.0.1
+port: 8000
+
+# Southern Scandinavia / Baltic coverage from a Windows PC in Fotskäl.
+# airplanes.live allows at most 250 nautical miles per request.
+# Map home / range-ring centre (Fotskäl, Västergötland).
+home:
+  name: Fotskal
+  lat: 57.70
+  lon: 12.40
+
+zoom_presets_km: [5, 20, 50, 100, 200]
+
+# Southern Scandinavia / Baltic coverage. airplanes.live allows at most 250 nm.
+region:
+  lat: 57.70
+  lon: 12.40
+  radius_nm: 250
+
+adsb:
+  # Try airplanes.live first (1 req/s). If blocked, fall back to adsb.lol
+  # (same v2 JSON schema; tighter daily quota — default poll is therefore 60s).
+  sources:
+    - airplanes.live
+    - adsb.lol
+  poll_seconds: 60
+  # Optional local readsb/tar1090, e.g. http://127.0.0.1:8080/data/aircraft.json
+  # or a filesystem path to aircraft.json. Leave empty to disable.
+  readsb_url: ""
+  user_agent: "ara-clone/0.1 (+https://github.com/JejDee1/ara-clone)"
+
+flagging:
+  nic_threshold: 7          # degraded if NIC < 7 (14 CFR 91.227 / NIC Rc < 0.2 NM)
+  nacp_threshold: 8         # also flag if NACp is present and < 8
+  exclude_mlat: true
+  exclude_tisb: true
+
+aggregation:
+  h3_resolution: 5          # ~8.5 km edge; GPSJAM uses 4 for global daily maps
+  bucket_seconds: 900       # 15-minute live buckets
+  min_sample_count: 5
+  # GPSJAM-style bands on percent_bad = 100 * max(0, n_bad - 1) / (n_good + n_bad)
+  yellow_pct: 2.0
+  red_pct: 10.0

@@ -1,0 +1,115 @@
+"""Command-line entry: ingest, serve, stop. Works on Windows and POSIX."""
+
+from __future__ import annotations
+
+import argparse
+import os
+import signal
+import sys
+from pathlib import Path
+
+from ara_clone import __version__
+from ara_clone.config import load_settings
+
+
+def _pid_running(pid: int) -> bool:
+    if pid <= 0:
+        return False
+    try:
+        os.kill(pid, 0)
+    except OSError:
+        return False
+    return True
+
+
+def _write_pid(path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(str(os.getpid()), encoding="utf-8")
+
+
+def cmd_ingest(args: argparse.Namespace) -> int:
+    settings = load_settings(args.config)
+    settings.resolved_data_dir.mkdir(parents=True, exist_ok=True)
+    from ara_clone.adsb.ingest import ingest_loop
+
+    ingest_loop(settings, once=args.once)
+    return 0
+
+
+def cmd_serve(args: argparse.Namespace) -> int:
+    settings = load_settings(args.config)
+    settings.resolved_data_dir.mkdir(parents=True, exist_ok=True)
+    host = args.host or settings.host
+    port = args.port or settings.port
+    if not args.no_pid:
+        _write_pid(settings.pid_path())
+    try:
+        import uvicorn
+
+        uvicorn.run(
+            "ara_clone.api.main:create_app",
+            factory=True,
+            host=host,
+            port=port,
+            log_level="info",
+        )
+    finally:
+        pid_path = settings.pid_path()
+        if pid_path.is_file():
+            try:
+                if pid_path.read_text(encoding="utf-8").strip() == str(os.getpid()):
+                    pid_path.unlink()
+            except OSError:
+                pass
+    return 0
+
+
+def cmd_stop(args: argparse.Namespace) -> int:
+    settings = load_settings(args.config)
+    pid_path = settings.pid_path()
+    if not pid_path.is_file():
+        print("No pid file; is the server running?", file=sys.stderr)
+        return 1
+    try:
+        pid = int(pid_path.read_text(encoding="utf-8").strip())
+    except ValueError:
+        print("Invalid pid file", file=sys.stderr)
+        return 1
+    if not _pid_running(pid):
+        pid_path.unlink(missing_ok=True)
+        print("Process already stopped")
+        return 0
+    sig = getattr(signal, "SIGTERM", signal.SIGINT)
+    os.kill(pid, sig)
+    print(f"Sent stop signal to pid {pid}")
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="ara-clone",
+        description="Local GNSS interference detection (ADS-B). Runs on a Windows or Linux PC.",
+    )
+    parser.add_argument("--config", help="Path to config.yaml")
+    parser.add_argument("--version", action="version", version=f"ara-clone {__version__}")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    ingest = sub.add_parser("ingest-adsb", help="Poll free ADS-B sources into SQLite")
+    ingest.add_argument("--once", action="store_true", help="Fetch one snapshot and exit")
+    ingest.set_defaults(func=cmd_ingest)
+
+    serve = sub.add_parser("serve", help="Start the local dashboard (ingest loop + API)")
+    serve.add_argument("--host", help="Bind host (default 127.0.0.1)")
+    serve.add_argument("--port", type=int, help="Bind port (default 8000)")
+    serve.add_argument("--no-pid", action="store_true", help="Do not write a pid file")
+    serve.set_defaults(func=cmd_serve)
+
+    stop = sub.add_parser("stop", help="Stop a background serve process started with the pid file")
+    stop.set_defaults(func=cmd_stop)
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    return int(args.func(args) or 0)

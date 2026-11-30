@@ -1,0 +1,10 @@
+# Optional. Native Python on Windows is the supported deployment.
+services:
+  ara-clone:
+    build: .
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/app/data
+      - ./config.yaml:/app/config.yaml:ro
+    restart: unless-stopped
