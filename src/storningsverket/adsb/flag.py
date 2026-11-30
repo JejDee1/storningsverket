@@ -30,7 +30,17 @@ def is_tisb(obs: dict[str, Any]) -> bool:
     return bool(tisb) and any(field in ("lat", "lon") for field in tisb)
 
 
-def flag_observation(obs: dict[str, Any], cfg: FlaggingConfig) -> dict[str, Any]:
+def flag_observation(
+    obs: dict[str, Any],
+    cfg: FlaggingConfig,
+    baseline: tuple[str, int] | None = None,
+) -> dict[str, Any]:
+    """Flag NIC/NACp degradation.
+
+    ``baseline`` is an optional learned ``(basis, floor)`` for this airframe
+    (see adsb/baseline.py). With a mature baseline the NIC limit becomes
+    ``min(cfg.nic_threshold, floor)``; without one the fixed threshold is used.
+    """
     out = dict(obs)
     reason = None
     if cfg.exclude_mlat and is_mlat(obs):
@@ -46,7 +56,16 @@ def flag_observation(obs: dict[str, Any], cfg: FlaggingConfig) -> dict[str, Any]
     nic = out.get("nic")
     nacp = out.get("nac_p")
     integrity_unknown = reason is None and nic is None
-    low_nic = reason is None and nic is not None and nic < cfg.nic_threshold
+    nic_limit = cfg.nic_threshold
+    basis = "fixed"
+    if baseline is not None and getattr(cfg, "baseline", True):
+        basis, floor = baseline
+        nic_limit = min(cfg.nic_threshold, int(floor))
+        out["nic_floor"] = int(floor)
+    else:
+        out["nic_floor"] = None
+    out["nic_basis"] = basis
+    low_nic = reason is None and nic is not None and nic < nic_limit
     low_nacp = reason is None and nacp is not None and nacp < cfg.nacp_threshold
     # gpsOkBefore is an extra degradation hint from readsb, never enough on its own
     # to count as "bad" when NIC is healthy, but it flags when NIC is missing.

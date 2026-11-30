@@ -48,6 +48,11 @@ flagging:
   nacp_threshold: 8         # also flag if NACp is present and < 8
   exclude_mlat: true
   exclude_tisb: true
+  # Learned NIC baseline per ICAO hex and aircraft type (docs/confidence.md).
+  # Flag only NIC < min(nic_threshold, learned floor); fixed threshold until mature.
+  baseline: true
+  baseline_min_icao: 20
+  baseline_min_type: 50
 
 spoofing:
   # Spoofing (falsk position) is detected from the track, separately from NIC.

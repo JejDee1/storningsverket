@@ -21,3 +21,15 @@ C = \mathrm{clip}_{[0,1]}\bigl(
 **Ytterligare tak:** om färre än tre degraderade luftfartyg, ingen röd hex och ingen NOTAM-träff begränsas \(C\) till 0,25. Syftet är att enstaka NIC-dippar inte ska se ut som en bekräftad händelse.
 
 `GET /api/confidence` returnerar \(C\), deltermerna och formelsträngen. Siffran ska visas tillsammans med metod och begränsningar, inte som ett facit.
+
+## NIC-baslinje (inlärd per transponder och typ)
+
+Vilka luftfartyg som räknas som degraderade, och därmed termen \(s\), styrs av en **inlärd baslinje** i stället för en fast gräns.
+
+- För varje ICAO-adress och varje typbeteckning (fältet `t`, t.ex. `A20N`) sparas ett histogram över rapporterad NIC (0–11) i SQLite-tabellen `nic_baseline`.
+- Baslinjens *golv* är 25:e percentilen: den NIC som flygplanet når minst 75 % av tiden.
+- Flaggning: \(\text{låg NIC} \iff \mathrm{NIC} < \min(7, \text{golv})\). Ett flygplan som alltid rapporterar NIC 6 flaggas alltså först under 6. Ett normalt flygplan (golv 8) flaggas fortfarande under 7.
+- **Mognad:** ICAO-baslinjen används från 20 mätningar och typbaslinjen från 50 (`flagging.baseline_min_icao` / `baseline_min_type`). ICAO går före typ. Saknas mogen baslinje används den fasta gränsen NIC &lt; 7.
+- **Ingen självinlärning av störning:** mätningar i röda eller gula H3-celler i samma hämtning används inte för att uppdatera baslinjen.
+- Varje observation får `nic_basis` (`icao`, `type` eller `fixed`) och `nic_floor`, synligt i måldata som NIC-BAS. `GET /api/baseline` visar hur många baslinjer som är mogna; `?key=<icao>` visar ett enskilt histogram.
+- Stäng av med `flagging.baseline: false` för att gå tillbaka till enbart fast gräns.

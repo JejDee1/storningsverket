@@ -248,6 +248,36 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             conn.close()
         return {"alerts": alerts}
 
+    @app.get("/api/baseline")
+    def api_baseline(key: str = Query(default=""), kind: str = Query(default="icao")) -> dict[str, Any]:
+        """Learned NIC baseline: totals, or one ICAO hex / type designator."""
+        import json as _json
+
+        from storningsverket.adsb.baseline import baseline_stats
+
+        f = settings.flagging
+        conn = connect(settings.db_path)
+        try:
+            out: dict[str, Any] = {
+                "enabled": bool(f.baseline),
+                "fixed_threshold": f.nic_threshold,
+                "stats": baseline_stats(conn, min_icao=f.baseline_min_icao, min_type=f.baseline_min_type),
+            }
+            if key:
+                k = key.lower() if kind == "icao" else key.upper()
+                row = conn.execute("SELECT * FROM nic_baseline WHERE kind = ? AND key = ?", (kind, k)).fetchone()
+                if row:
+                    d = dict(row)
+                    d["hist"] = _json.loads(d["hist"])
+                    minimum = f.baseline_min_icao if kind == "icao" else f.baseline_min_type
+                    d["mature"] = d["n"] >= minimum
+                    out["entry"] = d
+                else:
+                    out["entry"] = None
+        finally:
+            conn.close()
+        return out
+
     @app.get("/api/spoofing")
     def api_spoofing(minutes: float = Query(default=0.0, ge=0.0, le=1440.0)) -> dict[str, Any]:
         """Spoofing events as GeoJSON: points at the reported position, plus jump lines."""

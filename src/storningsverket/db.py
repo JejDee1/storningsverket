@@ -116,6 +116,16 @@ CREATE TABLE IF NOT EXISTS spoof_events (
 );
 CREATE INDEX IF NOT EXISTS idx_spoof_ts ON spoof_events(ts);
 
+CREATE TABLE IF NOT EXISTS nic_baseline (
+    kind TEXT NOT NULL,
+    key TEXT NOT NULL,
+    n INTEGER NOT NULL DEFAULT 0,
+    hist TEXT NOT NULL,
+    floor INTEGER,
+    updated TEXT,
+    PRIMARY KEY (kind, key)
+);
+
 CREATE TABLE IF NOT EXISTS notams (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     notam_id TEXT NOT NULL,
@@ -141,6 +151,8 @@ EXTRA_COLUMNS: dict[str, list[tuple[str, str]]] = {
         ("gs", "REAL"),
         ("track", "REAL"),
         ("ac_type", "TEXT"),
+        ("nic_basis", "TEXT"),
+        ("nic_floor", "INTEGER"),
     ],
 }
 
@@ -185,7 +197,7 @@ OBSERVATION_COLUMNS = [
     "ts", "icao", "source", "msg_type", "flight", "lat", "lon", "alt_baro",
     "nic", "nac_p", "sil", "rc", "gps_ok_before", "degraded", "low_nic",
     "low_nacp", "integrity_unknown", "excluded_reason", "h3_cell",
-    "gs", "track", "ac_type",
+    "gs", "track", "ac_type", "nic_basis", "nic_floor",
 ]
 
 

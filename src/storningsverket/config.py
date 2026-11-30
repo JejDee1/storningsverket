@@ -58,6 +58,9 @@ class FlaggingConfig:
     nacp_threshold: int = 8
     exclude_mlat: bool = True
     exclude_tisb: bool = True
+    baseline: bool = True
+    baseline_min_icao: int = 20
+    baseline_min_type: int = 50
 
 
 @dataclass
@@ -137,6 +140,9 @@ class Settings:
             "flagging": {
                 "nic_threshold": self.flagging.nic_threshold,
                 "nacp_threshold": self.flagging.nacp_threshold,
+                "baseline": bool(self.flagging.baseline),
+                "baseline_min_icao": self.flagging.baseline_min_icao,
+                "baseline_min_type": self.flagging.baseline_min_type,
             },
             "adsb": {
                 "sources": list(self.adsb.sources),
@@ -250,6 +256,9 @@ def load_settings(explicit: str | Path | None = None) -> Settings:
         nacp_threshold=int(flag.get("nacp_threshold", 8)),
         exclude_mlat=bool(flag.get("exclude_mlat", True)),
         exclude_tisb=bool(flag.get("exclude_tisb", True)),
+        baseline=bool(flag.get("baseline", True)),
+        baseline_min_icao=int(flag.get("baseline_min_icao", 20)),
+        baseline_min_type=int(flag.get("baseline_min_type", 50)),
     )
     agg = raw.get("aggregation") or {}
     settings.aggregation = AggregationConfig(

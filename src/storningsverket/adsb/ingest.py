@@ -14,6 +14,8 @@ from storningsverket.adsb.client import (
     fetch_v2_point,
     merge_opensky,
 )
+from storningsverket.adsb.baseline import load_baselines, update_baselines
+from storningsverket.adsb.baseline import lookup as baseline_lookup
 from storningsverket.adsb.flag import flag_observation
 from storningsverket.adsb.normalize import extract_aircraft_list, normalize_aircraft, payload_timestamp
 from storningsverket.config import Settings
@@ -28,12 +30,17 @@ def _ts_iso(payload: dict[str, Any]) -> str:
     return datetime.fromtimestamp(epoch, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def process_payload(payload: dict[str, Any], settings: Settings, source: str) -> dict[str, Any]:
+def process_payload(
+    payload: dict[str, Any],
+    settings: Settings,
+    source: str,
+    baselines: dict[str, dict[str, int]] | None = None,
+) -> dict[str, Any]:
     ts_iso = _ts_iso(payload)
     flagged: list[dict[str, Any]] = []
     for raw in extract_aircraft_list(payload):
         obs = normalize_aircraft(raw, source=source, ts_iso=ts_iso)
-        obs = flag_observation(obs, settings.flagging)
+        obs = flag_observation(obs, settings.flagging, baseline_lookup(baselines, obs))
         if obs.get("lat") is not None and obs.get("lon") is not None and not obs.get("excluded_reason"):
             obs["h3_cell"] = cell_to_h3(obs["lat"], obs["lon"], settings.aggregation.h3_resolution)
         else:
@@ -56,6 +63,8 @@ def process_payload(payload: dict[str, Any], settings: Settings, source: str) ->
                 "gs": obs.get("gs"),
                 "track": obs.get("track"),
                 "ac_type": obs.get("ac_type"),
+                "nic_basis": obs.get("nic_basis"),
+                "nic_floor": obs.get("nic_floor"),
                 "nic": obs.get("nic"),
                 "nac_p": obs.get("nac_p"),
                 "sil": obs.get("sil"),
@@ -116,10 +125,21 @@ def ingest_once(settings: Settings, *, prefer_readsb: bool = True) -> dict[str, 
                     error=str(exc),
                 )
             raise
-    result = process_payload(payload, settings, source)
+    baselines = None
+    if settings.flagging.baseline:
+        with session(settings.db_path) as conn:
+            baselines = load_baselines(
+                conn,
+                min_icao=settings.flagging.baseline_min_icao,
+                min_type=settings.flagging.baseline_min_type,
+            )
+    result = process_payload(payload, settings, source, baselines)
     with session(settings.db_path) as conn:
         insert_observations(conn, result["observations"])
         upsert_hex_stats(conn, result["hexes"])
+        if settings.flagging.baseline:
+            hot = {h["h3_cell"] for h in result["hexes"] if h.get("band") in ("red", "yellow")}
+            result["baseline_samples"] = update_baselines(conn, result["observations"], skip_cells=hot, ts=result["ts"])
         try:
             from storningsverket.spoof.run import run_spoof_detection
 

@@ -489,6 +489,7 @@
       detail: `ICAO ${ac.icao}  NIC ${ac.nic ?? "—"}  NACp ${ac.nac_p ?? "—"}`,
       lat: ac._lat, lon: ac._lng, mgrs: ac.mgrs, bearing: ac.bearing, range_km: ac.range_km,
       icao: ac.icao, flight: ac.flight, nic: ac.nic, nac_p: ac.nac_p, alt_baro: ac.alt_baro,
+      nic_basis: ac.nic_basis, nic_floor: ac.nic_floor, ac_type: ac.ac_type,
       priority: ac.degraded ? "P3" : "—",
     }) || (vs && {
       title: vs.name || vs.mmsi,
@@ -521,6 +522,7 @@
       <span>RNG</span><span>${t.range_km != null ? t.range_km.toFixed(1) + " km" : "—"}</span>
       <span>NIC</span><span>${t.nic ?? "—"}</span>
       <span>NACP</span><span>${t.nac_p ?? "—"}</span>
+      <span>NIC-BAS</span><span>${t.nic_basis === "icao" ? "INLÄRD (ICAO) " + t.nic_floor : t.nic_basis === "type" ? "INLÄRD (TYP " + escapeHtml(t.ac_type || "") + ") " + t.nic_floor : t.nic_basis === "fixed" ? "FAST < 7" : "—"}</span>
       <span>HÖJD</span><span>${t.alt_baro != null ? Math.round(t.alt_baro) + " ft" : "—"}</span>
     </div>
     <p style="margin-top:10px;color:var(--text-dim)">${escapeHtml(t.detail || "")}</p>`;
