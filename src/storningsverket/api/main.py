@@ -361,6 +361,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             app.state.last_ais_error = str(exc)
             return JSONResponse({"ok": False, "error": str(exc)}, status_code=502)
 
+
+    @app.get("/api/bands")
+    def api_bands() -> dict[str, Any]:
+        from storningsverket.infer.from_db import counts_from_rows
+
+        conn = connect(settings.db_path)
+        try:
+            aircraft = latest_observations(conn)
+            vessels = latest_vessels(conn)
+        finally:
+            conn.close()
+        result = counts_from_rows(aircraft, vessels)
+        result["n_aircraft"] = len(aircraft)
+        result["n_vessels"] = len(vessels)
+        return result
+
     register_gnss_routes(app, settings)
 
 

@@ -61,3 +61,17 @@ Det är den konkreta rättelsen: använd inte horisontfitten ensam när den påv
 - Ingen terräng, ingen flerstörare, ingen rörlig sändare, ingen uppmätt RF-effekt.
 - NIC saknas i OpenSky-anonyma state-vektorer (redan dokumenterat i ADS-B-klienten).
 - Resultatet är ett *sökområde*, inte en bevisad koordinat.
+
+## 8. Mjukvaruinferens av GNSS-band
+
+Störningsverket har **ingen radio**, ingen spektrumanalys och ingen I/Q-ström. Bandhypoteser är därför enbart slutledningar från ADS-B/AIS-fält.
+
+Vad vi *kan* säga, med låg till måttlig konfidens:
+
+- Civilt ADS-B Out bygger position och NIC typiskt på **GPS L1 C/A**, ibland med SBAS på L1. Det följer av hur ADS-B-utrustning specificeras (14 CFR § 91.227, RTCA DO-260B), inte av ett uppmätt spektrum i den här programvaran.
+- En geografisk NIC-degradering är därför *förenlig med* störning som påverkar L1-tjänsten transpondern använder. Modulen märker detta `l1_likely` och sätter ett **hårt tak på konfidensen (0,55, 0,58 om AIS samtidigt syns i samma celler)**.
+- **L2, L5, E5a och övriga band kan varken bekräftas eller uteslutas.** Ett luftfartyg med flerfrekvensmottagare kan i teorin behålla integritet när bara en bärvåg störs; vi ser inte mottagartypen i ADS-B.
+- Samtidig AIS-anomali i samma H3-cell ger bara *svagt* stöd (civil AIS är typiskt också GPS L1) och blandas inte ihop med ett RF-bevis.
+- Hög NIC tillsammans med orimlig positionsgeometri klassas `spoofing_like`, **utan bandetikett**. Spoofing är en signaturfråga, inte en bandmätning (se avsnitt 4).
+
+Implementation: `storningsverket.infer.bands.infer_bands`, `GET /api/bands`. Formeln är heuristisk och dokumenterad i koden; den ska inte citeras som om den stod i Liu eller Schäfer.
