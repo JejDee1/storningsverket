@@ -21,6 +21,7 @@ from storningsverket.db import (
     latest_hexes,
     latest_observations,
     latest_run,
+    latest_localizations,
     latest_vessels,
 )
 from storningsverket.geo import bearing_deg, haversine_m, h3_boundary_lonlat, ring_polygon, to_mgrs
@@ -361,6 +362,40 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return JSONResponse({"ok": False, "error": str(exc)}, status_code=502)
 
     register_gnss_routes(app, settings)
+
+
+    @app.get("/api/localizations")
+    def api_localizations() -> dict[str, Any]:
+        conn = connect(settings.db_path)
+        try:
+            rows = latest_localizations(conn)
+        finally:
+            conn.close()
+        return {"localizations": rows}
+
+    @app.post("/api/localize")
+    def api_localize() -> JSONResponse:
+        import json
+        from storningsverket.db import insert_localization, latest_observations, session
+        from storningsverket.localize import localize_observations
+
+        with session(settings.db_path) as conn:
+            rows = latest_observations(conn, limit=20000)
+            result = localize_observations(rows, settings)
+            for key in ("horizon", "nls"):
+                block = result.get(key)
+                if not block:
+                    continue
+                insert_localization(
+                    conn,
+                    method=str(block.get("method") or key),
+                    lat=block.get("lat"),
+                    lon=block.get("lon"),
+                    rms_km=block.get("rms_km") or block.get("cost"),
+                    n_samples=int(block.get("n_samples") or 0),
+                    detail=json.dumps(block),
+                )
+        return JSONResponse(result)
 
     static_dir = _static_dir()
 

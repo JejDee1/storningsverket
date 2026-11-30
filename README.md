@@ -72,6 +72,7 @@ Se [docs/style.md](docs/style.md), [docs/forsvarsmakten-ui.md](docs/forsvarsmakt
 
 - [docs/adsb-architecture.md](docs/adsb-architecture.md) — ADS-B-pipeline, NIC/NACp, H3, lagring
 - [docs/ais.md](docs/ais.md) — AIS från Digitraffic, Kystverket och valfri aisstream.io
+- [docs/papers.md](docs/papers.md) — artiklar, lokalisering, rättelser och syntetisk validering
 - [docs/architecture.md](docs/architecture.md) — runtime-val (ingen MuCore), Windows-drift, modulgränser
 
 Flaggning: NIC &lt; 7 eller NACp &lt; 8 räknas som degraderat när fältet finns. MLAT- och TIS-B-positioner exkluderas. Luftfartyg som aldrig rapporterar NIC räknas inte som vare sig bra eller dåliga. Hex-aggregering följer GPSJAM-formeln `100 * max(0, n_bad - 1) / (n_good + n_bad)`.

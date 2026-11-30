@@ -45,6 +45,38 @@ def cmd_ingest_ais(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_localize(args: argparse.Namespace) -> int:
+    import json
+    from storningsverket.db import insert_localization, latest_observations, session
+    from storningsverket.localize import localize_observations
+
+    settings = load_settings(args.config)
+    with session(settings.db_path) as conn:
+        # Use a wider window than "latest snapshot" — all observations in DB is too much
+        # for a first cut; take the most recent snapshot plus we also accept any stored rows
+        # with the latest ts. Full history localization comes with the trend milestone.
+        rows = latest_observations(conn, limit=20000)
+        result = localize_observations(rows, settings)
+        for key in ("horizon", "nls"):
+            block = result.get(key)
+            if not block:
+                insert_localization(
+                    conn, method=key, lat=None, lon=None, rms_km=None, n_samples=0, detail=json.dumps(result)
+                )
+                continue
+            insert_localization(
+                conn,
+                method=str(block.get("method") or key),
+                lat=block.get("lat"),
+                lon=block.get("lon"),
+                rms_km=block.get("rms_km") or block.get("cost"),
+                n_samples=int(block.get("n_samples") or 0),
+                detail=json.dumps(block),
+            )
+    print(json.dumps(result, indent=2, default=str))
+    return 0
+
+
 def cmd_serve(args: argparse.Namespace) -> int:
     settings = load_settings(args.config)
     settings.resolved_data_dir.mkdir(parents=True, exist_ok=True)
@@ -110,6 +142,9 @@ def build_parser() -> argparse.ArgumentParser:
     ingest_ais = sub.add_parser("ingest-ais", help="Poll free AIS sources into SQLite")
     ingest_ais.add_argument("--once", action="store_true", help="Fetch one snapshot and exit")
     ingest_ais.set_defaults(func=cmd_ingest_ais)
+
+    loc = sub.add_parser("localize", help="Estimate jammer location from stored ADS-B observations")
+    loc.set_defaults(func=cmd_localize)
 
     serve = sub.add_parser("serve", help="Start the local dashboard (ingest loop + API)")
     serve.add_argument("--host", help="Bind host (default 127.0.0.1)")

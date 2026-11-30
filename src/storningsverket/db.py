@@ -86,6 +86,17 @@ CREATE TABLE IF NOT EXISTS ais_runs (
     ok INTEGER NOT NULL DEFAULT 1,
     error TEXT
 );
+
+CREATE TABLE IF NOT EXISTS localizations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts TEXT NOT NULL,
+    method TEXT NOT NULL,
+    lat REAL,
+    lon REAL,
+    rms_km REAL,
+    n_samples INTEGER,
+    detail TEXT
+);
 """
 
 
@@ -256,5 +267,33 @@ def latest_vessels(conn: sqlite3.Connection, limit: int = 4000) -> list[dict[str
         LIMIT ?
         """,
         (last["ts"], limit),
+    ).fetchall()
+    return [dict(r) for r in rows]
+
+
+
+def insert_localization(
+    conn: sqlite3.Connection,
+    *,
+    method: str,
+    lat: float | None,
+    lon: float | None,
+    rms_km: float | None,
+    n_samples: int,
+    detail: str,
+) -> None:
+    conn.execute(
+        """
+        INSERT INTO localizations (ts, method, lat, lon, rms_km, n_samples, detail)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+        """,
+        (utcnow_iso(), method, lat, lon, rms_km, n_samples, detail),
+    )
+
+
+def latest_localizations(conn: sqlite3.Connection, limit: int = 20) -> list[dict[str, Any]]:
+    rows = conn.execute(
+        "SELECT * FROM localizations ORDER BY id DESC LIMIT ?",
+        (limit,),
     ).fetchall()
     return [dict(r) for r in rows]
