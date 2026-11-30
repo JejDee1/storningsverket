@@ -14,8 +14,10 @@ normal aircraft (floor 8) still uses the fixed threshold 7. Until a baseline is
 mature (enough samples) the fixed threshold is used. The ICAO baseline wins
 over the type baseline.
 
-Baselines are only updated from observations outside red/yellow H3 cells, so
-an ongoing jamming event does not teach the system that low NIC is normal.
+Baselines are only updated from observations inside H3 cells that are green
+with enough samples in the same snapshot. Red/yellow cells (ongoing jamming)
+and sparse cells (too few aircraft to tell) never teach the system that low
+NIC is normal.
 """
 
 from __future__ import annotations
@@ -44,8 +46,20 @@ def _empty() -> list[int]:
     return [0] * N_LEVELS
 
 
-def update_baselines(conn: sqlite3.Connection, observations: list[dict[str, Any]], *, skip_cells: set[str] | None = None, ts: str | None = None) -> int:
-    """Add NIC samples to per-ICAO and per-type histograms. Returns samples added."""
+def update_baselines(
+    conn: sqlite3.Connection,
+    observations: list[dict[str, Any]],
+    *,
+    skip_cells: set[str] | None = None,
+    allow_cells: set[str] | None = None,
+    ts: str | None = None,
+) -> int:
+    """Add NIC samples to per-ICAO and per-type histograms. Returns samples added.
+
+    ``allow_cells``: if given, only observations inside these H3 cells are used
+    (ingest passes the cells that are *green with enough samples*, so sparse
+    or jammed areas never teach the baseline). ``skip_cells`` is excluded.
+    """
     skip_cells = skip_cells or set()
     add: dict[tuple[str, str], list[int]] = {}
     n = 0
@@ -54,6 +68,8 @@ def update_baselines(conn: sqlite3.Connection, observations: list[dict[str, Any]
         if nic is None or o.get("excluded_reason") or not o.get("icao"):
             continue
         if o.get("h3_cell") and o["h3_cell"] in skip_cells:
+            continue
+        if allow_cells is not None and o.get("h3_cell") not in allow_cells:
             continue
         lvl = max(0, min(N_LEVELS - 1, int(nic)))
         keys = [("icao", str(o["icao"]).lower())]

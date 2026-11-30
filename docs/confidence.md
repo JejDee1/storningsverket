@@ -33,7 +33,7 @@ Vilka luftfartyg som räknas som degraderade, och därmed termen \(s\), styrs av
 - Baslinjens *golv* är 25:e percentilen: den NIC som flygplanet når minst 75 % av tiden.
 - Flaggning: \(\text{låg NIC} \iff \mathrm{NIC} < \min(7, \text{golv})\). Ett flygplan som alltid rapporterar NIC 6 flaggas alltså först under 6. Ett normalt flygplan (golv 8) flaggas fortfarande under 7.
 - **Mognad:** ICAO-baslinjen används från 20 mätningar och typbaslinjen från 50 (`flagging.baseline_min_icao` / `baseline_min_type`). ICAO går före typ. Saknas mogen baslinje används den fasta gränsen NIC &lt; 7.
-- **Ingen självinlärning av störning:** mätningar i röda eller gula H3-celler i samma hämtning används inte för att uppdatera baslinjen.
+- **Ingen självinlärning av störning:** baslinjen uppdateras bara med mätningar i H3-celler som i samma hämtning är *gröna med tillräckligt många flygplan*. Röda/gula celler (pågående störning) och glesa celler (för få flygplan för att avgöra) lär inte in låg NIC som normalt. Ett ensamt lågt flygplan bland friska i en grön cell — det typiska fallet med dålig avionik — lärs däremot in.
 - Varje observation får `nic_basis` (`icao`, `type` eller `fixed`) och `nic_floor`, synligt i måldata som NIC-BAS. `GET /api/baseline` visar hur många baslinjer som är mogna; `?key=<icao>` visar ett enskilt histogram.
 - Stäng av med `flagging.baseline: false` för att gå tillbaka till enbart fast gräns.
 

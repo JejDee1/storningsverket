@@ -76,3 +76,24 @@ def test_process_payload_uses_baselines(tmp_path, monkeypatch):
     data = TestClient(app).get("/api/baseline?key=AAA111").json()
     assert data["entry"]["floor"] == 6 and data["entry"]["mature"] is True
     assert data["stats"]["icao"]["mature"] == 1
+
+
+def test_sparse_or_jammed_cells_do_not_teach_baseline(tmp_path, monkeypatch):
+    """Regression: a lone NIC-0 aircraft in a sparse cell must stay flagged over time."""
+    monkeypatch.chdir(tmp_path)
+    from storningsverket.adsb.ingest import ingest_once
+    import json as _json
+
+    settings = load_settings()
+    feed = tmp_path / "aircraft.json"
+    settings.adsb.readsb_url = str(feed)
+    settings.crosscheck.enabled = False
+    settings.notifications.enabled = False
+    for k in range(30):
+        feed.write_text(_json.dumps({"now": 1764504000 + 60 * k, "ac": [
+            {"hex": "jam001", "t": "B738", "lat": 57.0, "lon": 11.0, "nic": 0, "nac_p": 3, "type": "adsb_icao"},
+        ]}))
+        res = ingest_once(settings)
+    assert res["n_degraded"] == 1
+    conn = connect(settings.db_path)
+    assert conn.execute("SELECT COUNT(*) FROM nic_baseline").fetchone()[0] == 0

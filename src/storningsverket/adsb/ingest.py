@@ -138,8 +138,8 @@ def ingest_once(settings: Settings, *, prefer_readsb: bool = True) -> dict[str, 
         insert_observations(conn, result["observations"])
         upsert_hex_stats(conn, result["hexes"])
         if settings.flagging.baseline:
-            hot = {h["h3_cell"] for h in result["hexes"] if h.get("band") in ("red", "yellow")}
-            result["baseline_samples"] = update_baselines(conn, result["observations"], skip_cells=hot, ts=result["ts"])
+            calm = {h["h3_cell"] for h in result["hexes"] if h.get("band") == "green"}
+            result["baseline_samples"] = update_baselines(conn, result["observations"], allow_cells=calm, ts=result["ts"])
         try:
             from storningsverket.adsb.crosscheck import run_crosscheck
 
