@@ -98,6 +98,24 @@ CREATE TABLE IF NOT EXISTS localizations (
     detail TEXT
 );
 
+CREATE TABLE IF NOT EXISTS spoof_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts TEXT NOT NULL,
+    icao TEXT NOT NULL,
+    flight TEXT,
+    kind TEXT NOT NULL,
+    priority TEXT NOT NULL,
+    lat REAL,
+    lon REAL,
+    prev_lat REAL,
+    prev_lon REAL,
+    nic INTEGER,
+    value REAL,
+    detail TEXT,
+    UNIQUE(icao, kind, ts)
+);
+CREATE INDEX IF NOT EXISTS idx_spoof_ts ON spoof_events(ts);
+
 CREATE TABLE IF NOT EXISTS notams (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     notam_id TEXT NOT NULL,
@@ -116,6 +134,25 @@ CREATE TABLE IF NOT EXISTS notams (
 """
 
 
+# Columns added after v0.1.0. Older databases are migrated in place with
+# ALTER TABLE ... ADD COLUMN (SQLite keeps existing rows, new columns are NULL).
+EXTRA_COLUMNS: dict[str, list[tuple[str, str]]] = {
+    "observations": [
+        ("gs", "REAL"),
+        ("track", "REAL"),
+        ("ac_type", "TEXT"),
+    ],
+}
+
+
+def _migrate(conn: sqlite3.Connection) -> None:
+    for table, cols in EXTRA_COLUMNS.items():
+        have = {r[1] for r in conn.execute(f"PRAGMA table_info({table})").fetchall()}
+        for name, decl in cols:
+            if name not in have:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} {decl}")
+
+
 def connect(db_path: Path) -> sqlite3.Connection:
     db_path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(str(db_path), check_same_thread=False)
@@ -123,6 +160,7 @@ def connect(db_path: Path) -> sqlite3.Connection:
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA foreign_keys=ON")
     conn.executescript(SCHEMA)
+    _migrate(conn)
     return conn
 
 
@@ -143,17 +181,21 @@ def utcnow_iso() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+OBSERVATION_COLUMNS = [
+    "ts", "icao", "source", "msg_type", "flight", "lat", "lon", "alt_baro",
+    "nic", "nac_p", "sil", "rc", "gps_ok_before", "degraded", "low_nic",
+    "low_nacp", "integrity_unknown", "excluded_reason", "h3_cell",
+    "gs", "track", "ac_type",
+]
+
+
 def insert_observations(conn: sqlite3.Connection, rows: list[dict[str, Any]]) -> int:
     if not rows:
         return 0
-    cols = [
-        "ts", "icao", "source", "msg_type", "flight", "lat", "lon", "alt_baro",
-        "nic", "nac_p", "sil", "rc", "gps_ok_before", "degraded", "low_nic",
-        "low_nacp", "integrity_unknown", "excluded_reason", "h3_cell",
-    ]
+    cols = OBSERVATION_COLUMNS
     conn.executemany(
         f"INSERT INTO observations ({', '.join(cols)}) VALUES ({', '.join(':' + c for c in cols)})",
-        rows,
+        [{c: r.get(c) for c in cols} for r in rows],
     )
     return len(rows)
 
@@ -383,3 +425,57 @@ def upsert_notams(conn: sqlite3.Connection, rows: list[dict[str, Any]]) -> int:
 
 def list_notams(conn: sqlite3.Connection) -> list[dict[str, Any]]:
     return [dict(r) for r in conn.execute("SELECT * FROM notams ORDER BY start IS NULL, start DESC").fetchall()]
+
+
+SPOOF_COLUMNS = [
+    "ts", "icao", "flight", "kind", "priority", "lat", "lon",
+    "prev_lat", "prev_lon", "nic", "value", "detail",
+]
+
+
+def insert_spoof_events(conn: sqlite3.Connection, events: list[dict[str, Any]]) -> int:
+    """Store spoofing events. The same (icao, kind, ts) is only stored once."""
+    if not events:
+        return 0
+    before = conn.total_changes
+    conn.executemany(
+        f"INSERT OR IGNORE INTO spoof_events ({', '.join(SPOOF_COLUMNS)}) "
+        f"VALUES ({', '.join(':' + c for c in SPOOF_COLUMNS)})",
+        [{c: e.get(c) for c in SPOOF_COLUMNS} for e in events],
+    )
+    return conn.total_changes - before
+
+
+def recent_track_rows(conn: sqlite3.Connection, *, since: str, icaos: list[str] | None = None) -> list[dict[str, Any]]:
+    """Observation rows since ``since`` (ISO UTC), ordered for track analysis."""
+    sql = (
+        "SELECT ts, icao, flight, lat, lon, alt_baro, gs, track, nic, nac_p, ac_type, excluded_reason "
+        "FROM observations WHERE ts >= ? AND excluded_reason IS NULL AND lat IS NOT NULL"
+    )
+    params: list[Any] = [since]
+    if icaos is not None:
+        if not icaos:
+            return []
+        # chunk to stay under SQLite's variable limit
+        out: list[dict[str, Any]] = []
+        for i in range(0, len(icaos), 500):
+            chunk = icaos[i : i + 500]
+            q = sql + f" AND icao IN ({', '.join('?' for _ in chunk)}) ORDER BY icao, ts"
+            out.extend(dict(r) for r in conn.execute(q, [since, *chunk]).fetchall())
+        return out
+    return [dict(r) for r in conn.execute(sql + " ORDER BY icao, ts", params).fetchall()]
+
+
+def spoof_events_since(conn: sqlite3.Connection, since: str, *, until: str | None = None) -> list[dict[str, Any]]:
+    if until:
+        rows = conn.execute(
+            "SELECT * FROM spoof_events WHERE ts >= ? AND ts <= ? ORDER BY ts DESC, id DESC", (since, until)
+        ).fetchall()
+    else:
+        rows = conn.execute("SELECT * FROM spoof_events WHERE ts >= ? ORDER BY ts DESC, id DESC", (since,)).fetchall()
+    return [dict(r) for r in rows]
+
+
+def latest_observation_ts(conn: sqlite3.Connection) -> str | None:
+    row = conn.execute("SELECT MAX(ts) AS ts FROM observations").fetchone()
+    return row["ts"] if row and row["ts"] else None

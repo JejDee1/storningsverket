@@ -13,6 +13,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from storningsverket.adsb.ingest import ingest_once
+from storningsverket.alerts import build_alerts, recent_spoof_events  # noqa: F401 — re-exported
 from storningsverket.api.gnss_cells import register_gnss_routes
 from storningsverket.config import Settings, load_settings
 from storningsverket.db import (
@@ -43,69 +44,6 @@ def _static_dir() -> Path:
     return Path(str(traversable))
 
 
-def build_alerts(hexes: list[dict[str, Any]], aircraft: list[dict[str, Any]], settings: Settings) -> list[dict[str, Any]]:
-    alerts: list[dict[str, Any]] = []
-    home = settings.home
-    for hx in hexes:
-        if hx["band"] == "red":
-            priority = "P1"
-        elif hx["band"] == "yellow":
-            priority = "P2"
-        else:
-            continue
-        boundary = h3_boundary_lonlat(hx["h3_cell"])
-        if not boundary:
-            continue
-        # approximate cell centre
-        lat = sum(p[1] for p in boundary[:-1]) / max(1, len(boundary) - 1)
-        lon = sum(p[0] for p in boundary[:-1]) / max(1, len(boundary) - 1)
-        alerts.append(
-            {
-                "id": f"hex-{hx['h3_cell']}-{hx['bucket_start']}",
-                "priority": priority,
-                "kind": "hex",
-                "title": f"GNSS-degradering {hx['band'].upper()} i H3 {hx['h3_cell'][:8]}…",
-                "detail": (
-                    f"{hx['n_bad']} av {hx['n_good'] + hx['n_bad']} luftfartyg med låg integritet "
-                    f"({hx['pct_bad']:.1f} % efter GPSJAM-formel)."
-                ),
-                "lat": lat,
-                "lon": lon,
-                "h3_cell": hx["h3_cell"],
-                "pct_bad": hx["pct_bad"],
-                "band": hx["band"],
-                "range_km": round(haversine_m(home.lat, home.lon, lat, lon) / 1000.0, 1),
-                "bearing": round(bearing_deg(home.lat, home.lon, lat, lon), 1),
-                "mgrs": to_mgrs(lat, lon, 4),
-            }
-        )
-    # Individual degraded aircraft as P3 unless already inside a P1/P2 hex we list
-    for ac in aircraft:
-        if not ac.get("degraded") or ac.get("lat") is None:
-            continue
-        alerts.append(
-            {
-                "id": f"ac-{ac['icao']}-{ac['ts']}",
-                "priority": "P3",
-                "kind": "aircraft",
-                "title": f"{(ac.get('flight') or ac['icao']).strip()} NIC={ac.get('nic')} NACp={ac.get('nac_p')}",
-                "detail": "Rapporterar låg navigationsintegritet/noggrannhet.",
-                "lat": ac["lat"],
-                "lon": ac["lon"],
-                "icao": ac["icao"],
-                "flight": ac.get("flight"),
-                "nic": ac.get("nic"),
-                "nac_p": ac.get("nac_p"),
-                "range_km": round(haversine_m(home.lat, home.lon, ac["lat"], ac["lon"]) / 1000.0, 1),
-                "bearing": round(bearing_deg(home.lat, home.lon, ac["lat"], ac["lon"]), 1),
-                "mgrs": to_mgrs(ac["lat"], ac["lon"], 4),
-            }
-        )
-    order = {"P1": 0, "P2": 1, "P3": 2}
-    alerts.sort(key=lambda a: (order.get(a["priority"], 9), a.get("range_km") or 0))
-    return alerts
-
-
 def _hex_feature(row: dict[str, Any]) -> dict[str, Any]:
     return {
         "type": "Feature",
@@ -120,6 +58,31 @@ def _hex_feature(row: dict[str, Any]) -> dict[str, Any]:
         },
         "geometry": {"type": "Polygon", "coordinates": [h3_boundary_lonlat(row["h3_cell"])]},
     }
+
+
+def spoof_geojson(events: list[dict[str, Any]], settings: Settings) -> dict[str, Any]:
+    from storningsverket.spoof.detect import SPOOF_LABELS
+
+    home = settings.home
+    feats: list[dict[str, Any]] = []
+    for ev in events:
+        if ev.get("lat") is None or ev.get("lon") is None:
+            continue
+        props = {k: ev.get(k) for k in ("ts", "icao", "flight", "kind", "priority", "nic", "value", "detail")}
+        props["label"] = SPOOF_LABELS.get(ev["kind"], ev["kind"])
+        props["alert_class"] = "spoofing"
+        props["range_km"] = round(haversine_m(home.lat, home.lon, ev["lat"], ev["lon"]) / 1000.0, 1)
+        props["bearing"] = round(bearing_deg(home.lat, home.lon, ev["lat"], ev["lon"]), 1)
+        feats.append({"type": "Feature", "properties": props, "geometry": {"type": "Point", "coordinates": [ev["lon"], ev["lat"]]}})
+        if ev.get("prev_lat") is not None and ev.get("prev_lon") is not None:
+            feats.append(
+                {
+                    "type": "Feature",
+                    "properties": {**props, "segment": True},
+                    "geometry": {"type": "LineString", "coordinates": [[ev["prev_lon"], ev["prev_lat"]], [ev["lon"], ev["lat"]]]},
+                }
+            )
+    return {"type": "FeatureCollection", "features": feats}
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -202,10 +165,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             aircraft = latest_observations(conn)
             ais_run = latest_ais_run(conn)
             vessels = latest_vessels(conn)
+            spoof = recent_spoof_events(conn, settings)
         finally:
             conn.close()
         degraded = sum(1 for a in aircraft if a.get("degraded"))
-        alerts = build_alerts(hexes, aircraft, settings)
+        alerts = build_alerts(hexes, aircraft, settings, spoof)
         p1 = sum(1 for a in alerts if a["priority"] == "P1")
         return {
             "feed": {
@@ -229,6 +193,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "aircraft": len(aircraft),
                 "vessels": len(vessels),
                 "degraded": degraded,
+                "spoof": len({e["icao"] for e in spoof}),
+                "spoof_events": len(spoof),
                 "hexes": len(hexes),
                 "alerts": len(alerts),
                 "p1": p1,
@@ -275,10 +241,24 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def api_alerts() -> dict[str, Any]:
         conn = connect(settings.db_path)
         try:
-            alerts = build_alerts(latest_hexes(conn), latest_observations(conn), settings)
+            alerts = build_alerts(
+                latest_hexes(conn), latest_observations(conn), settings, recent_spoof_events(conn, settings)
+            )
         finally:
             conn.close()
         return {"alerts": alerts}
+
+    @app.get("/api/spoofing")
+    def api_spoofing(minutes: float = Query(default=0.0, ge=0.0, le=1440.0)) -> dict[str, Any]:
+        """Spoofing events as GeoJSON: points at the reported position, plus jump lines."""
+        from storningsverket.spoof.detect import SPOOF_LABELS, summarize
+
+        conn = connect(settings.db_path)
+        try:
+            events = recent_spoof_events(conn, settings, minutes=minutes or None)
+        finally:
+            conn.close()
+        return spoof_geojson(events, settings) | {"summary": summarize(events), "labels": SPOOF_LABELS}
 
     @app.get("/api/rings")
     def api_rings(radius_km: float = Query(default=50.0, ge=0.5, le=500.0)) -> dict[str, Any]:

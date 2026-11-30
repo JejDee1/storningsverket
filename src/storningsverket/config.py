@@ -61,6 +61,26 @@ class FlaggingConfig:
 
 
 @dataclass
+class SpoofConfig:
+    """Thresholds for spoofing detection (separate from jamming/NIC flagging)."""
+
+    enabled: bool = True
+    window_minutes: float = 30.0
+    max_speed_kt: float = 900.0
+    jump_km: float = 30.0
+    jump_max_dt_s: float = 300.0
+    min_dt_s: float = 10.0
+    gs_mismatch_kt: float = 250.0
+    loop_turn_deg: float = 720.0
+    loop_radius_km: float = 8.0
+    loop_min_points: int = 6
+    cluster_km: float = 1.0
+    cluster_min: int = 4
+    cluster_alt_spread_ft: float = 8000.0
+    cluster_min_alt_ft: float = 1500.0
+
+
+@dataclass
 class AggregationConfig:
     h3_resolution: int = 5
     bucket_seconds: int = 900
@@ -82,6 +102,7 @@ class Settings:
     ais: AisConfig = field(default_factory=AisConfig)
     flagging: FlaggingConfig = field(default_factory=FlaggingConfig)
     aggregation: AggregationConfig = field(default_factory=AggregationConfig)
+    spoofing: SpoofConfig = field(default_factory=SpoofConfig)
     config_path: Path | None = None
 
     @property
@@ -123,6 +144,11 @@ class Settings:
                 "has_readsb": bool(self.adsb.readsb_url),
                 "opensky": bool(self.adsb.opensky),
             },
+            "spoofing": {
+                "enabled": bool(self.spoofing.enabled),
+                "window_minutes": self.spoofing.window_minutes,
+                "max_speed_kt": self.spoofing.max_speed_kt,
+            },
             "ais": {
                 "enabled": bool(self.ais.enabled),
                 "digitraffic": bool(self.ais.digitraffic),
@@ -132,6 +158,25 @@ class Settings:
                 "radius_nm": self.ais.radius_nm,
             },
         }
+
+
+def _dataclass_from(cls: Any, raw: dict[str, Any]) -> Any:
+    """Build a flat dataclass from a YAML block, casting to each default's type."""
+    obj = cls()
+    for name, default in vars(obj).items():
+        if name not in raw or raw[name] is None:
+            continue
+        value = raw[name]
+        if isinstance(default, bool):
+            value = bool(value)
+        elif isinstance(default, int):
+            value = int(value)
+        elif isinstance(default, float):
+            value = float(value)
+        elif isinstance(default, str):
+            value = str(value)
+        setattr(obj, name, value)
+    return obj
 
 
 def _as_path(value: Any, default: Path) -> Path:
@@ -214,6 +259,8 @@ def load_settings(explicit: str | Path | None = None) -> Settings:
         yellow_pct=float(agg.get("yellow_pct", 2.0)),
         red_pct=float(agg.get("red_pct", 10.0)),
     )
+    spoof = raw.get("spoofing") or {}
+    settings.spoofing = _dataclass_from(SpoofConfig, spoof)
     ais = raw.get("ais") or {}
     settings.ais = AisConfig(
         enabled=bool(ais.get("enabled", True)),

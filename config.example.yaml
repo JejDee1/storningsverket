@@ -49,6 +49,21 @@ flagging:
   exclude_mlat: true
   exclude_tisb: true
 
+spoofing:
+  # Spoofing (falsk position) is detected from the track, separately from NIC.
+  # See docs/spoofing.md.
+  enabled: true
+  window_minutes: 30        # history per aircraft that is compared
+  max_speed_kt: 900         # faster than this (implied or reported) = impossible for civil traffic
+  jump_km: 30               # position jump ...
+  jump_max_dt_s: 300        # ... within this many seconds
+  gs_mismatch_kt: 250       # implied vs reported ground speed, only when NIC is OK
+  loop_turn_deg: 720        # two full laps ...
+  loop_radius_km: 8         # ... inside this radius (may also be a normal holding: P3)
+  cluster_km: 1.0           # >= cluster_min airborne aircraft this close ...
+  cluster_min: 4
+  cluster_alt_spread_ft: 8000  # ... with this altitude spread = shared fake position (P1)
+
 aggregation:
   h3_resolution: 5          # ~8.5 km edge; GPSJAM uses 4 for global daily maps
   bucket_seconds: 900       # 15-minute live buckets

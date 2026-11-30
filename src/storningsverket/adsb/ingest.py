@@ -53,6 +53,9 @@ def process_payload(payload: dict[str, Any], settings: Settings, source: str) ->
                 "lat": obs.get("lat"),
                 "lon": obs.get("lon"),
                 "alt_baro": obs.get("alt_baro"),
+                "gs": obs.get("gs"),
+                "track": obs.get("track"),
+                "ac_type": obs.get("ac_type"),
                 "nic": obs.get("nic"),
                 "nac_p": obs.get("nac_p"),
                 "sil": obs.get("sil"),
@@ -117,6 +120,13 @@ def ingest_once(settings: Settings, *, prefer_readsb: bool = True) -> dict[str, 
     with session(settings.db_path) as conn:
         insert_observations(conn, result["observations"])
         upsert_hex_stats(conn, result["hexes"])
+        try:
+            from storningsverket.spoof.run import run_spoof_detection
+
+            icaos = sorted({r["icao"] for r in result["observations"] if r.get("icao") and not r.get("excluded_reason")})
+            result["spoof"] = run_spoof_detection(conn, settings, snapshot_ts=result["ts"], icaos=icaos)
+        except Exception as exc:  # noqa: BLE001 — spoofing must never break ingest
+            result["spoof"] = {"error": str(exc)}
         record_run(
             conn,
             source=source,

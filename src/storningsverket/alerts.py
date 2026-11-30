@@ -1,0 +1,125 @@
+"""Alert building shared by the API, notifications and reports."""
+
+from __future__ import annotations
+
+import sqlite3
+from typing import Any
+
+from storningsverket.config import Settings
+from storningsverket.geo import bearing_deg, haversine_m, h3_boundary_lonlat, to_mgrs
+from storningsverket.spoof.detect import SPOOF_LABELS, SPOOF_PRIORITY
+
+
+def recent_spoof_events(conn: sqlite3.Connection, settings: Settings, *, minutes: float | None = None, at_ts: str | None = None) -> list[dict[str, Any]]:
+    """Spoofing events in the window ending at ``at_ts`` (default: newest observation)."""
+    from storningsverket.db import latest_observation_ts, spoof_events_since
+    from storningsverket.spoof.run import iso_minus
+
+    end = at_ts or latest_observation_ts(conn)
+    if not end:
+        return []
+    window = float(minutes if minutes is not None else settings.spoofing.window_minutes)
+    return spoof_events_since(conn, iso_minus(end, window), until=end)
+
+
+def build_alerts(
+    hexes: list[dict[str, Any]],
+    aircraft: list[dict[str, Any]],
+    settings: Settings,
+    spoof: list[dict[str, Any]] | None = None,
+) -> list[dict[str, Any]]:
+    """Jamming alerts (H3 hex P1/P2, degraded aircraft P3) and spoofing alerts.
+
+    Each alert carries ``alert_class``: ``"störning"`` (jamming, NIC/NACp) or
+    ``"spoofing"`` (falsk position). They are separate classes on purpose.
+    """
+    alerts: list[dict[str, Any]] = []
+    home = settings.home
+    for hx in hexes:
+        if hx["band"] == "red":
+            priority = "P1"
+        elif hx["band"] == "yellow":
+            priority = "P2"
+        else:
+            continue
+        boundary = h3_boundary_lonlat(hx["h3_cell"])
+        if not boundary:
+            continue
+        # approximate cell centre
+        lat = sum(p[1] for p in boundary[:-1]) / max(1, len(boundary) - 1)
+        lon = sum(p[0] for p in boundary[:-1]) / max(1, len(boundary) - 1)
+        alerts.append(
+            {
+                "id": f"hex-{hx['h3_cell']}-{hx['bucket_start']}",
+                "priority": priority,
+                "kind": "hex",
+                "alert_class": "störning",
+                "title": f"GNSS-degradering {hx['band'].upper()} i H3 {hx['h3_cell'][:8]}…",
+                "detail": (
+                    f"{hx['n_bad']} av {hx['n_good'] + hx['n_bad']} luftfartyg med låg integritet "
+                    f"({hx['pct_bad']:.1f} % efter GPSJAM-formel)."
+                ),
+                "lat": lat,
+                "lon": lon,
+                "h3_cell": hx["h3_cell"],
+                "pct_bad": hx["pct_bad"],
+                "band": hx["band"],
+                "range_km": round(haversine_m(home.lat, home.lon, lat, lon) / 1000.0, 1),
+                "bearing": round(bearing_deg(home.lat, home.lon, lat, lon), 1),
+                "mgrs": to_mgrs(lat, lon, 4),
+            }
+        )
+    # Individual degraded aircraft as P3 unless already inside a P1/P2 hex we list
+    for ac in aircraft:
+        if not ac.get("degraded") or ac.get("lat") is None:
+            continue
+        alerts.append(
+            {
+                "id": f"ac-{ac['icao']}-{ac['ts']}",
+                "priority": "P3",
+                "kind": "aircraft",
+                "alert_class": "störning",
+                "title": f"{(ac.get('flight') or ac['icao']).strip()} NIC={ac.get('nic')} NACp={ac.get('nac_p')}",
+                "detail": "Rapporterar låg navigationsintegritet/noggrannhet.",
+                "lat": ac["lat"],
+                "lon": ac["lon"],
+                "icao": ac["icao"],
+                "flight": ac.get("flight"),
+                "nic": ac.get("nic"),
+                "nac_p": ac.get("nac_p"),
+                "range_km": round(haversine_m(home.lat, home.lon, ac["lat"], ac["lon"]) / 1000.0, 1),
+                "bearing": round(bearing_deg(home.lat, home.lon, ac["lat"], ac["lon"]), 1),
+                "mgrs": to_mgrs(ac["lat"], ac["lon"], 4),
+            }
+        )
+    # Spoofing: newest event per (aircraft, kind)
+    seen: set[tuple[str, str]] = set()
+    for ev in spoof or []:
+        key = (ev["icao"], ev["kind"])
+        if key in seen or ev.get("lat") is None:
+            continue
+        seen.add(key)
+        name = (ev.get("flight") or ev["icao"]).strip()
+        alerts.append(
+            {
+                "id": f"spoof-{ev['icao']}-{ev['kind']}-{ev['ts']}",
+                "priority": ev.get("priority") or SPOOF_PRIORITY.get(ev["kind"], "P3"),
+                "kind": "spoof",
+                "alert_class": "spoofing",
+                "spoof_kind": ev["kind"],
+                "title": f"SPOOFING {SPOOF_LABELS.get(ev['kind'], ev['kind'])} · {name}",
+                "detail": ev.get("detail") or "",
+                "ts": ev["ts"],
+                "lat": ev["lat"],
+                "lon": ev["lon"],
+                "icao": ev["icao"],
+                "flight": ev.get("flight"),
+                "nic": ev.get("nic"),
+                "range_km": round(haversine_m(home.lat, home.lon, ev["lat"], ev["lon"]) / 1000.0, 1),
+                "bearing": round(bearing_deg(home.lat, home.lon, ev["lat"], ev["lon"]), 1),
+                "mgrs": to_mgrs(ev["lat"], ev["lon"], 4),
+            }
+        )
+    order = {"P1": 0, "P2": 1, "P3": 2}
+    alerts.sort(key=lambda a: (order.get(a["priority"], 9), a.get("range_km") or 0))
+    return alerts

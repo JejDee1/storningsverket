@@ -100,6 +100,7 @@
       <span id="st-ac">AC 0</span>
       <span id="st-vs">VS 0</span>
       <span id="st-deg">DEG 0</span>
+      <span id="st-spf" title="Luftfartyg med spoofingindikation">SPF 0</span>
       <span id="st-alert">LARM 0</span>
       <span id="st-layers">LAGER HEX AC RING</span>
       <span class="grow"></span>
@@ -139,6 +140,7 @@
           <tr><td>R</td><td>Lager: avståndsringar</td></tr>
           <tr><td>G</td><td>Lager: rutnät / svepline</td></tr>
           <tr><td>L</td><td>Lager: larmmarkörer</td></tr>
+          <tr><td>P</td><td>Lager: spoofing (falsk position, rosa ringar)</td></tr>
           <tr><td>I</td><td>Hämta en ny ADS-B-snapshot nu</td></tr>
           <tr><td>T</td><td>Visa / dölj trend (hex-historik)</td></tr>
           <tr><td>E</td><td>Exportera GeoJSON</td></tr>
@@ -149,6 +151,7 @@
         <div class="help-how">
           <p><span class="k">ADS-B.</span> Positioner hämtas lokalt. Primär källa är adsb.fi (öppen data, ingen nyckel). Reserv är adsb.lol och airplanes.live. Valfri lokal readsb används först om den är konfigurerad. Flightradar24 används inte.</p>
           <p><span class="k">Flaggning.</span> Ett luftfartyg räknas som GNSS-degraderat när NIC är under 7 eller NACp under 8, om fältet finns. MLAT- och TIS-B-positioner exkluderas. Flygplan som aldrig rapporterar NIC bedöms varken som bra eller dåliga.</p>
+          <p><span class="k">Spoofing.</span> Skilt från störning. Störning syns som låg NIC; spoofing ger en falsk men trovärdig position, ofta med NIC kvar på normal nivå. STV letar därför i spåren efter positionshopp, omöjliga hastigheter, positioner som inte stämmer med flygplanets egen markfart trots god NIC, cirkelmönster och flera flygplan på olika höjd som rapporterar samma punkt. Spoofing visas som rosa ringar (lager P) och egen larmklass. Cirkelmönster kan också vara ett vanligt väntemönster och får därför bara P3.</p>
           <p><span class="k">Kartmodeller.</span> C2 aggregerar unika luftfartyg i H3-hexar med GPSJAM-formeln 100 × max(0, n_dåliga − 1) / (n_bra + n_dåliga). RUTNÄT (Arvidsson/gpsjam-stil) använder rektangulära lat/lon-rutor och andelen unika flaggade flygplan: låg &lt; 2 %, medel 2–10 %, hög &gt; 10 %. DELAD visar båda, med synkad mitt och zoom.</p>
           <p><span class="k">AIS.</span> Fartyg hämtas gratis från Fintraffic Digitraffic och Norges Kystverket, där anslutningen når.</p>
           <p><span class="k">Lokalisering.</span> Störkällan skattas ur geometrin hos berörda luftfartyg och fartyg. Resultatet är ett sökområde, inte en exakt koordinat. Underlaget är typiskt GPS L1 (civil ADS-B/AIS). L2 och övriga band kan bara infereras, inte bekräftas — ingen radiohårdvara används.</p>

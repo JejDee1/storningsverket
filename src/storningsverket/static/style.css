@@ -16,6 +16,7 @@
   --text: #d4e8d6;
   --text-dim: #6a8a72;
   --danger: #e85d4c;
+  --spoof: #ff4f9a;
   --font: "IBM Plex Mono", monospace;
 }
 
@@ -273,3 +274,8 @@ canvas { image-rendering: auto; }
   #app.view-alt, #app.view-split { grid-template-rows: auto 1fr 28px; }
   .alt-panel { width: 200px; flex-basis: 200px; }
 }
+
+/* Spoofing (separate alert class from jamming) */
+.status-bar .spoof { color: var(--spoof); }
+.alert.cls-spoofing .title { color: var(--spoof); }
+.alert.cls-spoofing { box-shadow: inset 2px 0 0 var(--spoof); }

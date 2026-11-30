@@ -7,7 +7,7 @@
     config: null,
     zoomKm: 50,
     view: "c2",
-    layers: { hex: true, aircraft: true, vessels: true, rings: true, grid: true, alerts: true },
+    layers: { hex: true, aircraft: true, vessels: true, rings: true, grid: true, alerts: true, spoof: true },
     alerts: [],
     aircraft: [],
     vessels: [],
@@ -144,6 +144,8 @@
     set("rings-line", state.layers.rings);
     set("home-pt", state.layers.rings);
     set("alert-pt", state.layers.alerts);
+    set("spoof-line", state.layers.spoof);
+    set("spoof-pt", state.layers.spoof);
     document.getElementById("sweep").style.display = state.layers.grid ? "block" : "none";
     document.querySelector(".crosshair").style.display = state.layers.grid ? "block" : "none";
     const on = Object.entries(state.layers).filter(([, v]) => v).map(([k]) => k.toUpperCase());
@@ -157,6 +159,7 @@
     map.addSource("home", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
     map.addSource("alerts", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
     map.addSource("vessels", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+    map.addSource("spoof", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
 
     map.addLayer({
       id: "hex-fill",
@@ -241,6 +244,27 @@
         "circle-color": ["match", ["get", "priority"], "P1", "#ff8a3d", "P2", "#f5a623", "#6a8a72"],
         "circle-stroke-width": 1.5,
         "circle-stroke-color": "#070908",
+      },
+    });
+
+    /* Spoofing layer: hollow rose rings + thin jump lines. Separate from jamming (filled amber). */
+    map.addLayer({
+      id: "spoof-line",
+      type: "line",
+      source: "spoof",
+      filter: ["==", ["geometry-type"], "LineString"],
+      paint: { "line-color": "#ff4f9a", "line-width": 1, "line-dasharray": [2, 2], "line-opacity": 0.75 },
+    });
+    map.addLayer({
+      id: "spoof-pt",
+      type: "circle",
+      source: "spoof",
+      filter: ["==", ["geometry-type"], "Point"],
+      paint: {
+        "circle-radius": ["match", ["get", "priority"], "P1", 9, "P2", 7, 5.5],
+        "circle-color": "rgba(0,0,0,0)",
+        "circle-stroke-width": ["match", ["get", "priority"], "P1", 2.2, 1.6],
+        "circle-stroke-color": "#ff4f9a",
       },
     });
 
@@ -370,13 +394,16 @@
 
   async function refresh() {
     try {
-      const [st, hex, ac, vs, al] = await Promise.all([
+      const [st, hex, ac, vs, al, sp] = await Promise.all([
         fetch("/api/status").then((r) => r.json()),
         fetch("/api/hexes").then((r) => r.json()),
         fetch("/api/aircraft").then((r) => r.json()),
         fetch("/api/vessels").then((r) => r.json()),
         fetch("/api/alerts").then((r) => r.json()),
+        fetch("/api/spoofing").then((r) => r.json()),
       ]);
+      state.spoof = sp;
+      if (map.getSource("spoof")) map.getSource("spoof").setData({ type: "FeatureCollection", features: sp.features || [] });
       state.lastStatus = st;
       state.alerts = al.alerts || [];
       state.aircraft = (ac.features || []).map((f) => ({ ...f.properties, _lng: f.geometry.coordinates[0], _lat: f.geometry.coordinates[1] }));
@@ -413,6 +440,8 @@
     setText("st-vs", "VS " + (st.counts?.vessels || 0));
     setText("st-deg", "DEG " + (st.counts?.degraded || 0));
     setClass("st-deg", (st.counts?.degraded || 0) > 0 ? "warn" : "");
+    setText("st-spf", "SPF " + (st.counts?.spoof || 0));
+    setClass("st-spf", (st.counts?.spoof || 0) > 0 ? "spoof" : "");
     const n = st.counts?.alerts || 0;
     const p1 = st.counts?.p1 || 0;
     setText("st-alert", `LARM ${n}` + (p1 ? `  P1 ${p1}` : ""));
@@ -433,7 +462,7 @@
       return;
     }
     box.innerHTML = state.alerts.map((a) => `
-      <div class="alert ${a.priority.toLowerCase()}${a.id === state.selectedId ? " selected" : ""}" data-id="${a.id}">
+      <div class="alert ${a.priority.toLowerCase()}${a.alert_class === "spoofing" ? " cls-spoofing" : ""}${a.id === state.selectedId ? " selected" : ""}" data-id="${a.id}">
         <div class="pri">${a.priority}</div>
         <div>
           <div class="title">${escapeHtml(a.title)}</div>
@@ -672,6 +701,7 @@
     if (k === "r" || k === "R") { state.layers.rings = !state.layers.rings; applyLayerVisibility(); return; }
     if (k === "g" || k === "G") { state.layers.grid = !state.layers.grid; applyLayerVisibility(); return; }
     if (k === "l" || k === "L") { state.layers.alerts = !state.layers.alerts; applyLayerVisibility(); return; }
+    if (k === "p" || k === "P") { state.layers.spoof = !state.layers.spoof; applyLayerVisibility(); return; }
     if (k === "i" || k === "I") { ingestNow(); }
   });
 
