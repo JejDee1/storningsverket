@@ -14,6 +14,7 @@ def localize_observations(
     settings: Settings,
     *,
     h_tx_m: float = 10.0,
+    heatmap: bool = False,
 ) -> dict[str, Any]:
     auonsson = first_unique_nic16(observations)
     crossings = schaefer_crossings(observations)
@@ -29,7 +30,19 @@ def localize_observations(
         center_lat=settings.home.lat,
         center_lon=settings.home.lon,
     )
+    hm = None
+    if heatmap:
+        from storningsverket.localize.heatmap import compute_heatmap
+
+        hm = compute_heatmap(
+            observations,
+            center_lat=settings.home.lat,
+            center_lon=settings.home.lon,
+            horizon_samples=horizon_samples,
+            h_tx_m=h_tx_m,
+        )
     return {
+        "heatmap": hm,
         "horizon": horizon,
         "nls": nls,
         "n_observations": len(observations),

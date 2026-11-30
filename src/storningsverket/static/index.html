@@ -101,6 +101,7 @@
       <span id="st-vs">VS 0</span>
       <span id="st-deg">DEG 0</span>
       <span id="st-xs" title="Korsvalidering adsb.fi / adsb.lol: överens / jämförda i senaste hämtningen">XS --</span>
+      <span id="st-heat" title="Sannolikhetskarta för störkällan: yta för 50 % och 90 % av sannolikheten">SANNOLIKHET --</span>
       <span id="st-spf" title="Luftfartyg med spoofingindikation">SPF 0</span>
       <span id="st-alert">LARM 0</span>
       <span id="st-layers">LAGER HEX AC RING</span>
@@ -141,6 +142,8 @@
           <tr><td>R</td><td>Lager: avståndsringar</td></tr>
           <tr><td>G</td><td>Lager: rutnät / svepline</td></tr>
           <tr><td>L</td><td>Lager: larmmarkörer</td></tr>
+          <tr><td>K</td><td>Lager: sannolikhetskarta för störkällans position</td></tr>
+          <tr><td>Shift+K</td><td>Räkna om lokalisering och sannolikhetskarta nu</td></tr>
           <tr><td>P</td><td>Lager: spoofing (falsk position, rosa ringar)</td></tr>
           <tr><td>I</td><td>Hämta en ny ADS-B-snapshot nu</td></tr>
           <tr><td>T</td><td>Visa / dölj trend (hex-historik)</td></tr>
@@ -157,6 +160,7 @@
           <p><span class="k">Kartmodeller.</span> C2 aggregerar unika luftfartyg i H3-hexar med GPSJAM-formeln 100 × max(0, n_dåliga − 1) / (n_bra + n_dåliga). RUTNÄT (Arvidsson/gpsjam-stil) använder rektangulära lat/lon-rutor och andelen unika flaggade flygplan: låg &lt; 2 %, medel 2–10 %, hög &gt; 10 %. DELAD visar båda, med synkad mitt och zoom.</p>
           <p><span class="k">AIS.</span> Fartyg hämtas gratis från Fintraffic Digitraffic och Norges Kystverket, där anslutningen når.</p>
           <p><span class="k">Lokalisering.</span> Störkällan skattas ur geometrin hos berörda luftfartyg och fartyg. Resultatet är ett sökområde, inte en exakt koordinat. Underlaget är typiskt GPS L1 (civil ADS-B/AIS). L2 och övriga band kan bara infereras, inte bekräftas — ingen radiohårdvara används.</p>
+          <p><span class="k">Sannolikhetskarta.</span> I stället för en enda punkt visas hur sannolikt det är att störkällan finns i varje 10 km-ruta (lager K). Kartan byggs av samma kostnadsytor som horisont- och NLS-metoden, omräknade till relativ sannolikhet. Ljusare bärnsten är mer sannolikt; tunn kontur visar området som rymmer 50 %. Statusraden anger ytan för 50 % och 90 %. Det är en modellbaserad uppskattning, inte en kalibrerad sannolikhet. Shift+K räknar om.</p>
           <p><span class="k">Konfidens.</span> Varje händelse får en siffra 0–1 som väger urval, metodöverensstämmelse, NOTAM, EW-klass och persistens. Det är en indikation, inte ett facit.</p>
           <p><span class="k">Tysta perioder.</span> Systemet flaggar när inga röda eller gula H3-buckor synts på 24 eller 48 timmar. Ett avbrott i störningen är i sig en signal.</p>
           <p><span class="k">NOTAM.</span> Ingen officiell live-API är inkopplad. Operatören kan importera NOTAM-filer; korrelation i tid och rum är ett stödjande sammanträffande, inte ett bevis.</p>

@@ -552,6 +552,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     register_gnss_routes(app, settings)
 
 
+    @app.get("/api/heatmap")
+    def api_heatmap(at: str = Query(default="")) -> dict[str, Any]:
+        """Latest jammer probability heatmap as GeoJSON cells (props p, rel, hpd)."""
+        from storningsverket.db import latest_heatmap
+        from storningsverket.localize.heatmap import heatmap_geojson
+
+        conn = connect(settings.db_path)
+        try:
+            hm = latest_heatmap(conn, at_ts=at or None)
+        finally:
+            conn.close()
+        out = heatmap_geojson(hm)
+        if hm:
+            out["meta"]["ts"] = hm.get("ts")
+        return out
+
     @app.get("/api/localizations")
     def api_localizations() -> dict[str, Any]:
         conn = connect(settings.db_path)
@@ -567,9 +583,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         from storningsverket.db import insert_localization, latest_observations, session
         from storningsverket.localize import localize_observations
 
+        from storningsverket.db import insert_heatmap
+
         with session(settings.db_path) as conn:
             rows = latest_observations(conn, limit=20000)
-            result = localize_observations(rows, settings)
+            result = localize_observations(rows, settings, heatmap=True)
+            if result.get("heatmap"):
+                insert_heatmap(conn, result["heatmap"], ts=rows[0]["ts"] if rows else None)
+                result["heatmap"] = {k: v for k, v in result["heatmap"].items() if k != "cells"}
             for key in ("horizon", "nls"):
                 block = result.get(key)
                 if not block:

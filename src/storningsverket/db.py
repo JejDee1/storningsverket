@@ -141,6 +141,17 @@ CREATE TABLE IF NOT EXISTS crosscheck_runs (
 );
 CREATE INDEX IF NOT EXISTS idx_xsrc_ts ON crosscheck_runs(ts);
 
+CREATE TABLE IF NOT EXISTS heatmaps (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts TEXT NOT NULL,
+    method TEXT,
+    area_50_km2 REAL,
+    area_90_km2 REAL,
+    peak_lat REAL,
+    peak_lon REAL,
+    data TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS notams (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     notam_id TEXT NOT NULL,
@@ -508,3 +519,29 @@ def spoof_events_since(conn: sqlite3.Connection, since: str, *, until: str | Non
 def latest_observation_ts(conn: sqlite3.Connection) -> str | None:
     row = conn.execute("SELECT MAX(ts) AS ts FROM observations").fetchone()
     return row["ts"] if row and row["ts"] else None
+
+
+def insert_heatmap(conn: sqlite3.Connection, hm: dict[str, Any], *, ts: str | None = None) -> None:
+    import json
+
+    conn.execute(
+        "INSERT INTO heatmaps (ts, method, area_50_km2, area_90_km2, peak_lat, peak_lon, data) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (
+            ts or utcnow_iso(), hm.get("method"), hm.get("area_50_km2"), hm.get("area_90_km2"),
+            (hm.get("peak") or {}).get("lat"), (hm.get("peak") or {}).get("lon"), json.dumps(hm),
+        ),
+    )
+
+
+def latest_heatmap(conn: sqlite3.Connection, *, at_ts: str | None = None) -> dict[str, Any] | None:
+    import json
+
+    if at_ts:
+        row = conn.execute("SELECT * FROM heatmaps WHERE ts <= ? ORDER BY ts DESC, id DESC LIMIT 1", (at_ts,)).fetchone()
+    else:
+        row = conn.execute("SELECT * FROM heatmaps ORDER BY id DESC LIMIT 1").fetchone()
+    if not row:
+        return None
+    hm = json.loads(row["data"])
+    hm["ts"] = row["ts"]
+    return hm

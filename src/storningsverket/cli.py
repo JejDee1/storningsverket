@@ -56,7 +56,13 @@ def cmd_localize(args: argparse.Namespace) -> int:
         # for a first cut; take the most recent snapshot plus we also accept any stored rows
         # with the latest ts. Full history localization comes with the trend milestone.
         rows = latest_observations(conn, limit=20000)
-        result = localize_observations(rows, settings)
+        result = localize_observations(rows, settings, heatmap=True)
+        if result.get("heatmap"):
+            from storningsverket.db import insert_heatmap
+
+            insert_heatmap(conn, result["heatmap"], ts=rows[0]["ts"] if rows else None)
+            hm = result["heatmap"]
+            result["heatmap"] = {k: v for k, v in hm.items() if k != "cells"}
         for key in ("horizon", "nls"):
             block = result.get(key)
             if not block:

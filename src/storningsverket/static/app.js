@@ -7,7 +7,7 @@
     config: null,
     zoomKm: 50,
     view: "c2",
-    layers: { hex: true, aircraft: true, vessels: true, rings: true, grid: true, alerts: true, spoof: true },
+    layers: { hex: true, aircraft: true, vessels: true, rings: true, grid: true, alerts: true, spoof: true, heat: true },
     alerts: [],
     aircraft: [],
     vessels: [],
@@ -144,6 +144,8 @@
     set("rings-line", state.layers.rings);
     set("home-pt", state.layers.rings);
     set("alert-pt", state.layers.alerts);
+    set("heat-fill", state.layers.heat);
+    set("heat-line", state.layers.heat);
     set("spoof-line", state.layers.spoof);
     set("spoof-pt", state.layers.spoof);
     document.getElementById("sweep").style.display = state.layers.grid ? "block" : "none";
@@ -159,6 +161,7 @@
     map.addSource("home", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
     map.addSource("alerts", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
     map.addSource("vessels", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+    map.addSource("heat", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
     map.addSource("spoof", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
 
     map.addLayer({
@@ -247,6 +250,24 @@
       },
     });
 
+    /* Jammer probability heatmap: amber ramp by relative likelihood, 50 % region outlined. */
+    map.addLayer({
+      id: "heat-fill",
+      type: "fill",
+      source: "heat",
+      paint: {
+        "fill-color": ["interpolate", ["linear"], ["get", "rel"], 0, "#3a2a10", 0.3, "#a86a14", 0.7, "#f5a623", 1, "#ff7a18"],
+        "fill-opacity": ["interpolate", ["linear"], ["get", "rel"], 0, 0.06, 0.2, 0.18, 1, 0.42],
+        "fill-antialias": true,
+      },
+    }, "hex-fill");
+    map.addLayer({
+      id: "heat-line",
+      type: "line",
+      source: "heat",
+      filter: ["==", ["get", "hpd"], 50],
+      paint: { "line-color": "#f5a623", "line-width": 0.6, "line-opacity": 0.6 },
+    });
     /* Spoofing layer: hollow rose rings + thin jump lines. Separate from jamming (filled amber). */
     map.addLayer({
       id: "spoof-line",
@@ -392,6 +413,27 @@
     if (state.lastStatus) paintStatus(state.lastStatus);
   }
 
+  async function loadHeatmap(recompute) {
+    try {
+      if (recompute) {
+        setText("st-heat", "SANNOLIKHET RÄKNAR…");
+        await fetch("/api/localize", { method: "POST" });
+      }
+      const at = state.playback?.active && state.playback.frameTs ? "?at=" + encodeURIComponent(state.playback.frameTs) : "";
+      const fc = await (await fetch("/api/heatmap" + at)).json();
+      state.heat = fc;
+      const sig = fc.meta ? fc.meta.ts + "|" + fc.meta.n_cells : "none";
+      if (sig !== state.heatSig && map.getSource("heat")) {
+        state.heatSig = sig;
+        map.getSource("heat").setData({ type: "FeatureCollection", features: fc.features || [] });
+      }
+      const m = fc.meta;
+      setText("st-heat", m ? `SANNOLIKHET 50% ${Math.round(m.area_50_km2 || 0)} KM² · 90% ${Math.round(m.area_90_km2 || 0)} KM²` : "SANNOLIKHET --");
+    } catch (err) {
+      setText("st-heat", "SANNOLIKHET FEL");
+    }
+  }
+
   async function refresh() {
     try {
       const [st, hex, ac, vs, al, sp] = await Promise.all([
@@ -422,6 +464,7 @@
         });
       }
       renderAlerts();
+      if (state.layers.heat) loadHeatmap(false);
       if (state.selectedId) selectById(state.selectedId, { pan: false, detail: true });
       window.dispatchEvent(new Event("stv:data"));
     } catch (err) {
@@ -706,6 +749,12 @@
     if (k === "r" || k === "R") { state.layers.rings = !state.layers.rings; applyLayerVisibility(); return; }
     if (k === "g" || k === "G") { state.layers.grid = !state.layers.grid; applyLayerVisibility(); return; }
     if (k === "l" || k === "L") { state.layers.alerts = !state.layers.alerts; applyLayerVisibility(); return; }
+    if (k === "k" || k === "K") {
+      if (e.shiftKey) { state.layers.heat = true; applyLayerVisibility(); loadHeatmap(true); return; }
+      state.layers.heat = !state.layers.heat; applyLayerVisibility();
+      if (state.layers.heat) loadHeatmap(false);
+      return;
+    }
     if (k === "p" || k === "P") { state.layers.spoof = !state.layers.spoof; applyLayerVisibility(); return; }
     if (k === "i" || k === "I") { ingestNow(); }
   });

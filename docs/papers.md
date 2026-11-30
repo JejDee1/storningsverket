@@ -82,3 +82,16 @@ Implementation: `storningsverket.infer.bands.infer_bands`, `GET /api/bands`. For
 `GET /api/ew` sätter en **grov etikett** på den aktuella ADS-B-snapshoten: `wide_area_degradation`, `intermittent`, `spoof_like`, `sparse_degradation`, `nominal` eller `insufficient_data`. Konfidensen är medvetet låg (tak 0,55).
 
 Det är *inte* en identifiering av sändartyp, vågform eller typbeteckning, och koden beskriver inte hur en störsändare byggs. Etiketterna följer mönster som diskuteras i avsnitt 1–4: samtidig NIC-sänkning med rimliga spår (jamming-liknande i ADS-B), upprepade övergångar (intermittent / randzon), respektive hög NIC med inkonsistent geometri (spoofing-liknande).
+
+## Sannolikhetskarta (i stället för en punkt)
+
+`localize/heatmap.py` behåller hela kostnadsytan från horisontanpassningen och den Liu-inspirerade NLS:en i stället för bara minimum. För varje 10 km-ruta i ett 500 × 500 km-rutnät runt hempositionen:
+
+\[
+\log L_m = -\tfrac12\, n_\mathrm{eff}\, \frac{c_m - c_{m,\min}}{\sigma_m^2},\qquad
+\sigma_m^2 = \max(c_{m,\min},\ \text{golv}_m),\qquad n_\mathrm{eff} = \min(n, 30)
+\]
+
+Golvet är 4 dB² för NLS och (10 km)² för horisonten. Metoderna kombineras genom att log-sannolikheterna adderas, och rutorna normeras så att summan blir 1. Rutorna som rymmer 50 %, 90 % och 99 % av massan sparas; ytan för 50 % och 90 % visas i statusraden.
+
+**Begränsningar:** \(n_\mathrm{eff}\) är en medveten dämpning — proverna från samma flygplan är inte oberoende. Modellen är fri rymd plus 4/3-jordhorisont på ett plant lokalt rutnät, så kartan är en *relativ* sannolikhet under de antagandena, inte en kalibrerad. Med få degraderade flygplan blir kartan bred, vilket är avsiktligt. Kartan räknas när `POST /api/localize`, `stv localize` eller Shift+K körs och sparas i SQLite-tabellen `heatmaps`; `GET /api/heatmap` returnerar den senaste (eller den som gällde vid `?at=` under uppspelning).
