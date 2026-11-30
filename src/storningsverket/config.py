@@ -74,6 +74,19 @@ class CrosscheckConfig:
 
 
 @dataclass
+class NotifyConfig:
+    """Windows desktop notifications (no-op elsewhere)."""
+
+    enabled: bool = True
+    radius_km: float = 100.0
+    min_priority: str = "P1"
+    include_spoofing: bool = True
+    cooldown_minutes: float = 30.0
+    max_per_run: int = 3
+    backend: str = "auto"  # auto (PowerShell toast) | plyer | none
+
+
+@dataclass
 class SpoofConfig:
     """Thresholds for spoofing detection (separate from jamming/NIC flagging)."""
 
@@ -117,6 +130,7 @@ class Settings:
     aggregation: AggregationConfig = field(default_factory=AggregationConfig)
     spoofing: SpoofConfig = field(default_factory=SpoofConfig)
     crosscheck: CrosscheckConfig = field(default_factory=CrosscheckConfig)
+    notifications: NotifyConfig = field(default_factory=NotifyConfig)
     config_path: Path | None = None
 
     @property
@@ -160,6 +174,12 @@ class Settings:
                 "poll_seconds": self.adsb.poll_seconds,
                 "has_readsb": bool(self.adsb.readsb_url),
                 "opensky": bool(self.adsb.opensky),
+            },
+            "notifications": {
+                "enabled": bool(self.notifications.enabled),
+                "radius_km": self.notifications.radius_km,
+                "min_priority": self.notifications.min_priority,
+                "include_spoofing": bool(self.notifications.include_spoofing),
             },
             "crosscheck": {
                 "enabled": bool(self.crosscheck.enabled),
@@ -287,6 +307,7 @@ def load_settings(explicit: str | Path | None = None) -> Settings:
     spoof = raw.get("spoofing") or {}
     settings.spoofing = _dataclass_from(SpoofConfig, spoof)
     settings.crosscheck = _dataclass_from(CrosscheckConfig, raw.get("crosscheck") or {})
+    settings.notifications = _dataclass_from(NotifyConfig, raw.get("notifications") or {})
     ais = raw.get("ais") or {}
     settings.ais = AisConfig(
         enabled=bool(ais.get("enabled", True)),

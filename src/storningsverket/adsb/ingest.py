@@ -162,6 +162,12 @@ def ingest_once(settings: Settings, *, prefer_readsb: bool = True) -> dict[str, 
             ok=True,
             error=error,
         )
+    try:
+        from storningsverket.notify import notify_from_db
+
+        result["notified"] = notify_from_db(settings)
+    except Exception as exc:  # noqa: BLE001 — a notification must never break ingest
+        result["notified"] = [{"error": str(exc)}]
     return result
 
 

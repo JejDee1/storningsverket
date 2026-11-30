@@ -145,6 +145,26 @@ def cmd_stop(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_notify_test(args: argparse.Namespace) -> int:
+    import sys as _sys
+
+    from storningsverket.notify import send_toast
+
+    settings = load_settings(args.config)
+    ok = send_toast(
+        "Störningsverket – testnotis",
+        f"Så här ser ett P1-larm inom {settings.notifications.radius_km:.0f} km från {settings.home.name} ut.",
+        backend=settings.notifications.backend,
+    )
+    if ok:
+        print("Notis visad.")
+    elif not _sys.platform.startswith("win"):
+        print("Notiser finns bara på Windows; här görs ingenting.")
+    else:
+        print("Kunde inte visa notis (kontrollera att notiser är påslagna i Windows-inställningarna).")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="storningsverket",
@@ -168,6 +188,9 @@ def build_parser() -> argparse.ArgumentParser:
     notam = sub.add_parser("import-notam", help="Import ICAO-text or JSON NOTAMs from a file or data/notam/")
     notam.add_argument("path", nargs="?", help="File or directory (default data/notam)")
     notam.set_defaults(func=cmd_import_notam)
+
+    nt = sub.add_parser("notify-test", help="Show a test Windows notification (no-op on Linux/macOS)")
+    nt.set_defaults(func=cmd_notify_test)
 
     serve = sub.add_parser("serve", help="Start the local dashboard (ingest loop + API)")
     serve.add_argument("--host", help="Bind host (default 127.0.0.1)")

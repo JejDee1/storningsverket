@@ -54,6 +54,18 @@ flagging:
   baseline_min_icao: 20
   baseline_min_type: 50
 
+notifications:
+  # Windows desktop notification (toast) when a P1 alert is within radius_km
+  # of home. Uses built-in Windows PowerShell, no install, no cloud.
+  # Does nothing on Linux/macOS. Test with: stv notify-test
+  enabled: true
+  radius_km: 100
+  min_priority: P1          # P1 only; set P2 to also get yellow cells
+  include_spoofing: true    # also notify P1 spoofing (shared fake position)
+  cooldown_minutes: 30      # same cell / aircraft is announced at most once per 30 min
+  max_per_run: 3
+  backend: auto             # auto (PowerShell toast) | plyer (if installed) | none
+
 crosscheck:
   # Cross-source validation adsb.fi <-> adsb.lol (docs/confidence.md).
   # Sampled so adsb.lol stays well under its ~500 requests/day.
