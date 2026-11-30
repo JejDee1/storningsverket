@@ -129,6 +129,8 @@ def _dedupe(items):
 
 datas = _dedupe(datas)
 binaries = _dedupe(binaries)
+# v0.3.1: settings, keystore, own receivers (imported lazily inside API handlers)
+hiddenimports += collect_submodules("storningsverket")
 hiddenimports = _dedupe(hiddenimports)
 
 a = Analysis(
