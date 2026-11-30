@@ -20,6 +20,9 @@
 
   let altMap = null;
   let acLayer = null;
+  let vsLayer = null;
+  const vsMarkers = {};
+  let lastVessels = [];
   let gridLayer = null;
   const markers = {};
   let lastAircraft = [];
@@ -41,7 +44,14 @@
     });
   }
 
-  function popup(a) {
+  // Same info card as C2 (hover = tooltip, click/tap = popup).
+  function card(kind, r) {
+    const stv = window.STV;
+    if (stv && typeof stv.hoverHtml === "function") return `<div class="hover-card alt">${stv.hoverHtml({ kind }, r)}</div>`;
+    return kind === "ac" ? popupLegacy(r) : `<b>${esc(r.name || r.mmsi)}</b>`;
+  }
+  function popup(a) { return card("ac", a); }
+  function popupLegacy(a) {
     return `<b>${esc(a.flight || a.icao)}</b>${a.degraded ? ' <span style="color:#ff7a18">⚠ NIC/NACp låg</span>' : ""}<br>
     ICAO: ${esc(a.icao)} · typ: ${esc(a.msg_type)}<br>
     Höjd: ${esc(a.alt_baro)} ft · kurs: ${esc(a.track || a.heading)}°<br>
@@ -61,7 +71,12 @@
       className: "dark-tiles",
       attribution: "&copy; OpenStreetMap-bidragsgivare",
     }).addTo(altMap);
+    // Vessels get their own pane above the GNSS grid rectangles (overlayPane 400) so they stay
+    // hoverable/tappable; aircraft markers are in markerPane (600) above both.
+    altMap.createPane("stv-vessels");
+    altMap.getPane("stv-vessels").style.zIndex = 450;
     acLayer = L.layerGroup().addTo(altMap);
+    vsLayer = L.layerGroup().addTo(altMap);
     gridLayer = L.layerGroup().addTo(altMap);
     altMap.on("moveend", () => {
       if (syncing) return;
@@ -76,6 +91,8 @@
       stv.map.jumpTo({ center: [c.lng, c.lat], zoom: altMap.getZoom() });
       syncing = false;
     });
+    // Only markers inside the (padded) view are drawn, so a whole-region feed stays fast.
+    altMap.on("moveend", () => { renderAircraft(lastAircraft); renderVessels(lastVessels); });
     ready = true;
     return altMap;
   }
@@ -106,19 +123,21 @@
     }
     const flagOnly = $("alt-lFlagOnly") && $("alt-lFlagOnly").checked;
     const seen = new Set();
+    const view = altMap ? altMap.getBounds().pad(0.25) : null;
     for (const a of lastAircraft) {
       if (a._lat == null || a._lng == null) continue;
       if (flagOnly && !a.degraded) continue;
+      if (view && !view.contains([a._lat, a._lng])) continue;
       seen.add(a.icao);
       const m = markers[a.icao];
       if (m) {
-        m.setLatLng([a._lat, a._lng]).setIcon(iconFor(a)).setPopupContent(popup(a));
+        m.setLatLng([a._lat, a._lng]).setIcon(iconFor(a)).setPopupContent(popup(a)).setTooltipContent(popup(a));
         m.setZIndexOffset(a.degraded ? 1000 : 0);
       } else {
         markers[a.icao] = L.marker([a._lat, a._lng], {
           icon: iconFor(a),
           zIndexOffset: a.degraded ? 1000 : 0,
-        }).bindPopup(popup(a)).addTo(acLayer);
+        }).bindPopup(popup(a), { className: "stv-popup" }).bindTooltip(popup(a), { className: "stv-tip", direction: "right", offset: [12, 0] }).addTo(acLayer);
       }
     }
     for (const k of Object.keys(markers)) {
@@ -128,6 +147,34 @@
       }
     }
     renderFlagged(lastAircraft);
+  }
+
+  function renderVessels(list) {
+    if (!vsLayer) return;
+    lastVessels = list || [];
+    const on = !$("alt-lVs") || $("alt-lVs").checked;
+    const seen = new Set();
+    const view = altMap ? altMap.getBounds().pad(0.25) : null;
+    if (on) {
+      for (const v of lastVessels) {
+        if (v._lat == null || v._lng == null) continue;
+        if (view && !view.contains([v._lat, v._lng])) continue;
+        const k = String(v.mmsi);
+        seen.add(k);
+        const html = card("vs", v);
+        const m = vsMarkers[k];
+        if (m) m.setLatLng([v._lat, v._lng]).setPopupContent(html).setTooltipContent(html);
+        else {
+          vsMarkers[k] = L.circleMarker([v._lat, v._lng], { pane: "stv-vessels", radius: 4, color: "#070908", weight: 1, fillColor: "#4ad4e8", fillOpacity: 0.95 })
+            .bindPopup(html, { className: "stv-popup" })
+            .bindTooltip(html, { className: "stv-tip", direction: "right", offset: [8, 0] })
+            .addTo(vsLayer);
+        }
+      }
+    }
+    for (const k of Object.keys(vsMarkers)) {
+      if (!seen.has(k)) { vsLayer.removeLayer(vsMarkers[k]); delete vsMarkers[k]; }
+    }
   }
 
   function renderFlagged(list) {
@@ -195,6 +242,7 @@
     if (!stv) return;
     if (!altMap) ensureMap();
     renderAircraft(stv.state.aircraft || []);
+    renderVessels(stv.state.vessels || []);
     const grid = await refreshGrid();
     renderStats(stv.state.lastStatus, grid);
   }
@@ -212,7 +260,7 @@
         }
       });
     }
-    ["alt-lFlagOnly", "alt-lGrid", "alt-win"].forEach((id) => {
+    ["alt-lFlagOnly", "alt-lGrid", "alt-win", "alt-lVs"].forEach((id) => {
       const el = $(id);
       if (el) el.addEventListener("change", () => onData());
     });

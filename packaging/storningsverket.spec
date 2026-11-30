@@ -26,6 +26,9 @@ hiddenimports: list = []
 
 if STATIC.is_dir():
     datas.append((str(STATIC), "storningsverket/static"))
+DATA = SRC / "storningsverket" / "data"
+if DATA.is_dir():
+    datas.append((str(DATA), "storningsverket/data"))
 if EXAMPLE_CONFIG.is_file():
     datas.append((str(EXAMPLE_CONFIG), "."))
 

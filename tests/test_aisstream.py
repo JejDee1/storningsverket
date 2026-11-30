@@ -82,6 +82,7 @@ def test_key_from_env_and_west_coast_bbox(settings, monkeypatch):
 
 def test_window_fetch_parses_positions_names_and_filters_box(settings, monkeypatch):
     monkeypatch.setenv("AISSTREAM_API_KEY", FAKE_KEY)
+    settings.coverage.ais_follow = False  # west-coast box mode
     ws = FakeWS([
         _pos(265000001, 57.70, 11.85, "STENA DANICA"),
         _static(265000002, "TANKER X", 80),

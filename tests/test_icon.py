@@ -80,9 +80,16 @@ def test_small_icon_sizes_use_simplified_symbol_and_brand_assets_exist():
     im16 = ico.ico.getimage((16, 16)).convert("RGBA")
     assert im16.getpixel((0, 0))[3] == 0 and im16.getpixel((8, 8))[3] == 255  # round symbol, transparent corners
     static = ROOT / "src" / "storningsverket" / "static"
-    for rel in ("brand/symbol-96.png", "brand/lockup-horizontal-dark.png", "favicon.png", "favicon.ico"):
+    for rel in ("brand/wordmark-white-1x.png", "brand/wordmark-white-2x.png", "brand/lockup-horizontal-dark.png", "favicon.png", "favicon.ico"):
         assert (static / rel).is_file(), rel
     html = (static / "index.html").read_text(encoding="utf-8")
-    assert "/static/brand/symbol-96.png" in html and "/static/brand/lockup-horizontal-dark.png" in html
+    assert "/static/brand/lockup-horizontal-dark.png" in html
+    # Header: white mono wordmark (1x + 2x), transparent background, replaces symbol + text title
+    assert "wordmark-white-1x.png 1x, /static/brand/wordmark-white-2x.png 2x" in html
+    assert "STÖRNINGSVERKET</span>" not in html.split('class="brand"', 1)[1][:600]
+    wm1 = Image.open(static / "brand" / "wordmark-white-1x.png")
+    wm2 = Image.open(static / "brand" / "wordmark-white-2x.png")
+    assert wm1.height == 32 and wm2.height == 64 and abs(wm2.width - 2 * wm1.width) <= 1
+    assert wm2.convert("RGBA").getpixel((0, 0))[3] == 0
     assert (ROOT / "docs" / "brand.md").is_file()
     assert (ROOT / "docs" / "brand" / "lockup-horizontal-dark.png").is_file()

@@ -39,6 +39,10 @@ def _user_headers(settings: Settings) -> dict[str, str]:
 
 
 def _in_radius(lat: float, lon: float, settings: Settings) -> bool:
+    cov = getattr(settings, "coverage", None)
+    if cov is not None and cov.enabled and cov.ais_follow and cov.bbox:
+        (s_, w_), (n_, e_) = cov.bbox
+        return s_ <= lat <= n_ and w_ <= lon <= e_
     radius_nm = settings.ais.radius_nm or settings.region.radius_nm
     radius_m = float(radius_nm) * 1852.0
     return haversine_m(settings.home.lat, settings.home.lon, lat, lon) <= radius_m
@@ -65,6 +69,9 @@ def message_to_record(msg: AisMessage, source: str, ts: str | None = None) -> di
         "cog": msg.cog,
         "heading": msg.heading,
         "nav_stat": msg.nav_stat,
+        "callsign": msg.callsign,
+        "imo": msg.imo,
+        "destination": msg.destination,
     }
 
 
@@ -118,6 +125,9 @@ def fetch_digitraffic(settings: Settings, client: httpx.Client | None = None) ->
                     "cog": props.get("cog"),
                     "heading": props.get("heading") if props.get("heading") not in (511, None) else None,
                     "nav_stat": props.get("navStat"),
+                    "callsign": (extra.get("callSign") or "").strip() or None,
+                    "imo": str(extra.get("imo")) if extra.get("imo") else None,
+                    "destination": (extra.get("destination") or "").strip() or None,
                 }
             )
         return rows
@@ -159,6 +169,9 @@ def fetch_kystverket(settings: Settings, *, seconds: float | None = None) -> lis
                     if msg.mmsi in by_mmsi:
                         by_mmsi[msg.mmsi]["name"] = msg.name
                         by_mmsi[msg.mmsi]["ship_type"] = msg.ship_type
+                        by_mmsi[msg.mmsi]["callsign"] = msg.callsign
+                        by_mmsi[msg.mmsi]["imo"] = msg.imo
+                        by_mmsi[msg.mmsi]["destination"] = msg.destination
                     continue
                 rec = message_to_record(msg, "kystverket")
                 if not rec:
@@ -168,6 +181,9 @@ def fetch_kystverket(settings: Settings, *, seconds: float | None = None) -> lis
                 if rec["mmsi"] in static:
                     rec["name"] = static[rec["mmsi"]].name
                     rec["ship_type"] = static[rec["mmsi"]].ship_type
+                    rec["callsign"] = static[rec["mmsi"]].callsign
+                    rec["imo"] = static[rec["mmsi"]].imo
+                    rec["destination"] = static[rec["mmsi"]].destination
                 by_mmsi[rec["mmsi"]] = rec
     finally:
         try:

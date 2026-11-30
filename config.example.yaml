@@ -16,13 +16,29 @@ home:
   lat: 57.70
   lon: 12.40
 
-zoom_presets_km: [5, 20, 50, 100, 200]
+zoom_presets_km: [5, 20, 50, 100, 200, 500]   # keys 1-6; key 7 = whole coverage box (REGION)
 
 # Southern Scandinavia / Baltic coverage. airplanes.live allows at most 250 nm.
 region:
   lat: 57.70
   lon: 12.40
   radius_nm: 250
+
+# Whole-region monitoring (docs/coverage.md). Fotskäl stays home for rings and distances.
+# The box is tiled with 250 NM point queries (~11 tiles for the default box), fetched
+# at 1 request/second per source each cycle and merged by ICAO hex.
+coverage:
+  enabled: true
+  bbox: [[53.0, 4.0], [71.5, 32.0]]   # [[south, west], [north, east]]: Baltic, Skagerrak/Kattegat, Norway, Finland
+  tile_radius_nm: 250
+  sources: [adsb.fi, airplanes.live]  # tile sources in order; adsb.lol is only used for the capped cross-check
+  max_tiles_per_cycle: 0    # 0 = all tiles every cycle; N = round-robin N tiles (others carried as excluded)
+  stale_seconds: 300        # how long aircraft from a tile not fetched this cycle are carried
+  ais_follow: true          # AIS sources (aisstream box, Digitraffic, Kystverket) use the same box
+  p3_radius_km: 400         # single-aircraft P3 alerts only this close to home (hex P1/P2 everywhere)
+  max_alerts: 400
+  retention_hours: 24       # raw observations / AIS rows older than this are deleted (hourly); ~1 GB at daytime peak, see docs/coverage.md
+  hex_retention_days: 30    # aggregated H3 buckets (heatmap, trends) are kept longer
 
 adsb:
   # Local readsb/tar1090, if set, is always tried first (path or http URL).
@@ -108,14 +124,15 @@ ais:
   # https://www.digitraffic.fi/en/marine-traffic/) and the open Kystverket
   # NMEA TCP stream 153.44.253.27:5631 (NLOD, credit Kystverket,
   # https://www.kystverket.no/en/sea-transport-and-ports/ais/access-to-ais-data/).
-  # aisstream.io WebSocket for the Swedish west coast (free key, see docs/ais.md).
+  # aisstream.io WebSocket (free key, see docs/ais.md); with coverage.ais_follow the
+  # coverage box is used, otherwise aisstream_bbox below.
   # Key from aisstream_key below, or env AISSTREAM_API_KEY (preferred on Windows).
   # Never commit a real key. Without a key aisstream is disabled.
   enabled: true
   digitraffic: true
   kystverket: true
   aisstream_key: ""
-  aisstream_bbox: [[55.3, 9.6], [59.7, 13.2]]   # Skagerrak, Kattegat, west coast
+  aisstream_bbox: [[55.3, 9.6], [59.7, 13.2]]   # only when coverage.ais_follow is false
   aisstream_seconds: 20     # listen time for `stv ingest-ais --once`
   poll_seconds: 60
   kystverket_seconds: 8

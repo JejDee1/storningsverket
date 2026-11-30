@@ -41,6 +41,11 @@ def process_payload(
     for raw in extract_aircraft_list(payload):
         obs = normalize_aircraft(raw, source=source, ts_iso=ts_iso)
         obs = flag_observation(obs, settings.flagging, baseline_lookup(baselines, obs))
+        if raw.get("_stale"):
+            # Carried from a tile fetched in an earlier cycle: map only, never analysed.
+            obs["excluded_reason"] = "stale_tile"
+            obs["degraded"] = False
+            obs["low_nic"] = obs["low_nacp"] = False
         if obs.get("lat") is not None and obs.get("lon") is not None and not obs.get("excluded_reason"):
             obs["h3_cell"] = cell_to_h3(obs["lat"], obs["lon"], settings.aggregation.h3_resolution)
         else:
@@ -63,6 +68,11 @@ def process_payload(
                 "gs": obs.get("gs"),
                 "track": obs.get("track"),
                 "ac_type": obs.get("ac_type"),
+                "reg": obs.get("reg"),
+                "ac_desc": obs.get("ac_desc"),
+                "operator": obs.get("operator"),
+                "squawk": obs.get("squawk"),
+                "category": obs.get("category"),
                 "nic_basis": obs.get("nic_basis"),
                 "nic_floor": obs.get("nic_floor"),
                 "nic": obs.get("nic"),
@@ -104,7 +114,12 @@ def ingest_once(settings: Settings, *, prefer_readsb: bool = True) -> dict[str, 
             error = f"readsb failed: {exc}"
     if payload is None:
         try:
-            payload = fetch_v2_point(settings)
+            if settings.coverage.enabled:
+                from storningsverket.adsb.coverage import fetch_region
+
+                payload = fetch_region(settings)
+            else:
+                payload = fetch_v2_point(settings)
             source = (payload.get("_meta") or {}).get("source") or "network"
             if settings.adsb.opensky:
                 try:
@@ -153,6 +168,12 @@ def ingest_once(settings: Settings, *, prefer_readsb: bool = True) -> dict[str, 
             result["spoof"] = run_spoof_detection(conn, settings, snapshot_ts=result["ts"], icaos=icaos)
         except Exception as exc:  # noqa: BLE001 — spoofing must never break ingest
             result["spoof"] = {"error": str(exc)}
+        try:
+            from storningsverket.db import prune_old
+
+            result["pruned"] = prune_old(conn, settings)
+        except Exception as exc:  # noqa: BLE001 — housekeeping must never break ingest
+            result["pruned"] = {"error": str(exc)}
         record_run(
             conn,
             source=source,

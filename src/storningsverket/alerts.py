@@ -139,4 +139,11 @@ def build_alerts(
         )
     order = {"P1": 0, "P2": 1, "P3": 2}
     alerts.sort(key=lambda a: (order.get(a["priority"], 9), a.get("range_km") or 0))
+    cov = getattr(settings, "coverage", None)
+    if cov is not None:
+        # Whole-region feed: single-aircraft P3 only near home; cap the list length.
+        if cov.p3_radius_km and cov.p3_radius_km > 0:
+            alerts = [a for a in alerts if not (a["kind"] == "aircraft" and (a.get("range_km") or 0) > cov.p3_radius_km)]
+        if cov.max_alerts and cov.max_alerts > 0:
+            alerts = alerts[: int(cov.max_alerts)]
     return alerts

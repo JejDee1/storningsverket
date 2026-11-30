@@ -21,13 +21,13 @@ Digitraffic täcker finska farvatten. Från Fotskäl (57.70 N, 12.40 E) når sta
 
 Klienten tar ett kort stickprov (standard 8 s) per poll och behåller positionsrapporter (typ 1, 2, 3, 18, 19) inom `ais.radius_nm`.
 
-## aisstream.io — västkusten (gratis nyckel)
+## aisstream.io (gratis nyckel)
 
-Digitraffic täcker bara Östersjön och Kystverket når inte alltid fram. För fartyg nära Fotskäl — Skagerrak, Kattegatt och västkusten — används den kostnadsfria WebSocket-tjänsten **aisstream.io**.
+Digitraffic täcker bara Östersjön och Kystverket når inte alltid fram. För Skagerrak, Kattegatt, västkusten, Norge och resten av regionen används den kostnadsfria WebSocket-tjänsten **aisstream.io**.
 
 - Dokumentation: [aisstream.io/documentation](https://aisstream.io/documentation). Gratis; konto skapas genom inloggning med GitHub, därefter *API Keys → Create*.
-- Adress: `wss://stream.aisstream.io/v0/stream`. STV prenumererar på **en** rektangel, standard 55,3–59,7° N och 9,6–13,2° Ö (Skagerrak, Kattegatt, svenska västkusten och norra Öresund). Ändras med `ais.aisstream_bbox`.
-- Meddelanden: positionsrapporter klass A och B samt `ShipStaticData` för namn och fartygstyp.
+- Adress: `wss://stream.aisstream.io/v0/stream`. STV prenumererar på **en** rektangel. Från v0.3 är det bevakningsområdet `coverage.bbox` (standard 53–71,5° N, 4–32° Ö, se [coverage.md](coverage.md)) när `coverage.ais_follow` är på; annars `ais.aisstream_bbox` (55,3–59,7° N, 9,6–13,2° Ö).
+- Meddelanden: positionsrapporter klass A och B samt `ShipStaticData` för namn, fartygstyp, anropssignal, IMO-nummer och destination (visas i infokortet).
 - I `serve` körs en bakgrundsklient som håller en enda anslutning öppen och sparar senaste position per MMSI; AIS-hämtningen varje minut tar med fartyg som hörts de senaste 15 minuterna. Tappas anslutningen återansluter STV med växande väntetid (5 s upp till 5 min). `stv ingest-ais --once` lyssnar i stället `ais.aisstream_seconds` (20 s).
 - **Utan nyckel är aisstream helt avstängt** — ingen anslutning görs och inget fel visas.
 
@@ -66,3 +66,9 @@ aisstream.io är en gratistjänst utan garanti. Under 2026 har det periodvis rap
 Dashboarden visar lagret **fartyg** (tangent `V`), statusfältet `VS`. API: `GET /api/vessels`.
 
 Verifierat 2026-11-30 (Europe/Stockholm): Digitraffic svarade med **435** fartyg inom 400 NM från Fotskäl (ungefär 57.4–63.3 N, 17.0–24.7 E). Kystverkets TCP-port 5631 kunde inte nås från utvecklingsmiljön (anslutningstimeout); koden finns kvar och kan fungera från en annan nätsökväg, t.ex. Joels Windows-PC.
+
+## Infokort: fartygstyp och flagga (v0.3)
+
+- **Fartygstyp** översätts från AIS-koden till svenska, t.ex. 30 Fiskefartyg, 52 Bogserbåt, 60–69 Passagerarfartyg, 70–79 Lastfartyg, 80–89 Tankfartyg; andra siffran 1–4 anger farligt gods kategori A–D.
+- **Flagga** härleds ur MMSI-numrets MID (de tre första siffrorna, t.ex. 265/266 Sverige, 230 Finland, 257–259 Norge) med en inbyggd tabell (`src/storningsverket/data/mid.csv`, ITU-listan, CC0).
+- Digitraffic och Kystverket levererar också anrop, IMO och destination när fartyget sänder dem.

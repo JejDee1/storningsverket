@@ -57,8 +57,8 @@ canvas { image-rendering: auto; }
 .brand { justify-self: start; }
 .clock { justify-self: end; }
 .brand { display: flex; flex-direction: row; align-items: center; gap: 9px; }
-.brand-text { display: flex; flex-direction: column; gap: 1px; }
-.brand-mark { width: 30px; height: 30px; display: block; image-rendering: auto; }
+.brand-title { margin: 0; font-size: 0; line-height: 0; }
+.brand-wordmark { height: 32px; width: auto; display: block; }
 .help-lockup { height: 40px; width: auto; display: block; border: 1px solid #0b1f3a; }
 .callsign { color: var(--cyan); font-weight: 600; font-size: 14px; letter-spacing: 0.1em; }
 .sub { color: var(--text-dim); font-size: 10px; letter-spacing: 0.08em; }
@@ -319,6 +319,28 @@ canvas { image-rendering: auto; }
 .reglage button:disabled { color: #3c4c42; border-color: #141c18; }
 .reglage button:disabled kbd { color: #2c3a32; }
 .reglage-head .reglage-close { flex-direction: row; align-items: center; gap: 6px; min-height: 32px; padding: 4px 8px; }
+
+/* Hover / tap info card for aircraft and vessels. Same type, no transitions; content and position change only when needed. */
+.hover-card { position: absolute; left: 0; top: 0; z-index: 7; min-width: 220px; max-width: 300px; padding: 7px 9px 8px; background: rgba(10,14,12,0.95); border: 1px solid var(--green-dim); box-shadow: 0 0 0 1px #000, 0 4px 14px rgba(0,0,0,0.55); color: var(--text); font-size: 11px; letter-spacing: 0.03em; pointer-events: none; will-change: transform; font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
+.hover-card.hidden { display: none; }
+.hover-card.pinned { border-color: var(--cyan); }
+.hover-card .hc-head { display: flex; align-items: baseline; gap: 6px; margin-bottom: 2px; }
+.hover-card .hc-tag { color: #070908; background: var(--green); font-size: 9px; font-weight: 600; padding: 0 4px; letter-spacing: 0.1em; }
+.hover-card .hc-tag.vs { background: #4ad4e8; }
+.hover-card .hc-title { color: var(--cyan); font-weight: 600; letter-spacing: 0.08em; }
+.hover-card .hc-warn { color: var(--orange); font-size: 9px; letter-spacing: 0.1em; margin-left: auto; }
+.hover-card .hc-type { color: var(--amber); margin-bottom: 5px; }
+.hover-card .kv { display: grid; grid-template-columns: auto 1fr; gap: 1px 10px; }
+.hover-card .kv span:nth-child(odd) { color: var(--text-dim); }
+.hover-card .hc-foot { color: var(--text-dim); font-size: 9px; margin-top: 5px; }
+.status-bar #st-ring { color: var(--cyan); }
+.icon-legend td:first-child { color: var(--green); white-space: nowrap; }
+/* RUTNÄT (Leaflet): same info card in tooltip and popup */
+.leaflet-tooltip.stv-tip, .stv-popup .leaflet-popup-content-wrapper { background: rgba(10,14,12,0.95); color: var(--text); border: 1px solid var(--green-dim); border-radius: 0; box-shadow: 0 0 0 1px #000, 0 4px 14px rgba(0,0,0,0.55); padding: 0; font-family: var(--font); }
+.leaflet-tooltip.stv-tip::before { display: none; }
+.stv-popup .leaflet-popup-content { margin: 0; }
+.stv-popup .leaflet-popup-tip { background: rgba(10,14,12,0.95); }
+.hover-card.alt { position: static; display: block; border: 0; box-shadow: none; background: none; pointer-events: auto; }
 /* Brand accent (logo sheet): navy/blue/yellow only as a thin accent; radar palette stays primary. */
 :root { --brand-navy: #0b1f3a; --brand-blue: #0069b4; --brand-yellow: #ffd000; }
 .top-hud { box-shadow: inset 0 -1px 0 rgba(0,105,180,0.35); }

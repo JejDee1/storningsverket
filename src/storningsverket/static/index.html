@@ -16,11 +16,7 @@
   <div id="app" class="view-c2">
     <header class="top-hud">
       <div class="brand">
-        <img class="brand-mark" src="/static/brand/symbol-96.png" width="30" height="30" alt="" aria-hidden="true" />
-        <div class="brand-text">
-          <span class="callsign">STÖRNINGSVERKET</span>
-          <span class="sub">Pejl m/26</span>
-        </div>
+        <h1 class="brand-title"><img class="brand-wordmark" src="/static/brand/wordmark-white-1x.png" srcset="/static/brand/wordmark-white-1x.png 1x, /static/brand/wordmark-white-2x.png 2x" width="146" height="32" alt="Störningsverket – Pejl m/26" /></h1>
       </div>
       <div class="hud-tools">
         <div class="view-switch" id="view-switch" role="tablist" aria-label="Kartvy">
@@ -53,6 +49,7 @@
           <div><span class="k">LON</span> <span id="cur-lon">—</span></div>
           <div><span class="k">MGRS</span> <span id="cur-mgrs">—</span></div>
         </div>
+        <div class="hover-card hidden" id="hover-card" role="tooltip" aria-live="off"></div>
         <div class="playback-bar hidden" id="playback-bar" role="region" aria-label="Uppspelning">
           <span class="pb-tag">UPPSPELNING</span>
           <span id="pb-state" class="pb-state">PAUS</span>
@@ -62,7 +59,7 @@
           <span id="pb-frame" class="pb-frame">0/0</span>
         </div>
         <div class="corner br" id="bearing-readout">
-          <div><span class="k">HEM</span> <span id="home-label">FOTSKÄL</span></div>
+          <div><span class="k" id="home-label-k">HEM</span> <span id="home-label">FOTSKÄL</span></div>
           <div><span class="k">BRG</span> <span id="cur-brg">—</span></div>
           <div><span class="k">RNG</span> <span id="cur-rng">—</span></div>
         </div>
@@ -73,6 +70,7 @@
           <section>
             <h3>Lager</h3>
             <label><input type="checkbox" id="alt-lAc" checked> Flygplan</label>
+            <label><input type="checkbox" id="alt-lVs" checked> Fartyg (AIS)</label>
             <label><input type="checkbox" id="alt-lFlagOnly"> Endast flaggade</label>
             <label><input type="checkbox" id="alt-lGrid" checked> GNSS-störningsrutnät</label>
             <label>Tidsfönster
@@ -119,6 +117,7 @@
       <span id="st-heat" title="Sannolikhetskarta för störkällan: yta för 50 % och 90 % av sannolikheten">SANNOLIKHET --</span>
       <span id="st-spf" title="Luftfartyg med spoofingindikation">SPF 0</span>
       <span id="st-alert">LARM 0</span>
+      <span id="st-ring" title="Ringcentrum för avståndsringar, svep och BRG/RNG (C)">RING HEM</span>
       <span id="st-layers">LAGER HEX AC RING</span>
       <span class="grow"></span>
       <span id="st-hint">? = HJÄLP · V = VY</span>
@@ -149,9 +148,12 @@
           <button type="button" data-act="zoom-3" aria-pressed="false"><span class="lbl">50 KM</span><kbd>3</kbd></button>
           <button type="button" data-act="zoom-4" aria-pressed="false"><span class="lbl">100 KM</span><kbd>4</kbd></button>
           <button type="button" data-act="zoom-5" aria-pressed="false"><span class="lbl">200 KM</span><kbd>5</kbd></button>
+          <button type="button" data-act="zoom-6" aria-pressed="false"><span class="lbl">500 KM</span><kbd>6</kbd></button>
+          <button type="button" data-act="zoom-region" aria-pressed="false"><span class="lbl">REGION</span><kbd>7</kbd></button>
           <button type="button" data-act="zoom-in"><span class="lbl">ZOOMA IN</span><kbd>+</kbd></button>
           <button type="button" data-act="zoom-out"><span class="lbl">ZOOMA UT</span><kbd>-</kbd></button>
           <button type="button" data-act="home"><span class="lbl">HEM</span><kbd>H</kbd></button>
+          <button type="button" data-act="ring-mode" aria-pressed="false"><span class="lbl" id="ctl-ring-label">RINGCENTRUM: HEM</span><kbd>C</kbd></button>
         </div>
       </section>
       <section class="reglage-group" aria-label="Panorera">
@@ -232,7 +234,9 @@
       <div class="help-body">
         <h2>Tangentbord</h2>
         <table>
-          <tr><td>1–5</td><td>Zoom 5 / 20 / 50 / 100 / 200 km runt hemposition</td></tr>
+          <tr><td>1–6</td><td>Zoom 5 / 20 / 50 / 100 / 200 / 500 km runt hemposition</td></tr>
+          <tr><td>7</td><td>REGION: hela bevakningsområdet (Östersjön, Norden och Baltikum)</td></tr>
+          <tr><td>C</td><td>Ringcentrum: HEM (fast på Fotskäl) eller KARTA (följer kartans mitt) – gäller ringar, svep och BRG/RNG</td></tr>
           <tr><td>Pilar / W S D</td><td>Panorera kartan (A är lagerluftfartyg)</td></tr>
           <tr><td>H</td><td>Hem (Fotskäl)</td></tr>
           <tr><td>+ / -</td><td>Zoom in / ut</td></tr>
@@ -261,7 +265,22 @@
           <tr><td>Shift+E</td><td>Exportera KML</td></tr>
           <tr><td>B</td><td>Visa / dölj REGLAGE – flyttbar knappanel med alla funktioner (även knappen REGLAGE i topplisten)</td></tr>
           <tr><td>?</td><td>Visa / dölj denna hjälp</td></tr>
+          <tr><td>Mus / tryck</td><td>Håll muspekaren över ett flygplan eller fartyg för typ, registrering, höjd, fart m.m. Tryck (pekskärm) eller klicka för att låsa kortet; Esc stänger.</td></tr>
         </table>
+        <h2>Flygplanssymboler</h2>
+        <table class="icon-legend">
+          <tr><td>HEAVY</td><td>Tungt jetflyg / widebody (A330, A350, B777, B787, C-17 …)</td></tr>
+          <tr><td>JET</td><td>Jetflyg narrowbody / regional (A320, B737, E190, CRJ …)</td></tr>
+          <tr><td>AFFÄRSJET</td><td>Affärsjet (Citation, Gulfstream, Challenger, Falcon …)</td></tr>
+          <tr><td>PROPELLER</td><td>Turboprop och kolvmotor (ATR, Dash 8, Saab 340, Cessna, Piper …)</td></tr>
+          <tr><td>HELIKOPTER</td><td>Helikopter (kryss = rotor)</td></tr>
+          <tr><td>SEGEL</td><td>Segelflyg och ballong (långa smala vingar)</td></tr>
+          <tr><td>UAV</td><td>Drönare / obemannad farkost</td></tr>
+          <tr><td>MILITÄR</td><td>Snabbt militärt flyg (deltavinge)</td></tr>
+          <tr><td>FORDON</td><td>Markfordon på flygplats (rektangel)</td></tr>
+          <tr><td>OKÄND</td><td>Okänd typ (romb)</td></tr>
+        </table>
+        <p class="note">Symbolen roteras efter kurs. Grön kontur = normal GNSS, orange kontur (något större) = GNSS-degraderad. Spoofing visas som rosa ring och P1-larm som orange markör ovanpå symbolen. Klassen hämtas från ICAO-typkoden (inbyggd tabell), annars ADS-B-kategorin (A1–A7, B1–B7, C1–C3).</p>
         <p class="note">Allt i tabellen går också att göra utan tangentbord: knappen <span class="k">REGLAGE</span> i topplisten (eller B) öppnar en flyttbar knappanel med samma funktioner, grupperade och med tangenten som liten markering. Panelen fungerar med mus och pekskärm och kommer ihåg om den var öppen och var den låg.</p>
         <h2>Så fungerar Störningsverket</h2>
         <div class="help-how">
@@ -270,7 +289,7 @@
           <p><span class="k">Spoofing.</span> Skilt från störning. Störning syns som låg NIC; spoofing ger en falsk men trovärdig position, ofta med NIC kvar på normal nivå. STV letar därför i spåren efter positionshopp, omöjliga hastigheter, positioner som inte stämmer med flygplanets egen markfart trots god NIC, cirkelmönster och flera flygplan på olika höjd som rapporterar samma punkt. Spoofing visas som rosa ringar (lager P) och egen larmklass. Cirkelmönster kan också vara ett vanligt väntemönster och får därför bara P3.</p>
           <p><span class="k">Korsvalidering.</span> Ungefär var femte minut hämtas samma område även från den andra gratiskällan (adsb.fi mot adsb.lol), högst 300 extra anrop per dygn så att adsb.lol:s gräns respekteras. Luftfartyg där källorna inte är överens om position eller NIC räknas som troliga dataartefakter: enskilda P3-larm döljs, hexlarm sänks ett steg och konfidensen dras ned. XS i statusraden visar överens/jämförda.</p>
           <p><span class="k">Kartmodeller.</span> C2 aggregerar unika luftfartyg i H3-hexar med GPSJAM-formeln 100 × max(0, n_dåliga - 1) / (n_bra + n_dåliga). RUTNÄT (Arvidsson/gpsjam-stil) använder rektangulära lat/lon-rutor och andelen unika flaggade flygplan: låg &lt; 2 %, medel 2–10 %, hög &gt; 10 %. DELAD visar båda, med synkad mitt och zoom.</p>
-          <p><span class="k">AIS.</span> Fartyg hämtas gratis från Fintraffic Digitraffic, Norges Kystverket (där anslutningen når) och, med nyckel, aisstream.io för västkusten.</p>
+          <p><span class="k">AIS.</span> Fartyg hämtas gratis från Fintraffic Digitraffic, Norges Kystverket (där anslutningen når) och, med nyckel, aisstream.io – över hela bevakningsområdet (Östersjön, Nordsjöns östra del och norska kusten, se docs/coverage.md).</p>
           <p><span class="k">Lokalisering.</span> Störkällan skattas ur geometrin hos berörda luftfartyg och fartyg. Resultatet är ett sökområde, inte en exakt koordinat. Underlaget är typiskt GPS L1 (civil ADS-B/AIS). L2 och övriga band kan bara infereras, inte bekräftas — ingen radiohårdvara används.</p>
           <p><span class="k">Sannolikhetskarta.</span> I stället för en enda punkt visas hur sannolikt det är att störkällan finns i varje 10 km-ruta (lager K). Kartan byggs av samma kostnadsytor som horisont- och NLS-metoden, omräknade till relativ sannolikhet. Ljusare bärnsten är mer sannolikt; tunn kontur visar området som rymmer 50 %. Statusraden anger ytan för 50 % och 90 %. Det är en modellbaserad uppskattning, inte en kalibrerad sannolikhet. Shift+K räknar om.</p>
           <p><span class="k">Uppspelning.</span> Y växlar till historikläge: kartan visar då lagrade hämtningar ur den lokala SQLite-databasen i stället för live. Spola med tidslinjen eller tangenterna, pausa med mellanslag och välj 1×, 10× eller 60× realtid. Larmlistan, spoofing, hexar och sannolikhetskartan följer den valda tidpunkten. Y igen återgår till live.</p>

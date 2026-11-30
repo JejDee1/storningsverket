@@ -42,7 +42,7 @@ def test_health_and_hex_endpoints(tmp_path, monkeypatch):
     ac = client.get("/api/aircraft").json()
     assert ac["features"]
     rings = client.get("/api/rings").json()
-    assert len(rings["features"]) == 5
+    assert len(rings["features"]) == 6  # 5/20/50/100/200/500 km
     alerts = client.get("/api/alerts").json()
     assert "alerts" in alerts
     home = client.get("/")

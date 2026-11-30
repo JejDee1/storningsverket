@@ -1,6 +1,6 @@
 /* Störningsverket C2 display — keyboard-first, dark-only, no official insignia. */
 (() => {
-  const PRESETS = [5, 20, 50, 100, 200];
+  const PRESETS = [5, 20, 50, 100, 200, 500];
   const VIEWS = ["c2", "alt", "split"];
   const VIEW_LABEL = { c2: "C2", alt: "RUTNÄT", split: "DELAD" };
   const state = {
@@ -107,7 +107,7 @@
 
   function updateRings() {
     if (!map.getSource("rings")) return;
-    const h = home();
+    const h = typeof ringCenter === "function" ? ringCenter() : home();
     const feats = (state.config?.zoom_presets_km || PRESETS).map((km) => ({
       type: "Feature",
       properties: { km, active: km === state.zoomKm },
@@ -117,7 +117,7 @@
     if (map.getSource("home")) {
       map.getSource("home").setData({
         type: "FeatureCollection",
-        features: [{ type: "Feature", properties: { name: h.name }, geometry: { type: "Point", coordinates: [h.lon, h.lat] } }],
+        features: [{ type: "Feature", properties: { name: home().name }, geometry: { type: "Point", coordinates: [home().lon, home().lat] } }],
       });
     }
   }
@@ -156,6 +156,98 @@
     document.querySelector(".crosshair").style.display = state.layers.grid ? "block" : "none";
     const on = Object.entries(state.layers).filter(([, v]) => v).map(([k]) => k.toUpperCase());
     document.getElementById("st-layers").textContent = "LAGER " + on.join(" ");
+  }
+
+  /* ---- Aircraft silhouettes per type class (like ADSBexchange), drawn once on a canvas.
+     Dark fill + radar-colour outline; green = normal, orange = GNSS-degraded. ---- */
+  const AC_ICON_CLASSES = ["heavy", "jet", "bizjet", "prop", "heli", "glider", "uav", "mil", "ground", "unknown"];
+  const AC_ICON_STATES = { n: "#7cff6b", d: "#ff7a18" };
+  const AC_ICON_PX = 40;
+  function acIconPath(ctx, kind) {
+    // Shapes on a 40x40 box, nose up (north); MapLibre rotates by track.
+    const P = (pts) => { ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); };
+    switch (kind) {
+      case "heavy": // wide body, long swept wings, 4-engine feel
+        P([[20, 2], [22.5, 6], [23, 15], [38, 24], [38, 27], [23, 22], [22.5, 31], [28, 35], [28, 37.5], [20, 35.5], [12, 37.5], [12, 35], [17.5, 31], [17, 22], [2, 27], [2, 24], [17, 15], [17.5, 6]]);
+        break;
+      case "jet": // narrow body
+        P([[20, 3], [21.8, 7], [22, 15], [35, 23], [35, 25.5], [22, 21.5], [21.6, 30], [26, 33.5], [26, 35.5], [20, 34], [14, 35.5], [14, 33.5], [18.4, 30], [18, 21.5], [5, 25.5], [5, 23], [18, 15], [18.2, 7]]);
+        break;
+      case "bizjet": // small, rear engines, T-tail
+        P([[20, 5], [21.4, 9], [21.6, 17], [31, 23], [31, 25], [21.6, 22], [22.8, 27], [22.4, 30], [26, 33], [26, 34.5], [20, 33.5], [14, 34.5], [14, 33], [17.6, 30], [17.2, 27], [18.4, 22], [9, 25], [9, 23], [18.4, 17], [18.6, 9]]);
+        break;
+      case "prop": // straight wings
+        P([[20, 4], [21.5, 8], [21.5, 14], [36, 15], [36, 19], [21.5, 19.5], [21, 30], [26.5, 31], [26.5, 34], [20, 34], [13.5, 34], [13.5, 31], [19, 30], [18.5, 19.5], [4, 19], [4, 15], [18.5, 14], [18.5, 8]]);
+        break;
+      case "heli": // body + tail boom; rotor drawn as a separate stroke
+        ctx.beginPath();
+        ctx.ellipse(20, 17, 6, 8.5, 0, 0, Math.PI * 2);
+        ctx.moveTo(21.2, 24.5); ctx.lineTo(21, 36); ctx.lineTo(25, 37.5); ctx.lineTo(25, 39); ctx.lineTo(15, 39); ctx.lineTo(15, 37.5); ctx.lineTo(19, 36); ctx.lineTo(18.8, 24.5);
+        ctx.closePath();
+        break;
+      case "glider": // very long thin wings
+        P([[20, 6], [21, 9], [21, 16], [39, 17.5], [39, 19.5], [21, 19.5], [20.7, 31], [24, 32], [24, 33.5], [16, 33.5], [16, 32], [19.3, 31], [19, 19.5], [1, 19.5], [1, 17.5], [19, 16], [19, 9]]);
+        break;
+      case "uav": // X-frame drone
+        ctx.beginPath();
+        ctx.moveTo(20, 13); ctx.lineTo(27, 7); ctx.lineTo(30, 10); ctx.lineTo(24, 17); ctx.lineTo(24, 23); ctx.lineTo(30, 30);
+        ctx.lineTo(27, 33); ctx.lineTo(20, 27); ctx.lineTo(13, 33); ctx.lineTo(10, 30); ctx.lineTo(16, 23); ctx.lineTo(16, 17);
+        ctx.lineTo(10, 10); ctx.lineTo(13, 7); ctx.closePath();
+        break;
+      case "mil": // delta fighter
+        P([[20, 2], [21.6, 9], [22, 16], [34, 30], [34, 32.5], [22.5, 29], [23.5, 35], [20, 34], [16.5, 35], [17.5, 29], [6, 32.5], [6, 30], [18, 16], [18.4, 9]]);
+        break;
+      case "ground": // vehicle box
+        P([[14, 10], [26, 10], [26, 30], [14, 30]]);
+        break;
+      default: // unknown: diamond with a nose tick
+        P([[20, 6], [29, 20], [20, 34], [11, 20]]);
+    }
+  }
+  function addAircraftIcons() {
+    const dpr = 2;
+    for (const kind of AC_ICON_CLASSES) {
+      for (const [st, color] of Object.entries(AC_ICON_STATES)) {
+        const c = document.createElement("canvas");
+        c.width = c.height = AC_ICON_PX * dpr;
+        const g = c.getContext("2d");
+        g.scale(dpr, dpr);
+        g.lineJoin = "round";
+        acIconPath(g, kind);
+        g.fillStyle = st === "d" ? "rgba(70,30,6,0.92)" : "rgba(10,28,14,0.92)";
+        g.fill();
+        g.strokeStyle = color;
+        g.lineWidth = 1.6;
+        g.stroke();
+        if (kind === "heli") {
+          g.beginPath();
+          g.moveTo(6, 6); g.lineTo(34, 28); g.moveTo(34, 6); g.lineTo(6, 28);
+          g.lineWidth = 1.4;
+          g.stroke();
+        }
+        const img = g.getImageData(0, 0, c.width, c.height);
+        const name = `ac-${kind}-${st}`;
+        if (!map.hasImage(name)) map.addImage(name, { width: c.width, height: c.height, data: img.data }, { pixelRatio: dpr });
+      }
+    }
+  }
+  // "zoom" may only be the input of a top-level interpolate, so the degraded (larger) size is its own curve.
+  const acIconSize = (k) => ["interpolate", ["linear"], ["zoom"], 4, 0.32 * k, 7, 0.46 * k, 10, 0.62 * k, 13, 0.8 * k];
+  function acSymbolLayer(id, state, extraFilter) {
+    return {
+      id,
+      type: "symbol",
+      source: "aircraft",
+      filter: extraFilter,
+      layout: {
+        "icon-image": ["concat", "ac-", ["coalesce", ["get", "icon"], "unknown"], "-", state],
+        "icon-size": acIconSize(state === "d" ? 1.15 : 1),
+        "icon-rotate": ["coalesce", ["get", "track"], 0],
+        "icon-rotation-alignment": "map",
+        "icon-allow-overlap": true,
+        "icon-ignore-placement": true,
+      },
+    };
   }
 
   map.on("load", () => {
@@ -221,20 +313,9 @@
       source: "home",
       paint: { "circle-radius": 4, "circle-color": "#3dffc8", "circle-stroke-width": 1, "circle-stroke-color": "#070908" },
     });
-    map.addLayer({
-      id: "ac-dot",
-      type: "circle",
-      source: "aircraft",
-      filter: ["!=", ["get", "degraded"], 1],
-      paint: { "circle-radius": 3, "circle-color": "#7cff6b", "circle-stroke-width": 0.5, "circle-stroke-color": "#070908" },
-    });
-    map.addLayer({
-      id: "ac-deg",
-      type: "circle",
-      source: "aircraft",
-      filter: ["==", ["get", "degraded"], 1],
-      paint: { "circle-radius": 5, "circle-color": "#ff7a18", "circle-stroke-width": 1, "circle-stroke-color": "#070908" },
-    });
+    addAircraftIcons();
+    map.addLayer(acSymbolLayer("ac-dot", "n", ["!=", ["get", "degraded"], 1]));
+    map.addLayer(acSymbolLayer("ac-deg", "d", ["==", ["get", "degraded"], 1]));
     map.addLayer({
       id: "vs-dot",
       type: "circle",
@@ -329,7 +410,7 @@
   function paintCursor() {
     const c = state.cursor;
     if (!c) return;
-    const h = home();
+    const h = ringCenter();
     const brg = bearing(h.lat, h.lon, c.lat, c.lon);
     const rng = distanceKm(h.lat, h.lon, c.lat, c.lon);
     setText("cur-lat", c.lat.toFixed(5));
@@ -369,7 +450,11 @@
       for (let y = (h / 2) % step; y < h; y += step) {
         ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
       }
-      const cx = w / 2, cy = h / 2;
+      let cx = w / 2, cy = h / 2;
+      if (state.ringMode !== "map" && state.config) {
+        const hp = map.project([home().lon, home().lat]);
+        cx = hp.x; cy = hp.y;
+      }
       const grad = ctx.createConicalGradient
         ? null
         : null;
@@ -402,6 +487,7 @@
     const cfg = await (await fetch("/api/config")).json();
     state.config = cfg;
     setText("home-label", (cfg.home?.name || "FOTSKAL").toUpperCase());
+    paintRingMode();
     setRange(50, { jump: true });
     applyLayerVisibility();
     await refresh();
@@ -416,6 +502,8 @@
     paintClock(now);
     paintCursor();
     if (state.lastStatus) paintStatus(state.lastStatus);
+    ringTick();
+    paintHover();
     paintControls();
   }
 
@@ -551,6 +639,10 @@
       icao: vs.mmsi, nic: "—", nac_p: "—", alt_baro: null,
       priority: "—",
     });
+    const pinKey = (ac && ac.icao) || (alert && alert.icao);
+    if (vs) state.hover = { kind: "vs", key: String(vs.mmsi), pinned: true };
+    else if (pinKey && state.aircraft.some((a) => String(a.icao) === String(pinKey))) state.hover = { kind: "ac", key: String(pinKey), pinned: true };
+    else if (state.hover && state.hover.pinned) state.hover = null;
     if (target && pan && target.lat != null) {
       map.easeTo({ center: [target.lon, target.lat], duration: 350 });
     }
@@ -699,6 +791,131 @@
     }
   }
 
+  /* ---- Hover / tap info card for aircraft and vessels (painted on the shared tick) ---- */
+  const HOVER_LAYERS = ["ac-deg", "ac-dot", "vs-dot"];
+  function pickFeature(point, tol) {
+    const layers = HOVER_LAYERS.filter((id) => map.getLayer(id) && map.getLayoutProperty(id, "visibility") !== "none");
+    if (!layers.length || !point) return null;
+    const feats = map.queryRenderedFeatures([[point.x - tol, point.y - tol], [point.x + tol, point.y + tol]], { layers });
+    let best = null, bestD = Infinity;
+    for (const f of feats) {
+      const c = f.geometry && f.geometry.coordinates;
+      if (!c) continue;
+      const p = map.project(c);
+      const d = (p.x - point.x) ** 2 + (p.y - point.y) ** 2;
+      if (d < bestD) { bestD = d; best = f; }
+    }
+    if (!best) return null;
+    const isVs = best.layer.id === "vs-dot";
+    return { kind: isVs ? "vs" : "ac", key: String(isVs ? best.properties.mmsi : best.properties.icao) };
+  }
+  function hoverRecord(h) {
+    if (!h) return null;
+    if (h.kind === "ac") return state.aircraft.find((a) => String(a.icao) === h.key) || null;
+    return state.vessels.find((v) => String(v.mmsi) === h.key) || null;
+  }
+  const fmtNum = (v, d = 0) => (v == null || v === "" || Number.isNaN(Number(v)) ? null : Number(v).toFixed(d));
+  function row(k, v) {
+    return v == null || v === "" ? "" : `<span>${k}</span><span>${escapeHtml(String(v))}</span>`;
+  }
+  function hoverHtml(h, r) {
+    if (h.kind === "ac") {
+      const title = r.flight || r.reg || (r.icao || "").toUpperCase();
+      const alt = r.alt_baro == null ? null : Number(r.alt_baro) <= 0 ? "MARK" : `${Math.round(r.alt_baro)} ft`;
+      const integ = r.nic == null && r.nac_p == null ? null : `${r.nic ?? "—"} / ${r.nac_p ?? "—"}`;
+      return `<div class="hc-head"><span class="hc-tag">FLYG</span><span class="hc-title">${escapeHtml(title)}</span>${r.degraded ? '<span class="hc-warn">GNSS-STÖRD</span>' : ""}</div>
+        <div class="hc-type">${escapeHtml(r.type_label || "Okänd typ")}</div>
+        <div class="kv">${row("REG", r.reg)}${row("ANROP", r.flight)}${row("OPERATÖR", r.operator)}${row("ICAO", (r.icao || "").toUpperCase())}${row("HÖJD", alt)}${row("FART", fmtNum(r.gs) && fmtNum(r.gs) + " kt")}${row("KURS", fmtNum(r.track) && fmtNum(r.track).padStart(3, "0") + "°")}${row("SQUAWK", r.squawk)}${row("NIC/NACP", integ)}${row("KÄLLA", r.source)}</div>`;
+    }
+    const title = r.name || r.mmsi;
+    return `<div class="hc-head"><span class="hc-tag vs">FARTYG</span><span class="hc-title">${escapeHtml(String(title))}</span></div>
+      <div class="hc-type">${escapeHtml(r.ship_type_label || "Okänd fartygstyp")}</div>
+      <div class="kv">${row("MMSI", r.mmsi)}${row("FLAGGA", r.flag)}${row("ANROP", r.callsign)}${row("IMO", r.imo)}${row("FART", fmtNum(r.sog, 1) && fmtNum(r.sog, 1) + " kn")}${row("KURS", fmtNum(r.cog) && fmtNum(r.cog).padStart(3, "0") + "°")}${row("DESTINATION", r.destination)}${row("KÄLLA", r.source)}</div>`;
+  }
+  const hoverEl = document.getElementById("hover-card");
+  let hoverLastHtml = "", hoverLastPos = "";
+  function paintHover() {
+    if (!hoverEl) return;
+    if (state.hoverDirty && !(state.hover && state.hover.pinned)) {
+      state.hover = state.hoverPoint ? pickFeature(state.hoverPoint, 6) : null;
+      state.hoverDirty = false;
+    }
+    const h = state.hover;
+    const r = hoverRecord(h);
+    if (!h || !r || state.view === "alt") {
+      if (hoverLastHtml) { hoverEl.classList.add("hidden"); hoverLastHtml = ""; hoverLastPos = ""; }
+      return;
+    }
+    const html = hoverHtml(h, r) + (h.pinned ? '<div class="hc-foot">Esc eller tryck på kartan stänger</div>' : "");
+    if (html !== hoverLastHtml) {
+      hoverEl.innerHTML = html;
+      hoverEl.classList.remove("hidden");
+      hoverEl.classList.toggle("pinned", !!h.pinned);
+      hoverLastHtml = html;
+    }
+    const p = map.project([r._lng, r._lat]);
+    const pane = map.getContainer();
+    const w = hoverEl.offsetWidth || 240, hh = hoverEl.offsetHeight || 160;
+    let x = Math.round(p.x + 16), y = Math.round(p.y + 16);
+    if (x + w > pane.clientWidth - 6) x = Math.round(p.x - w - 16);
+    if (y + hh > pane.clientHeight - 6) y = Math.round(p.y - hh - 16);
+    x = Math.max(4, x); y = Math.max(4, y);
+    const pos = `translate(${x}px, ${y}px)`;
+    if (pos !== hoverLastPos) { hoverEl.style.transform = pos; hoverLastPos = pos; }
+  }
+  map.on("mousemove", (e) => { state.hoverPoint = e.point; state.hoverDirty = true; });
+  map.getCanvas().addEventListener("mouseleave", () => { state.hoverPoint = null; state.hoverDirty = true; });
+  map.on("click", (e) => {
+    // Tap / click: pin the card (touch has no hover). Tap on empty map closes it.
+    const f = pickFeature(e.point, 14);
+    if (f) state.hover = { ...f, pinned: true };
+    else if (state.hover && state.hover.pinned) state.hover = null;
+    state.hoverDirty = false;
+  });
+  map.on("mouseenter", "ac-dot", () => { map.getCanvas().style.cursor = "pointer"; });
+  map.on("mouseenter", "ac-deg", () => { map.getCanvas().style.cursor = "pointer"; });
+  map.on("mouseenter", "vs-dot", () => { map.getCanvas().style.cursor = "pointer"; });
+  ["ac-dot", "ac-deg", "vs-dot"].forEach((id) => map.on("mouseleave", id, () => { map.getCanvas().style.cursor = ""; }));
+
+  /* ---- Ring centre: fixed on home (HEM) or following the map centre (KARTA) ---- */
+  const RING_KEY = "stv.ring.mode";
+  state.ringMode = (() => { try { return window.localStorage.getItem(RING_KEY) === "map" ? "map" : "home"; } catch (_) { return "home"; } })();
+  function ringCenter() {
+    if (state.ringMode === "map") {
+      const c = map.getCenter();
+      return { lat: c.lat, lon: c.lng, name: "KARTA" };
+    }
+    return home();
+  }
+  function setRingMode(mode) {
+    state.ringMode = mode === "map" ? "map" : "home";
+    try { window.localStorage.setItem(RING_KEY, state.ringMode); } catch (_) { /* private mode */ }
+    state.ringSig = "";
+    updateRings();
+    paintRingMode();
+  }
+  function paintRingMode() {
+    setText("st-ring", state.ringMode === "map" ? "RING KARTA" : "RING HEM");
+    setText("home-label-k", state.ringMode === "map" ? "MITT" : "HEM");
+    setText("home-label", state.ringMode === "map" ? "KARTA" : (home().name || "FOTSKAL").toUpperCase());
+  }
+  function ringTick() {
+    if (state.ringMode !== "map") return;
+    const c = map.getCenter();
+    const sig = c.lat.toFixed(4) + "," + c.lng.toFixed(4);
+    if (sig !== state.ringSig) { state.ringSig = sig; updateRings(); }
+  }
+
+  /* ---- Whole-region view (coverage box from config.yaml) ---- */
+  function regionView() {
+    const b = state.config?.coverage?.bbox;
+    if (!b) return;
+    state.zoomKm = "region";
+    setText("range-readout", "R REGION");
+    map.fitBounds([[b[0][1], b[0][0]], [b[1][1], b[1][0]]], { padding: 24, duration: 400 });
+    updateRings();
+  }
+
   /* ---- Actions: one registry shared by the keyboard and the REGLAGE panel ---- */
   function zoomPreset(n) {
     const presets = state.config?.zoom_presets_km || PRESETS;
@@ -721,6 +938,7 @@
   }
   function escapeAction() {
     if (state.trend) { toggleTrend(); return; }
+    if (state.hover && state.hover.pinned) { state.hover = null; return; }
     state.selectedId = null;
     showDetail(null);
     renderAlerts();
@@ -736,6 +954,9 @@
     "zoom-3": () => zoomPreset(3),
     "zoom-4": () => zoomPreset(4),
     "zoom-5": () => zoomPreset(5),
+    "zoom-6": () => zoomPreset(6),
+    "zoom-region": () => regionView(),
+    "ring-mode": () => setRingMode(state.ringMode === "map" ? "home" : "map"),
     "zoom-in": () => map.zoomTo(map.getZoom() + 0.4),
     "zoom-out": () => map.zoomTo(map.getZoom() - 0.4),
     "home": () => setRange(state.zoomKm, { jump: false }),
@@ -787,7 +1008,7 @@
 
   /* Keyboard map -> action id. Shift variants are resolved in keyAction(). */
   const KEYMAP = {
-    "1": "zoom-1", "2": "zoom-2", "3": "zoom-3", "4": "zoom-4", "5": "zoom-5",
+    "1": "zoom-1", "2": "zoom-2", "3": "zoom-3", "4": "zoom-4", "5": "zoom-5", "6": "zoom-6", "7": "zoom-region", "c": "ring-mode",
     "+": "zoom-in", "=": "zoom-in", "-": "zoom-out", "_": "zoom-out",
     "h": "home",
     "ArrowLeft": "pan-left", "ArrowRight": "pan-right", "d": "pan-right",
@@ -815,7 +1036,7 @@
     }
     return KEYMAP[k] || null;
   }
-  const NO_PREVENT = new Set(["zoom-1", "zoom-2", "zoom-3", "zoom-4", "zoom-5", "zoom-in", "zoom-out", "home", "alert-detail", "alert-close"]);
+  const NO_PREVENT = new Set(["zoom-1", "zoom-2", "zoom-3", "zoom-4", "zoom-5", "zoom-6", "zoom-region", "zoom-in", "zoom-out", "home", "alert-detail", "alert-close"]);
 
   window.addEventListener("keydown", (e) => {
     if (e.target && ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName) && e.target.type !== "range" && !state.help) return;
@@ -894,7 +1115,9 @@
   function controlActive(id) {
     const L = state.layers, pb = state.playback;
     switch (id) {
-      case "zoom-1": case "zoom-2": case "zoom-3": case "zoom-4": case "zoom-5": {
+      case "zoom-region": return state.zoomKm === "region";
+      case "ring-mode": return state.ringMode === "map";
+      case "zoom-1": case "zoom-2": case "zoom-3": case "zoom-4": case "zoom-5": case "zoom-6": {
         const presets = state.config?.zoom_presets_km || PRESETS;
         return presets[Number(id.slice(5)) - 1] === state.zoomKm;
       }
@@ -937,6 +1160,7 @@
     });
     setText("ctl-play-label", state.playback.playing ? "PAUSA" : "SPELA");
     setText("ctl-speed-label", "HAST " + state.playback.speed + "×");
+    setText("ctl-ring-label", state.ringMode === "map" ? "RINGCENTRUM: KARTA" : "RINGCENTRUM: HEM");
   }
   if (ctlEl) {
     ctlEl.addEventListener("click", (e) => {
@@ -1147,6 +1371,6 @@
     if (window.STVAlt) window.STVAlt.resize();
   });
 
-  window.STV = { VIEWS, VIEW_LABEL, map, state, home, setView, cycleView, setRange, ACTIONS, runAction, setControlsOpen };
+  window.STV = { VIEWS, VIEW_LABEL, map, state, home, setView, cycleView, setRange, ACTIONS, runAction, setControlsOpen, hoverHtml, setRingMode, regionView };
   window.dispatchEvent(new Event("stv:ready"));
 })();

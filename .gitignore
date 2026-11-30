@@ -10,7 +10,7 @@ build/
 .ruff_cache/
 .coverage
 htmlcov/
-data/
+/data/
 *.db
 *.sqlite
 *.sqlite3

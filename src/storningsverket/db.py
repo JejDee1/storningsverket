@@ -188,6 +188,16 @@ EXTRA_COLUMNS: dict[str, list[tuple[str, str]]] = {
         ("nic_floor", "INTEGER"),
         ("xsrc", "INTEGER"),
         ("xsrc_note", "TEXT"),
+        ("reg", "TEXT"),
+        ("ac_desc", "TEXT"),
+        ("operator", "TEXT"),
+        ("squawk", "TEXT"),
+        ("category", "TEXT"),
+    ],
+    "ais_observations": [
+        ("callsign", "TEXT"),
+        ("imo", "TEXT"),
+        ("destination", "TEXT"),
     ],
 }
 
@@ -233,6 +243,7 @@ OBSERVATION_COLUMNS = [
     "nic", "nac_p", "sil", "rc", "gps_ok_before", "degraded", "low_nic",
     "low_nacp", "integrity_unknown", "excluded_reason", "h3_cell",
     "gs", "track", "ac_type", "nic_basis", "nic_floor",
+    "reg", "ac_desc", "operator", "squawk", "category",
 ]
 
 
@@ -296,7 +307,7 @@ def latest_run(conn: sqlite3.Connection) -> dict[str, Any] | None:
     return dict(row) if row else None
 
 
-def latest_observations(conn: sqlite3.Connection, limit: int = 2000) -> list[dict[str, Any]]:
+def latest_observations(conn: sqlite3.Connection, limit: int = 20000) -> list[dict[str, Any]]:
     last = conn.execute("SELECT MAX(ts) AS ts FROM observations").fetchone()
     if not last or not last["ts"]:
         return []
@@ -329,11 +340,11 @@ def insert_ais_observations(conn: sqlite3.Connection, rows: list[dict[str, Any]]
         return 0
     cols = [
         "ts", "mmsi", "source", "name", "ship_type", "lat", "lon",
-        "sog", "cog", "heading", "nav_stat", "h3_cell",
+        "sog", "cog", "heading", "nav_stat", "h3_cell", "callsign", "imo", "destination",
     ]
     conn.executemany(
-        f"INSERT INTO ais_observations ({', '.join(cols)}) VALUES ({', '.join(':' + c for c in cols)})",
-        rows,
+        f"INSERT INTO ais_observations ({', '.join(cols)}) VALUES ({', '.join('?' for _ in cols)})",
+        [tuple(r.get(c) for c in cols) for r in rows],
     )
     return len(rows)
 
@@ -360,7 +371,7 @@ def latest_ais_run(conn: sqlite3.Connection) -> dict[str, Any] | None:
     return dict(row) if row else None
 
 
-def latest_vessels(conn: sqlite3.Connection, limit: int = 4000) -> list[dict[str, Any]]:
+def latest_vessels(conn: sqlite3.Connection, limit: int = 20000) -> list[dict[str, Any]]:
     last = conn.execute("SELECT MAX(ts) AS ts FROM ais_observations").fetchone()
     if not last or not last["ts"]:
         return []
@@ -566,7 +577,7 @@ def snapshot_times(conn: sqlite3.Connection, *, since: str, until: str | None = 
     return [r["ts"] for r in rows]
 
 
-def observations_at(conn: sqlite3.Connection, ts: str, limit: int = 4000) -> tuple[str | None, list[dict[str, Any]]]:
+def observations_at(conn: sqlite3.Connection, ts: str, limit: int = 20000) -> tuple[str | None, list[dict[str, Any]]]:
     """The newest snapshot at or before ``ts``."""
     row = conn.execute("SELECT MAX(ts) AS ts FROM observations WHERE ts <= ?", (ts,)).fetchone()
     snap = row["ts"] if row and row["ts"] else None
@@ -587,10 +598,42 @@ def hexes_at(conn: sqlite3.Connection, ts: str) -> list[dict[str, Any]]:
     ).fetchall()]
 
 
-def vessels_at(conn: sqlite3.Connection, ts: str, limit: int = 4000) -> list[dict[str, Any]]:
+def vessels_at(conn: sqlite3.Connection, ts: str, limit: int = 20000) -> list[dict[str, Any]]:
     row = conn.execute("SELECT MAX(ts) AS ts FROM ais_observations WHERE ts <= ?", (ts,)).fetchone()
     if not row or not row["ts"]:
         return []
     return [dict(r) for r in conn.execute(
         "SELECT * FROM ais_observations WHERE ts = ? ORDER BY mmsi LIMIT ?", (row["ts"], limit)
     ).fetchall()]
+
+
+_LAST_PRUNE: dict[str, float] = {}
+
+
+def prune_old(conn: sqlite3.Connection, settings: Any, *, force: bool = False) -> dict[str, int]:
+    """Retention: drop raw rows older than ``coverage.retention_hours`` (at most once an hour).
+
+    Aggregated hex buckets are kept longer (``hex_retention_days``); spoof events,
+    localizations and reports are small and kept.
+    """
+    import time as _time
+    from datetime import datetime as _dt, timedelta as _td, timezone as _tz
+
+    key = str(settings.db_path)
+    now = _time.monotonic()
+    if not force and now - _LAST_PRUNE.get(key, -1e9) < 3600:
+        return {}
+    _LAST_PRUNE[key] = now
+    cov = settings.coverage
+    if not cov.retention_hours or cov.retention_hours <= 0:
+        return {}
+    fmt = "%Y-%m-%dT%H:%M:%SZ"
+    cut = (_dt.now(_tz.utc) - _td(hours=float(cov.retention_hours))).strftime(fmt)
+    out = {
+        "observations": conn.execute("DELETE FROM observations WHERE ts < ?", (cut,)).rowcount,
+        "ais_observations": conn.execute("DELETE FROM ais_observations WHERE ts < ?", (cut,)).rowcount,
+    }
+    if cov.hex_retention_days and cov.hex_retention_days > 0:
+        hcut = (_dt.now(_tz.utc) - _td(days=float(cov.hex_retention_days))).strftime(fmt)
+        out["hex_stats"] = conn.execute("DELETE FROM hex_stats WHERE bucket_start < ?", (hcut,)).rowcount
+    return out

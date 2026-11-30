@@ -90,3 +90,12 @@ Tangenten `F` växlar AIS-fartygslagret i C2-vyn (`V` är reserverad för vyväx
 | `Y` | Uppspelning | Ram med cyan kant längst ned i kartytan: läge, hastighet, tidslinje, tid (UTC), bild n/N. Uppspelningsklockan drivs av samma 100 ms-tick som alla avläsningar — ingen egen timer, inget flimmer. Kartdata byts bara när en ny bild nås. |
 
 Statusraden har fått `XS` (korsvalidering överens/jämförda), `SANNOLIKHET` (50/90 %-yta) och `SPF` (luftfartyg med spoofingindikation).
+
+## Nytt i v0.3
+
+- **Infokort (hovring/tryck).** Samma kort i C2, RUTNÄT och DELAD: mörk panel, 1 px grön kant, rubrikrad med etikett FLYG (grön) eller FARTYG (cyan) och anrop/namn, typrad i bärnsten, därefter nyckel/värde-rader i versaler (REG, ANROP, OPERATÖR, HÖJD, FART, KURS, SQUAWK, NIC/NACP, KÄLLA respektive MMSI, FLAGGA, ANROP, IMO, FART, KURS, DESTINATION). Kortet målas på den gemensamma 100 ms-ticken och skrivs bara om när innehåll eller läge ändras – inget flimmer. Det vänds åt vänster/uppåt vid kanten. Tryck eller klick låser kortet; `Esc` eller tryck på tom karta stänger.
+- **Flygplanssymboler.** Siluetter per klass (tungt, jet, affärsjet, propeller, helikopter, segel, UAV, militärt, markfordon, okänt), mörk fyllning och grön kontur (#7cff6b), orange kontur och 15 % större vid GNSS-degradering (#ff7a18). Roteras efter kurs. Spoofing (rosa ring) och P1-markörer ritas ovanpå.
+- **Ringcentrum.** `C` växlar HEM (Fotskäl) / KARTA (kartans mitt). Ringar, svep och BRG/RNG följer valet; hemmarkören står kvar. Statusraden visar RING HEM / RING KARTA.
+- **Zoom 500 km och REGION.** `6` och `7`; REGION passar in hela `coverage.bbox`.
+- **Logotyp.** Färgsymbolen i topplistens vänstra hörn och den liggande mörka logotypen i hjälprutan. Logotypens blå/gula används bara som liten accent; radarpaletten och det enda typsnittet gäller i övrigt. Se [brand.md](brand.md).
+- Teckensnittet saknar pilsymboler och U+2212; skriv ord och vanligt minustecken.

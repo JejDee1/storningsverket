@@ -135,6 +135,26 @@ def fit_on(bg, img: Image.Image, size, *, max_w=0.9, max_h=0.9, anchor_y=0.5) ->
     return out
 
 
+HEADER_PX = 32  # CSS height of the wordmark in the 44 px top bar
+
+
+def white_wordmark(path: Path) -> Image.Image:
+    """White-on-dark-grey wordmark -> white with alpha from brightness, cropped to the artwork."""
+    src = Image.open(path).convert("RGB")
+    grey = src.convert("L")
+    bg = sorted(grey.getpixel((x, y)) for x in (0, src.width - 1) for y in (0, src.height - 1))[1]
+    lut = [0 if v <= bg + 4 else min(255, round((v - bg) * 255 / max(1, 250 - bg))) for v in range(256)]
+    alpha = grey.point(lut)
+    out = Image.new("RGBA", src.size, (255, 255, 255, 0))
+    out.putalpha(alpha)
+    box = alpha.point(lambda v: 255 if v > 24 else 0).getbbox()
+    if box:
+        pad = 4
+        box = (max(0, box[0] - pad), max(0, box[1] - pad), min(src.width, box[2] + pad), min(src.height, box[3] + pad))
+        out = out.crop(box)
+    return out
+
+
 def build() -> dict:
     sheet = Image.open(SHEET).convert("RGB")
     if sheet.size != (1600, 1000):
@@ -183,6 +203,13 @@ def build() -> dict:
     for w, h in SMALL_SIZES:
         fit_on((0, 0, 0, 0), emblem, (w, h), max_w=0.9, max_h=0.9).save(inst / f"small-{w}x{h}.png")
 
+    # Header: Joel's monochrome white wordmark (packaging/logo-source.png), grey background
+    # removed so it sits on the dark top bar; 1x and 2x for high-DPI screens.
+    mono = white_wordmark(pk / "logo-source.png")
+    for scale in (1, 2):
+        hh = HEADER_PX * scale
+        mono.resize((round(mono.width * hh / mono.height), hh), Image.Resampling.LANCZOS).save(brand_static / f"wordmark-white-{scale}x.png")
+
     docs = ROOT / "docs" / "brand"
     docs.mkdir(parents=True, exist_ok=True)
     hdark.save(docs / "lockup-horizontal-dark.png")
@@ -190,6 +217,7 @@ def build() -> dict:
     stacked.save(docs / "lockup-stacked-dark.png")
     emblem.save(docs / "symbol.png")
     frames[-1].save(docs / "app-icon-256.png")
+    mono.save(docs / "wordmark-white.png")
     return {"app_icon_px": app.size, "radius_frac": radius, "emblem_frac": round(emblem_frac, 3), "emblem_px": emblem.size,
             "stacked_px": stacked.size, "horizontal_dark_px": hdark.size}
 

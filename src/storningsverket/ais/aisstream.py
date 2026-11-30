@@ -45,7 +45,11 @@ def resolve_key(settings: Any) -> str:
 
 
 def bbox(settings: Any) -> list[list[float]]:
-    box = getattr(settings.ais, "aisstream_bbox", None) or WEST_COAST_BBOX
+    cov = getattr(settings, "coverage", None)
+    if cov is not None and cov.enabled and cov.ais_follow and cov.bbox:
+        box = cov.bbox
+    else:
+        box = getattr(settings.ais, "aisstream_bbox", None) or WEST_COAST_BBOX
     (a, b), (c, d) = box
     return [[min(a, c), min(b, d)], [max(a, c), max(b, d)]]
 
@@ -58,6 +62,9 @@ def subscription(key: str, box: list[list[float]]) -> str:
             "FilterMessageTypes": list(POSITION_TYPES) + list(STATIC_TYPES),
         }
     )
+
+
+STATIC_FIELDS = ("name", "ship_type", "callsign", "imo", "destination")
 
 
 def _now_iso() -> str:
@@ -83,7 +90,16 @@ def parse_message(ev: dict[str, Any]) -> tuple[str, dict[str, Any]] | None:
         stype = body.get("Type")
         if stype is None:
             stype = (body.get("ReportB") or {}).get("ShipType")
-        return "static", {"mmsi": mmsi, "name": name, "ship_type": int(stype) if isinstance(stype, (int, float)) and stype else None}
+        rb = body.get("ReportB") or {}
+        imo = body.get("ImoNumber")
+        return "static", {
+            "mmsi": mmsi,
+            "name": name,
+            "ship_type": int(stype) if isinstance(stype, (int, float)) and stype else None,
+            "callsign": (str(body.get("CallSign") or rb.get("CallSign") or "").strip()) or None,
+            "imo": str(int(imo)) if isinstance(imo, (int, float)) and imo else None,
+            "destination": (str(body.get("Destination") or "").strip()) or None,
+        }
     if mtype not in POSITION_TYPES:
         return None
     body = msg.get(mtype) or {}
@@ -137,7 +153,7 @@ class _Store:
             self.n_messages += 1
             if kind == "static":
                 old = self.static.get(rec["mmsi"], {})
-                self.static[rec["mmsi"]] = {k: rec.get(k) or old.get(k) for k in ("name", "ship_type")}
+                self.static[rec["mmsi"]] = {k: rec.get(k) or old.get(k) for k in STATIC_FIELDS}
                 return
             if not _in_box(rec["lat"], rec["lon"], self.box):
                 return
@@ -152,8 +168,8 @@ class _Store:
                     continue
                 r = dict(rec)
                 st = self.static.get(mmsi) or {}
-                r["name"] = r.get("name") or st.get("name")
-                r["ship_type"] = r.get("ship_type") or st.get("ship_type")
+                for k in STATIC_FIELDS:
+                    r[k] = r.get(k) or st.get(k)
                 out.append(r)
         return out
 

@@ -106,6 +106,9 @@ class AisMessage:
     nav_stat: int | None = None
     name: str | None = None
     ship_type: int | None = None
+    callsign: str | None = None
+    imo: str | None = None
+    destination: str | None = None
     pos_acc: bool | None = None
     channel: str = ""
     raw: str = ""
@@ -193,6 +196,10 @@ def decode_payload(payload: str, *, channel: str = "", raw: str = "", fill_bits:
     if msg_type == 5 and len(bits) >= 421:
         msg.ship_type = ubits(bits, 232, 8)
         msg.name = ais_text(bits, 112, 120)
+        imo = ubits(bits, 40, 30)
+        msg.imo = str(imo) if imo else None
+        msg.callsign = ais_text(bits, 70, 42) or None
+        msg.destination = ais_text(bits, 302, 120) or None
         return msg
     return msg if msg_type else None
 

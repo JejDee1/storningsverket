@@ -1,0 +1,147 @@
+# ITU Maritime Identification Digits (first three digits of a ship MMSI) -> flag state, Swedish names.
+# From the public ITU MID table; CC0 / public domain. Extend freely.
+mid,flag
+201,Albanien
+202,Andorra
+203,Österrike
+204,Portugal (Azorerna)
+205,Belgien
+206,Belarus
+207,Bulgarien
+208,Vatikanstaten
+209,Cypern
+210,Cypern
+211,Tyskland
+212,Cypern
+213,Georgien
+214,Moldavien
+215,Malta
+216,Armenien
+218,Tyskland
+219,Danmark
+220,Danmark
+224,Spanien
+225,Spanien
+226,Frankrike
+227,Frankrike
+228,Frankrike
+229,Malta
+230,Finland
+231,Färöarna
+232,Storbritannien
+233,Storbritannien
+234,Storbritannien
+235,Storbritannien
+236,Gibraltar
+237,Grekland
+238,Kroatien
+239,Grekland
+240,Grekland
+241,Grekland
+242,Marocko
+243,Ungern
+244,Nederländerna
+245,Nederländerna
+246,Nederländerna
+247,Italien
+248,Malta
+249,Malta
+250,Irland
+251,Island
+252,Liechtenstein
+253,Luxemburg
+254,Monaco
+255,Portugal (Madeira)
+256,Malta
+257,Norge
+258,Norge
+259,Norge
+261,Polen
+262,Montenegro
+263,Portugal
+264,Rumänien
+265,Sverige
+266,Sverige
+267,Slovakien
+268,San Marino
+269,Schweiz
+270,Tjeckien
+271,Turkiet
+272,Ukraina
+273,Ryssland
+274,Nordmakedonien
+275,Lettland
+276,Estland
+277,Litauen
+278,Slovenien
+279,Serbien
+303,USA (Alaska)
+304,Antigua och Barbuda
+305,Antigua och Barbuda
+308,Bahamas
+309,Bahamas
+310,Bermuda
+311,Bahamas
+312,Belize
+314,Barbados
+316,Kanada
+319,Caymanöarna
+338,USA
+339,Jamaica
+341,Saint Kitts och Nevis
+345,Mexiko
+351,Panama
+352,Panama
+353,Panama
+354,Panama
+355,Panama
+356,Panama
+357,Panama
+366,USA
+367,USA
+368,USA
+369,USA
+370,Panama
+371,Panama
+372,Panama
+373,Panama
+374,Panama
+375,Saint Vincent och Grenadinerna
+376,Saint Vincent och Grenadinerna
+377,Saint Vincent och Grenadinerna
+378,Brittiska Jungfruöarna
+403,Saudiarabien
+412,Kina
+413,Kina
+414,Kina
+416,Taiwan
+419,Indien
+422,Iran
+431,Japan
+432,Japan
+440,Sydkorea
+441,Sydkorea
+470,Förenade Arabemiraten
+471,Förenade Arabemiraten
+477,Hongkong
+511,Palau
+518,Cooköarna
+525,Indonesien
+533,Malaysia
+538,Marshallöarna
+548,Filippinerna
+563,Singapore
+564,Singapore
+565,Singapore
+566,Singapore
+574,Vietnam
+576,Vanuatu
+577,Vanuatu
+601,Sydafrika
+613,Kamerun
+620,Komorerna
+636,Liberia
+637,Liberia
+667,Sierra Leone
+671,Togo
+677,Tanzania

@@ -18,7 +18,7 @@ def test_default_home_is_fotskal(tmp_path, monkeypatch):
     assert abs(settings.home.lat - 57.70) < 0.2
     assert abs(settings.home.lon - 12.40) < 0.2
     assert settings.zoom_presets_km[0] == 5
-    assert settings.zoom_presets_km[-1] == 200
+    assert settings.zoom_presets_km[-1] == 500
 
 
 def test_legacy_sqlite_renamed(tmp_path, monkeypatch):

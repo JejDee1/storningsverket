@@ -15,6 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from storningsverket.adsb.ingest import ingest_once
 from storningsverket.alerts import build_alerts, recent_spoof_events  # noqa: F401 — re-exported
 from storningsverket.api.gnss_cells import register_gnss_routes
+from storningsverket.lookup import enrich_aircraft, enrich_vessel
 from storningsverket.config import Settings, load_settings
 from storningsverket.db import (
     connect,
@@ -268,7 +269,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         for ac in rows:
             if ac.get("lat") is None or ac.get("lon") is None:
                 continue
-            props = dict(ac)
+            props = enrich_aircraft(dict(ac))
             props["mgrs"] = to_mgrs(ac["lat"], ac["lon"], 4)
             props["range_km"] = round(haversine_m(home.lat, home.lon, ac["lat"], ac["lon"]) / 1000.0, 1)
             props["bearing"] = round(bearing_deg(home.lat, home.lon, ac["lat"], ac["lon"]), 1)
@@ -415,7 +416,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         for vs in rows:
             if vs.get("lat") is None or vs.get("lon") is None:
                 continue
-            props = dict(vs)
+            props = enrich_vessel(dict(vs))
             props["mgrs"] = to_mgrs(vs["lat"], vs["lon"], 4)
             props["range_km"] = round(haversine_m(home.lat, home.lon, vs["lat"], vs["lon"]) / 1000.0, 1)
             props["bearing"] = round(bearing_deg(home.lat, home.lon, vs["lat"], vs["lon"]), 1)
@@ -618,11 +619,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             conn.close()
         alerts = build_alerts(hexes, aircraft, settings, spoof)
 
-        def pts(rows: list[dict[str, Any]]) -> dict[str, Any]:
+        def pts(rows: list[dict[str, Any]], enrich: Any) -> dict[str, Any]:
             return {
                 "type": "FeatureCollection",
                 "features": [
-                    {"type": "Feature", "properties": r, "geometry": {"type": "Point", "coordinates": [r["lon"], r["lat"]]}}
+                    {"type": "Feature", "properties": enrich(dict(r)), "geometry": {"type": "Point", "coordinates": [r["lon"], r["lat"]]}}
                     for r in rows
                     if r.get("lat") is not None and r.get("lon") is not None
                 ],
@@ -631,8 +632,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {
             "requested": ts,
             "ts": snap,
-            "aircraft": pts(aircraft),
-            "vessels": pts(vessels),
+            "aircraft": pts(aircraft, enrich_aircraft),
+            "vessels": pts(vessels, enrich_vessel),
             "hexes": {"type": "FeatureCollection", "features": [_hex_feature(r) for r in hexes]},
             "spoofing": spoof_geojson(spoof, settings),
             "alerts": alerts,

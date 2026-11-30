@@ -134,6 +134,7 @@ def test_digitraffic_parse_and_radius(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     settings = load_settings()
     settings.ais.radius_nm = 50
+    settings.coverage.ais_follow = False  # radius mode (coverage box tested in test_coverage.py)
     inside = {
         "type": "FeatureCollection",
         "features": [

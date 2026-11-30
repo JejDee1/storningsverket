@@ -80,14 +80,14 @@ Docker (`Dockerfile`, `docker-compose.yml`) finns som **valfritt** alternativ, i
 
 ## Dashboard (kort)
 
-Mörk C2-/radar-yta, tangentbordsstyrd. `1`–`5` zoomar 5/20/50/100/200 km runt hempositionen. Pilar och `W`/`S`/`D` panorera, `H` hem, `Tab` bladlar larm, `Enter` detalj, `Esc` tillbaka. `?` eller knappen `?` intill vyväxlaren öppnar hjälprutan. **Utan tangentbord:** knappen **REGLAGE** intill vyväxlaren (eller tangenten `B`) öppnar en flyttbar knappanel med *alla* tangentbordsfunktioner — se nedan. Statusraden visar feedhälsa, senaste uppdatering, luftfartyg (`AC`), fartyg (`VS`) och larmantal. Larmnivåer: **P1** (röd hex), **P2** (gul hex), **P3** (enskilt luftfartyg) — utan blink.
+Mörk C2-/radar-yta, tangentbordsstyrd. `1`–`6` zoomar 5/20/50/100/200/500 km runt hempositionen, `7` visar hela bevakningsområdet (REGION) och `C` växlar ringcentrum mellan hemmet (Fotskäl) och kartans mitt. Pilar och `W`/`S`/`D` panorera, `H` hem, `Tab` bladlar larm, `Enter` detalj, `Esc` tillbaka. `?` eller knappen `?` intill vyväxlaren öppnar hjälprutan. **Utan tangentbord:** knappen **REGLAGE** intill vyväxlaren (eller tangenten `B`) öppnar en flyttbar knappanel med *alla* tangentbordsfunktioner — se nedan. Statusraden visar feedhälsa, senaste uppdatering, luftfartyg (`AC`), fartyg (`VS`) och larmantal. Larmnivåer: **P1** (röd hex), **P2** (gul hex), **P3** (enskilt luftfartyg) — utan blink.
 
 **Vyväxling:** en segmenterad kontroll i mitten av topplisten (C2 / RUTNÄT / DELAD) och tangenten `V` stegar mellan lägena. C2 är den militärinspirerade radarytan (ringar, H3-hex, NIC-flaggade luftfartyg). RUTNÄT är den alternativa Leaflet-vyn portad från ara-klone (Arvidssons / gpsjam-modell: rektangulärt rutnät, flygplanssilhuetter, tidsfönster). DELAD visar båda sida vid sida med synkad mitt och zoom. `F` växlar AIS-fartygslagret i C2-vyn.
 
 **REGLAGE (knappanel, v0.2.1):** ett eget flytande fönster med stora knappar för allt som annars görs med tangentbordet, så att mus eller pekskärm räcker:
 
 - **VY** — C2, RUTNÄT, DELAD, VÄXLA VY (`V`)
-- **ZOOM** — 5/20/50/100/200 KM (`1`–`5`), ZOOMA IN (`+`), ZOOMA UT (`-`), HEM (`H`)
+- **ZOOM** — 5/20/50/100/200/500 KM (`1`–`6`), REGION (`7`), RINGCENTRUM: HEM / KARTA (`C`), ZOOMA IN (`+`), ZOOMA UT (`-`), HEM (`H`)
 - **PANORERA** — UPP, VÄNSTER, HÖGER, NER (pilar, `W`/`S`/`D`)
 - **LAGER** — LUFTFARTYG (`A`), FARTYG (AIS) (`F`), H3-HEX (`X`), RINGAR (`R`), SVEP / RUTNÄT (`G`), LARMMARKÖRER (`L`), SPOOFING (`P`), SANNOLIKHET (`K`), RÄKNA OM (`Shift+K`)
 - **LARM OCH MÅL** — FÖREGÅENDE (`Shift+Tab`), NÄSTA (`Tab`), DETALJ (`Enter`), STÄNG (`Esc`)
@@ -95,6 +95,17 @@ Mörk C2-/radar-yta, tangentbordsstyrd. `1`–`5` zoomar 5/20/50/100/200 km runt
 - **DATA** — HÄMTA NU (`I`), TREND (`T`), GEOJSON (`E`), KML (`Shift+E`), HJÄLP (`?`)
 
 Knapparna och tangenterna anropar samma funktioner, så av/på-lägen (lager, vy, zoomförval, uppspelning, trend, hjälp) visas alltid lika oavsett väg. Uppspelningsknapparna är gråa tills HISTORIK är på. Dra i rubriken för att flytta panelen; den håller sig inom fönstret och kommer ihåg både läge och om den var öppen (webbläsarens `localStorage`).
+
+### Nytt i v0.3
+
+| Funktion | Kort | Tangent | Dokument |
+| --- | --- | --- | --- |
+| Hela Östersjöregionen | ADS-B och AIS över 53–71,5° N, 4–32° Ö (Norden, Baltikum, Skagerrak, Bottenviken, Finska viken) i stället för 250 NM runt Fotskäl. Fotskäl är fortfarande hem. | `6` (500 km), `7` (REGION) | [docs/coverage.md](docs/coverage.md) |
+| Infokort vid hovring | Håll muspekaren över ett flygplan eller fartyg – i C2, RUTNÄT och DELAD – för typ (t.ex. ”A320 – Airbus A320”), registrering, anrop, operatör, höjd, fart, kurs, squawk, NIC/NACp och källa, respektive namn, fartygstyp på svenska, MMSI, flagga, anrop/IMO, fart, kurs och destination. Tryck/klick låser kortet (pekskärm). | mus/tryck, `Esc` | [docs/style.md](docs/style.md) |
+| Flygplanssymboler | Siluetter efter typ (tungt, jet, affärsjet, propeller, helikopter, segel, UAV, militärt, markfordon, okänt), roterade efter kurs. Grön/orange kontur som tidigare. | — | hjälprutan (`?`) |
+| Ringcentrum | Ringar, svep och BRG/RNG antingen fast på Fotskäl (HEM) eller efter kartans mitt (KARTA). Sparas i webbläsaren, visas i statusraden. | `C` | [docs/style.md](docs/style.md) |
+| Fartyg i RUTNÄT | AIS-fartyg visas nu också i den alternativa vyn. | — | — |
+| Ny logotyp och ikon | Programikon, installationsbilder och logotyp ur den officiella logotypöversikten. | — | [docs/brand.md](docs/brand.md) |
 
 ### Nytt i v0.2 (bortom ARA)
 
@@ -106,7 +117,7 @@ Knapparna och tangenterna anropar samma funktioner, så av/på-lägen (lager, vy
 | Sannolikhetskarta | Störkällans position som sannolikhet per 10 km-ruta i stället för en punkt; 50/90 %-yta i statusraden. | `K`, `Shift+K` | [docs/papers.md](docs/papers.md) |
 | Uppspelning | Historik ur SQLite med tidslinje, spela/pausa, steg och 1×/10×/60×. | `Y`, mellanslag, `,` `.` `[` `]` `Home` `End` `M` | [docs/style.md](docs/style.md) |
 | Windows-notiser | P1-larm inom vald radie (standard 100 km) runt Fotskäl, även med panelen stängd. `stv notify-test` testar. | — | [docs/notifications.md](docs/notifications.md) |
-| AIS västkusten | aisstream.io (gratis nyckel) för Skagerrak, Kattegatt och västkusten. Nyckeln läggs i miljövariabeln `AISSTREAM_API_KEY` eller i din lokala config — aldrig i repot. | — | [docs/ais.md](docs/ais.md) |
+| AIS aisstream.io | aisstream.io (gratis nyckel) – från v0.3 över hela bevakningsområdet. Nyckeln läggs i miljövariabeln `AISSTREAM_API_KEY` eller i din lokala config — aldrig i repot. | — | [docs/ais.md](docs/ais.md) |
 | Öppen dagsrapport | GeoJSON, CSV, svensk sammanfattning och Bluesky-text (≤ 300 tecken) i `data/reports/`. Postas inte automatiskt. `stv report`. | — | [docs/daily-report.md](docs/daily-report.md) |
 
 Se [docs/style.md](docs/style.md), [docs/forsvarsmakten-ui.md](docs/forsvarsmakten-ui.md) och [docs/architecture.md](docs/architecture.md).
@@ -114,7 +125,9 @@ Se [docs/style.md](docs/style.md), [docs/forsvarsmakten-ui.md](docs/forsvarsmakt
 ## Design och källor
 
 - [docs/adsb-architecture.md](docs/adsb-architecture.md) — ADS-B-pipeline, NIC/NACp, H3, lagring
-- [docs/ais.md](docs/ais.md) — AIS från Digitraffic, Kystverket och aisstream.io (västkusten, gratis nyckel)
+- [docs/ais.md](docs/ais.md) — AIS från Digitraffic, Kystverket och aisstream.io (gratis nyckel)
+- [docs/coverage.md](docs/coverage.md) — bevakningsområdet (hela Östersjöregionen), rutnät av ADS-B-frågor, gränser, lagringstid
+- [docs/brand.md](docs/brand.md) — logotyp, färger och typsnitt
 - [docs/papers.md](docs/papers.md) — artiklar, lokalisering, rättelser och syntetisk validering
 - [docs/notam.md](docs/notam.md) — NOTAM-import och korrelation
 - [docs/confidence.md](docs/confidence.md) — konfidensformel 0–1, NIC-baslinje och korsvalidering

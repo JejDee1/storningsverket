@@ -29,7 +29,7 @@ stv = "storningsverket.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-storningsverket = ["static/**/*"]
+storningsverket = ["static/**/*", "data/*.csv"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

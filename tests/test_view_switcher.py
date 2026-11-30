@@ -88,7 +88,7 @@ def test_help_button_and_modal_content(tmp_path, monkeypatch):
     assert "Kystverket" in html
     assert "sökområde" in html
     assert "Shift+E" in html
-    for key in ("1–5", ">V</td>", ">F</td>", ">T</td>", ">E</td>", ">I</td>", ">H</td>"):
+    for key in ("1–6", ">7</td>", ">C</td>", ">V</td>", ">F</td>", ">T</td>", ">E</td>", ">I</td>", ">H</td>"):
         assert key in html
     js = client.get("/static/app.js").text
     assert "setHelpOpen" in js

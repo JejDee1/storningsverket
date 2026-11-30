@@ -171,7 +171,7 @@ def test_build_script_mentions_inno_and_pyinstaller():
 def test_example_config_lists_free_adsb_sources():
     text = EXAMPLE.read_text(encoding="utf-8")
     # Look at the sources: list, not earlier comments that may mention a feed.
-    start = text.index("sources:")
+    start = text.index("sources:", text.index("\nadsb:"))
     block = text[start:start + 400]
     fi = block.index("adsb.fi")
     lol = block.index("adsb.lol")

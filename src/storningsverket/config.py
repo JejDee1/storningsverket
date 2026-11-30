@@ -11,7 +11,10 @@ import yaml
 
 DEFAULT_HOME_LAT = 57.70
 DEFAULT_HOME_LON = 12.40
-ZOOM_PRESETS_KM = (5, 20, 50, 100, 200)
+ZOOM_PRESETS_KM = (5, 20, 50, 100, 200, 500)
+# Whole Baltic Sea region incl. Norway, Finland, Sweden, Denmark, the Baltic states,
+# the Gulf of Finland and the Kaliningrad area: [[south, west], [north, east]].
+BALTIC_BBOX = [[53.0, 4.0], [71.5, 32.0]]
 
 
 def _project_root() -> Path:
@@ -117,6 +120,23 @@ class SpoofConfig:
 
 
 @dataclass
+class CoverageConfig:
+    """Monitoring area. Fotskäl stays home; this only widens what is fetched."""
+
+    enabled: bool = True
+    bbox: list[list[float]] = field(default_factory=lambda: [list(p) for p in BALTIC_BBOX])
+    tile_radius_nm: float = 250.0
+    max_tiles_per_cycle: int = 0  # 0 = every tile each cycle; >0 rotates tiles over cycles
+    stale_seconds: int = 300  # rotated tiles: how long cached aircraft stay on the map
+    sources: list[str] = field(default_factory=lambda: ["adsb.fi", "airplanes.live"])
+    ais_follow: bool = True  # AIS filter and aisstream box follow the coverage box
+    p3_radius_km: float = 400.0  # single-aircraft P3 alerts only this close to home
+    max_alerts: int = 400
+    retention_hours: float = 24.0  # raw observations / AIS rows kept in SQLite
+    hex_retention_days: float = 30.0
+
+
+@dataclass
 class AggregationConfig:
     h3_resolution: int = 5
     bucket_seconds: int = 900
@@ -142,6 +162,7 @@ class Settings:
     crosscheck: CrosscheckConfig = field(default_factory=CrosscheckConfig)
     notifications: NotifyConfig = field(default_factory=NotifyConfig)
     reports: ReportConfig = field(default_factory=ReportConfig)
+    coverage: CoverageConfig = field(default_factory=CoverageConfig)
     config_path: Path | None = None
 
     @property
@@ -166,6 +187,12 @@ class Settings:
                 "radius_nm": self.region.radius_nm,
             },
             "zoom_presets_km": list(self.zoom_presets_km),
+            "coverage": {
+                "enabled": self.coverage.enabled,
+                "bbox": self.coverage.bbox if self.coverage.enabled else None,
+                "tile_radius_nm": self.coverage.tile_radius_nm,
+                "retention_hours": self.coverage.retention_hours,
+            },
             "aggregation": {
                 "h3_resolution": self.aggregation.h3_resolution,
                 "bucket_seconds": self.aggregation.bucket_seconds,
@@ -321,6 +348,13 @@ def load_settings(explicit: str | Path | None = None) -> Settings:
     settings.crosscheck = _dataclass_from(CrosscheckConfig, raw.get("crosscheck") or {})
     settings.notifications = _dataclass_from(NotifyConfig, raw.get("notifications") or {})
     settings.reports = _dataclass_from(ReportConfig, raw.get("reports") or {})
+    cov = raw.get("coverage") or {}
+    settings.coverage = _dataclass_from(CoverageConfig, cov)
+    if cov.get("bbox"):
+        (a, b), (c, d) = cov["bbox"]
+        settings.coverage.bbox = [[min(float(a), float(c)), min(float(b), float(d))], [max(float(a), float(c)), max(float(b), float(d))]]
+    if cov.get("sources"):
+        settings.coverage.sources = [str(x) for x in cov["sources"]]
     ais = raw.get("ais") or {}
     settings.ais = AisConfig(
         enabled=bool(ais.get("enabled", True)),
