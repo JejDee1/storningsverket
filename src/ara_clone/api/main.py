@@ -1,0 +1,295 @@
+"""FastAPI app: local dashboard + JSON API. Ingest runs in a background thread."""
+
+from __future__ import annotations
+
+import threading
+from functools import lru_cache
+from importlib import resources
+from pathlib import Path
+from typing import Any
+
+from fastapi import FastAPI, Query
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+
+from ara_clone.adsb.ingest import ingest_once
+from ara_clone.config import Settings, load_settings
+from ara_clone.db import connect, latest_hexes, latest_observations, latest_run
+from ara_clone.geo import bearing_deg, haversine_m, h3_boundary_lonlat, ring_polygon, to_mgrs
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    return load_settings()
+
+
+def _static_dir() -> Path:
+    pkg = Path(__file__).resolve().parent.parent / "static"
+    if pkg.is_dir():
+        return pkg
+    traversable = resources.files("ara_clone") / "static"
+    return Path(str(traversable))
+
+
+def build_alerts(hexes: list[dict[str, Any]], aircraft: list[dict[str, Any]], settings: Settings) -> list[dict[str, Any]]:
+    alerts: list[dict[str, Any]] = []
+    home = settings.home
+    for hx in hexes:
+        if hx["band"] == "red":
+            priority = "P1"
+        elif hx["band"] == "yellow":
+            priority = "P2"
+        else:
+            continue
+        boundary = h3_boundary_lonlat(hx["h3_cell"])
+        if not boundary:
+            continue
+        # approximate cell centre
+        lat = sum(p[1] for p in boundary[:-1]) / max(1, len(boundary) - 1)
+        lon = sum(p[0] for p in boundary[:-1]) / max(1, len(boundary) - 1)
+        alerts.append(
+            {
+                "id": f"hex-{hx['h3_cell']}-{hx['bucket_start']}",
+                "priority": priority,
+                "kind": "hex",
+                "title": f"GNSS-degradering {hx['band'].upper()} i H3 {hx['h3_cell'][:8]}…",
+                "detail": (
+                    f"{hx['n_bad']} av {hx['n_good'] + hx['n_bad']} luftfartyg med låg integritet "
+                    f"({hx['pct_bad']:.1f} % efter GPSJAM-formel)."
+                ),
+                "lat": lat,
+                "lon": lon,
+                "h3_cell": hx["h3_cell"],
+                "pct_bad": hx["pct_bad"],
+                "band": hx["band"],
+                "range_km": round(haversine_m(home.lat, home.lon, lat, lon) / 1000.0, 1),
+                "bearing": round(bearing_deg(home.lat, home.lon, lat, lon), 1),
+                "mgrs": to_mgrs(lat, lon, 4),
+            }
+        )
+    # Individual degraded aircraft as P3 unless already inside a P1/P2 hex we list
+    for ac in aircraft:
+        if not ac.get("degraded") or ac.get("lat") is None:
+            continue
+        alerts.append(
+            {
+                "id": f"ac-{ac['icao']}-{ac['ts']}",
+                "priority": "P3",
+                "kind": "aircraft",
+                "title": f"{(ac.get('flight') or ac['icao']).strip()} NIC={ac.get('nic')} NACp={ac.get('nac_p')}",
+                "detail": "Rapporterar låg navigationsintegritet/noggrannhet.",
+                "lat": ac["lat"],
+                "lon": ac["lon"],
+                "icao": ac["icao"],
+                "flight": ac.get("flight"),
+                "nic": ac.get("nic"),
+                "nac_p": ac.get("nac_p"),
+                "range_km": round(haversine_m(home.lat, home.lon, ac["lat"], ac["lon"]) / 1000.0, 1),
+                "bearing": round(bearing_deg(home.lat, home.lon, ac["lat"], ac["lon"]), 1),
+                "mgrs": to_mgrs(ac["lat"], ac["lon"], 4),
+            }
+        )
+    order = {"P1": 0, "P2": 1, "P3": 2}
+    alerts.sort(key=lambda a: (order.get(a["priority"], 9), a.get("range_km") or 0))
+    return alerts
+
+
+def _hex_feature(row: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "type": "Feature",
+        "properties": {
+            "h3_cell": row["h3_cell"],
+            "band": row["band"],
+            "pct_bad": row["pct_bad"],
+            "n_good": row["n_good"],
+            "n_bad": row["n_bad"],
+            "n_unknown": row["n_unknown"],
+            "bucket_start": row["bucket_start"],
+        },
+        "geometry": {"type": "Polygon", "coordinates": [h3_boundary_lonlat(row["h3_cell"])]},
+    }
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or get_settings()
+    settings.resolved_data_dir.mkdir(parents=True, exist_ok=True)
+    app = FastAPI(title="ARA-clone", version="0.1.0")
+    app.state.settings = settings
+    app.state.ingest_lock = threading.Lock()
+    app.state.last_ingest_error: str | None = None
+    stop_event = threading.Event()
+    app.state.stop_event = stop_event
+
+    def _loop() -> None:
+        from ara_clone.adsb.ingest import ingest_loop
+
+        try:
+            ingest_loop(settings, once=False)
+        except Exception:
+            if not stop_event.is_set():
+                raise
+
+    @app.on_event("startup")
+    def _startup() -> None:
+        # Seed one snapshot so the dashboard is not empty, then poll.
+        def runner() -> None:
+            try:
+                ingest_once(settings)
+            except Exception as exc:  # noqa: BLE001
+                app.state.last_ingest_error = str(exc)
+            interval = max(1, int(settings.adsb.poll_seconds))
+            while not stop_event.wait(interval):
+                try:
+                    ingest_once(settings)
+                    app.state.last_ingest_error = None
+                except Exception as exc:  # noqa: BLE001
+                    app.state.last_ingest_error = str(exc)
+
+        thread = threading.Thread(target=runner, name="ara-adsb-ingest", daemon=True)
+        app.state.ingest_thread = thread
+        thread.start()
+
+    @app.on_event("shutdown")
+    def _shutdown() -> None:
+        stop_event.set()
+
+    @app.get("/api/health")
+    def health() -> dict[str, Any]:
+        return {"ok": True, "service": "ara-clone"}
+
+    @app.get("/api/config")
+    def api_config() -> dict[str, Any]:
+        return settings.public_dict()
+
+    @app.get("/api/status")
+    def api_status() -> dict[str, Any]:
+        conn = connect(settings.db_path)
+        try:
+            run = latest_run(conn)
+            hexes = latest_hexes(conn)
+            aircraft = latest_observations(conn)
+        finally:
+            conn.close()
+        degraded = sum(1 for a in aircraft if a.get("degraded"))
+        alerts = build_alerts(hexes, aircraft, settings)
+        p1 = sum(1 for a in alerts if a["priority"] == "P1")
+        return {
+            "feed": {
+                "ok": bool(run and run.get("ok")) and not app.state.last_ingest_error,
+                "source": (run or {}).get("source"),
+                "last_update": (run or {}).get("ts"),
+                "n_aircraft": (run or {}).get("n_aircraft", 0),
+                "n_degraded": (run or {}).get("n_degraded", 0),
+                "n_excluded": (run or {}).get("n_excluded", 0),
+                "error": app.state.last_ingest_error or (run or {}).get("error"),
+                "poll_seconds": settings.adsb.poll_seconds,
+            },
+            "counts": {
+                "aircraft": len(aircraft),
+                "degraded": degraded,
+                "hexes": len(hexes),
+                "alerts": len(alerts),
+                "p1": p1,
+                "p2": sum(1 for a in alerts if a["priority"] == "P2"),
+                "p3": sum(1 for a in alerts if a["priority"] == "P3"),
+            },
+        }
+
+    @app.get("/api/hexes")
+    def api_hexes() -> dict[str, Any]:
+        conn = connect(settings.db_path)
+        try:
+            rows = latest_hexes(conn)
+        finally:
+            conn.close()
+        return {"type": "FeatureCollection", "features": [_hex_feature(r) for r in rows]}
+
+    @app.get("/api/aircraft")
+    def api_aircraft() -> dict[str, Any]:
+        conn = connect(settings.db_path)
+        try:
+            rows = latest_observations(conn)
+        finally:
+            conn.close()
+        home = settings.home
+        features = []
+        for ac in rows:
+            if ac.get("lat") is None or ac.get("lon") is None:
+                continue
+            props = dict(ac)
+            props["mgrs"] = to_mgrs(ac["lat"], ac["lon"], 4)
+            props["range_km"] = round(haversine_m(home.lat, home.lon, ac["lat"], ac["lon"]) / 1000.0, 1)
+            props["bearing"] = round(bearing_deg(home.lat, home.lon, ac["lat"], ac["lon"]), 1)
+            features.append(
+                {
+                    "type": "Feature",
+                    "properties": props,
+                    "geometry": {"type": "Point", "coordinates": [ac["lon"], ac["lat"]]},
+                }
+            )
+        return {"type": "FeatureCollection", "features": features}
+
+    @app.get("/api/alerts")
+    def api_alerts() -> dict[str, Any]:
+        conn = connect(settings.db_path)
+        try:
+            alerts = build_alerts(latest_hexes(conn), latest_observations(conn), settings)
+        finally:
+            conn.close()
+        return {"alerts": alerts}
+
+    @app.get("/api/rings")
+    def api_rings(radius_km: float = Query(default=50.0, ge=0.5, le=500.0)) -> dict[str, Any]:
+        home = settings.home
+        presets = []
+        for km in settings.zoom_presets_km:
+            presets.append(
+                {
+                    "type": "Feature",
+                    "properties": {"radius_km": km, "kind": "preset"},
+                    "geometry": {
+                        "type": "Polygon",
+                        "coordinates": [ring_polygon(home.lat, home.lon, km * 1000.0)],
+                    },
+                }
+            )
+        return {
+            "home": {"name": home.name, "lat": home.lat, "lon": home.lon, "mgrs": to_mgrs(home.lat, home.lon, 4)},
+            "active_km": radius_km,
+            "type": "FeatureCollection",
+            "features": presets,
+        }
+
+    @app.post("/api/ingest")
+    def api_ingest() -> JSONResponse:
+        if not app.state.ingest_lock.acquire(blocking=False):
+            return JSONResponse({"ok": False, "error": "ingest already running"}, status_code=409)
+        try:
+            result = ingest_once(settings)
+            app.state.last_ingest_error = None
+            return JSONResponse(
+                {
+                    "ok": True,
+                    "source": result["source"],
+                    "n_aircraft": result["n_aircraft"],
+                    "n_degraded": result["n_degraded"],
+                    "n_excluded": result["n_excluded"],
+                    "n_hexes": len(result["hexes"]),
+                    "tried": (result.get("meta") or {}).get("tried"),
+                }
+            )
+        except Exception as exc:  # noqa: BLE001
+            app.state.last_ingest_error = str(exc)
+            return JSONResponse({"ok": False, "error": str(exc)}, status_code=502)
+        finally:
+            app.state.ingest_lock.release()
+
+    static_dir = _static_dir()
+
+    @app.get("/")
+    def index() -> FileResponse:
+        return FileResponse(static_dir / "index.html")
+
+    if static_dir.is_dir():
+        app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
+    return app

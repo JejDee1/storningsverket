@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ARA-KLON · LOKAL C2</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <div id="app">
+    <header class="top-hud">
+      <div class="brand">
+        <span class="callsign">ARA-KLON</span>
+        <span class="sub">LOKAL GNSS-LÄGESBILD · EJ OFFICIELLT SYSTEM</span>
+      </div>
+      <div class="clock">
+        <div><span class="k">UTC</span> <span id="clock-utc">--:--:--</span></div>
+        <div><span class="k">LOK</span> <span id="clock-loc">--:--:--</span></div>
+      </div>
+    </header>
+
+    <aside class="panel left-panel" id="alert-panel">
+      <div class="panel-h">LARM <span id="alert-count" class="count">0</span></div>
+      <div id="alert-list" class="alert-list" tabindex="0"></div>
+    </aside>
+
+    <main class="scope">
+      <div id="map"></div>
+      <canvas id="sweep" class="sweep"></canvas>
+      <div class="crosshair" aria-hidden="true"></div>
+      <div class="range-readout" id="range-readout">R 50 KM</div>
+    </main>
+
+    <aside class="panel right-panel" id="detail-panel">
+      <div class="panel-h">MÅLDATA</div>
+      <div id="detail-body" class="detail-body muted">Tabblägg mål · Enter för detalj · Esc stänger</div>
+    </aside>
+
+    <footer class="status-bar" id="status-bar">
+      <span id="st-feed">FEED --</span>
+      <span id="st-upd">UPD --</span>
+      <span id="st-ac">AC 0</span>
+      <span id="st-deg">DEG 0</span>
+      <span id="st-alert">LARM 0</span>
+      <span id="st-layers">LAGER HEX AC RING</span>
+      <span class="grow"></span>
+      <span id="st-hint">? = HJÄLP</span>
+    </footer>
+
+    <div class="corner bl" id="cursor-readout">
+      <div><span class="k">LAT</span> <span id="cur-lat">—</span></div>
+      <div><span class="k">LON</span> <span id="cur-lon">—</span></div>
+      <div><span class="k">MGRS</span> <span id="cur-mgrs">—</span></div>
+    </div>
+    <div class="corner br" id="bearing-readout">
+      <div><span class="k">HEM</span> <span id="home-label">FOTSKÄL</span></div>
+      <div><span class="k">BRG</span> <span id="cur-brg">—</span></div>
+      <div><span class="k">RNG</span> <span id="cur-rng">—</span></div>
+    </div>
+  </div>
+
+  <div id="help" class="help hidden" role="dialog" aria-label="Tangentbord">
+    <div class="help-card">
+      <h1>TANGENTBORD</h1>
+      <table>
+        <tr><td>1–5</td><td>Zoom 5 / 20 / 50 / 100 / 200 km runt hemposition</td></tr>
+        <tr><td>Pilar / W S D</td><td>Panorera kartan (A är lagerluftfartyg)</td></tr>
+        <tr><td>H</td><td>Hem (Fotskäl)</td></tr>
+        <tr><td>+ / -</td><td>Zoom in / ut</td></tr>
+        <tr><td>Tab / Shift+Tab</td><td>Nästa / föregående larm eller mål</td></tr>
+        <tr><td>Enter</td><td>Öppna detalj för valt mål</td></tr>
+        <tr><td>Esc</td><td>Stäng detalj / hjälp</td></tr>
+        <tr><td>A</td><td>Lager: luftfartyg</td></tr>
+        <tr><td>X</td><td>Lager: H3-hex</td></tr>
+        <tr><td>R</td><td>Lager: avståndsringar</td></tr>
+        <tr><td>G</td><td>Lager: rutnät / svepline</td></tr>
+        <tr><td>L</td><td>Lager: larmmarkörer</td></tr>
+        <tr><td>I</td><td>Hämta en ny ADS-B-snapshot nu</td></tr>
+        <tr><td>?</td><td>Visa / dölj denna hjälp</td></tr>
+      </table>
+      <p class="note">Ingen officiell Försvarsmakts-symbolik. Civil lokal övervakning.</p>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>
