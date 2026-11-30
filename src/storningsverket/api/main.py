@@ -416,6 +416,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             conn.close()
         return classify_ew(aircraft)
 
+
+    @app.get("/api/quiet")
+    def api_quiet() -> dict[str, Any]:
+        from storningsverket.infer.quiet import load_hex_history, quiet_status
+
+        conn = connect(settings.db_path)
+        try:
+            history = load_hex_history(conn, hours=168.0)
+        finally:
+            conn.close()
+        return quiet_status(history)
+
     register_gnss_routes(app, settings)
 
 
