@@ -47,6 +47,8 @@ class AisConfig:
     digitraffic: bool = True
     kystverket: bool = True
     aisstream_key: str = ""
+    aisstream_bbox: list[list[float]] = field(default_factory=lambda: [[55.3, 9.6], [59.7, 13.2]])
+    aisstream_seconds: float = 20.0
     poll_seconds: int = 60
     kystverket_seconds: float = 8.0
     radius_nm: float = 400.0
@@ -196,6 +198,7 @@ class Settings:
                 "digitraffic": bool(self.ais.digitraffic),
                 "kystverket": bool(self.ais.kystverket),
                 "has_aisstream_key": bool(self.ais.aisstream_key),
+                "aisstream_bbox": self.ais.aisstream_bbox,
                 "poll_seconds": self.ais.poll_seconds,
                 "radius_nm": self.ais.radius_nm,
             },
@@ -313,7 +316,11 @@ def load_settings(explicit: str | Path | None = None) -> Settings:
         enabled=bool(ais.get("enabled", True)),
         digitraffic=bool(ais.get("digitraffic", True)),
         kystverket=bool(ais.get("kystverket", True)),
-        aisstream_key=str(ais.get("aisstream_key") or os.environ.get("STV_AISSTREAM_KEY") or ""),
+        aisstream_key=str(
+            ais.get("aisstream_key") or os.environ.get("AISSTREAM_API_KEY") or os.environ.get("STV_AISSTREAM_KEY") or ""
+        ).strip(),
+        aisstream_bbox=[[float(v) for v in pt] for pt in (ais.get("aisstream_bbox") or [[55.3, 9.6], [59.7, 13.2]])],
+        aisstream_seconds=float(ais.get("aisstream_seconds", 20.0)),
         poll_seconds=int(ais.get("poll_seconds", 60)),
         kystverket_seconds=float(ais.get("kystverket_seconds", 8.0)),
         radius_nm=float(ais.get("radius_nm", 400.0)),

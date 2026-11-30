@@ -102,12 +102,15 @@ ais:
   # https://www.digitraffic.fi/en/marine-traffic/) and the open Kystverket
   # NMEA TCP stream 153.44.253.27:5631 (NLOD, credit Kystverket,
   # https://www.kystverket.no/en/sea-transport-and-ports/ais/access-to-ais-data/).
-  # Optional aisstream.io WebSocket if aisstream_key or STV_AISSTREAM_KEY is set
-  # (https://aisstream.io/documentation). No key is created here.
+  # aisstream.io WebSocket for the Swedish west coast (free key, see docs/ais.md).
+  # Key from aisstream_key below, or env AISSTREAM_API_KEY (preferred on Windows).
+  # Never commit a real key. Without a key aisstream is disabled.
   enabled: true
   digitraffic: true
   kystverket: true
   aisstream_key: ""
+  aisstream_bbox: [[55.3, 9.6], [59.7, 13.2]]   # Skagerrak, Kattegat, west coast
+  aisstream_seconds: 20     # listen time for `stv ingest-ais --once`
   poll_seconds: 60
   kystverket_seconds: 8
   # Wider than the ADS-B 250 NM cap so Finnish AIS can reach the map from Fotskäl.

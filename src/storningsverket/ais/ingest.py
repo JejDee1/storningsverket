@@ -5,7 +5,8 @@ from __future__ import annotations
 import time
 from typing import Any
 
-from storningsverket.ais.sources import fetch_aisstream, fetch_digitraffic, fetch_kystverket
+from storningsverket.ais.aisstream import fetch_aisstream_window, get_collector, resolve_key
+from storningsverket.ais.sources import fetch_digitraffic, fetch_kystverket
 from storningsverket.config import Settings
 from storningsverket.db import insert_ais_observations, record_ais_run, session, utcnow_iso
 from storningsverket.geo import cell_to_h3
@@ -51,13 +52,19 @@ def ingest_ais_once(settings: Settings) -> dict[str, Any]:
             used.append(f"kystverket:{len(rows)}")
         except Exception as exc:  # noqa: BLE001
             errors.append(f"kystverket: {exc}")
-    if ais.aisstream_key or __import__("os").environ.get("STV_AISSTREAM_KEY"):
+    if resolve_key(settings):
         try:
-            rows = fetch_aisstream(settings)
+            collector = get_collector()
+            if collector is not None and collector.configured:
+                rows = collector.snapshot()
+                if not rows and collector.last_error:
+                    errors.append(f"aisstream: {collector.last_error}")
+            else:
+                rows = fetch_aisstream_window(settings, seconds=settings.ais.aisstream_seconds)
             batches.append(rows)
             used.append(f"aisstream:{len(rows)}")
         except Exception as exc:  # noqa: BLE001
-            errors.append(f"aisstream: {exc}")
+            errors.append(f"aisstream: {type(exc).__name__}: {str(exc)[:160]}")
     merged = _merge(batches)
     ts = utcnow_iso()
     res = settings.aggregation.h3_resolution

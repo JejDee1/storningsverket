@@ -60,6 +60,16 @@ def _hex_feature(row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _aisstream_status(settings: Settings) -> dict[str, Any]:
+    """Status without ever exposing the key."""
+    from storningsverket.ais.aisstream import bbox, get_collector, resolve_key
+
+    col = get_collector()
+    if col is not None:
+        return col.status()
+    return {"configured": bool(resolve_key(settings)), "connected": False, "n_vessels": 0, "bbox": bbox(settings), "error": None}
+
+
 def cross_source_term(aircraft: list[dict[str, Any]]) -> dict[str, Any]:
     from storningsverket.adsb.crosscheck import cross_source_term as _t
 
@@ -152,6 +162,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                         app.state.last_ais_error = str(exc)
 
             app.state.last_ais_error = None
+            from storningsverket.ais.aisstream import start_collector
+
+            # Free west-coast AIS from aisstream.io (only when a key is configured).
+            app.state.aisstream = start_collector(settings)
             ais_thread = threading.Thread(target=ais_runner, name="stv-ais-ingest", daemon=True)
             app.state.ais_thread = ais_thread
             ais_thread.start()
@@ -159,6 +173,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.on_event("shutdown")
     def _shutdown() -> None:
         stop_event.set()
+        from storningsverket.ais.aisstream import stop_collector
+
+        stop_collector()
 
     @app.get("/api/health")
     def health() -> dict[str, Any]:
@@ -200,6 +217,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "last_update": (ais_run or {}).get("ts"),
                 "n_vessels": (ais_run or {}).get("n_vessels", 0),
                 "error": getattr(app.state, "last_ais_error", None) or (ais_run or {}).get("error"),
+                "aisstream": _aisstream_status(settings),
             },
             "crosscheck": cross_source_term(aircraft) | {"agreement": _xs_agreement(aircraft)},
             "counts": {
