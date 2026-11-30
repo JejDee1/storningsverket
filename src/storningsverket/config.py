@@ -89,6 +89,14 @@ class NotifyConfig:
 
 
 @dataclass
+class ReportConfig:
+    """Open daily report under <data_dir>/reports/<day>/ (never posted)."""
+
+    enabled: bool = True
+    auto: bool = True
+
+
+@dataclass
 class SpoofConfig:
     """Thresholds for spoofing detection (separate from jamming/NIC flagging)."""
 
@@ -133,6 +141,7 @@ class Settings:
     spoofing: SpoofConfig = field(default_factory=SpoofConfig)
     crosscheck: CrosscheckConfig = field(default_factory=CrosscheckConfig)
     notifications: NotifyConfig = field(default_factory=NotifyConfig)
+    reports: ReportConfig = field(default_factory=ReportConfig)
     config_path: Path | None = None
 
     @property
@@ -311,6 +320,7 @@ def load_settings(explicit: str | Path | None = None) -> Settings:
     settings.spoofing = _dataclass_from(SpoofConfig, spoof)
     settings.crosscheck = _dataclass_from(CrosscheckConfig, raw.get("crosscheck") or {})
     settings.notifications = _dataclass_from(NotifyConfig, raw.get("notifications") or {})
+    settings.reports = _dataclass_from(ReportConfig, raw.get("reports") or {})
     ais = raw.get("ais") or {}
     settings.ais = AisConfig(
         enabled=bool(ais.get("enabled", True)),

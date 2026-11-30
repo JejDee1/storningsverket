@@ -504,3 +504,8 @@ Gör **inte** stegen nu. Ordning som minimerar risk och kostnad:
 - Om utkastlänkar (`drafts` i X-appen) kan skapas via ett fritt API — **hittades inte** som ett gratissätt; den lokala draft-mappen är den tillförlitliga motsvarigheten.
 
 Den här filen skapar inget konto, köper inga krediter och skickar inga inlägg. Den är ett underlag för ett senare, medvetet beslut.
+
+
+## Dagsrapporten som underlag
+
+Sedan v0.2 skriver STV en öppen dagsrapport med en färdig posttext på högst 300 tecken (`data/reports/<dag>/bluesky-<dag>.txt`), se [daily-report.md](daily-report.md). Den kan användas som underlag för en framtida bot på Bluesky eller X, men STV postar ingenting själv och inget konto har skapats.

@@ -142,6 +142,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 except Exception as exc:  # noqa: BLE001
                     app.state.last_ingest_error = str(exc)
 
+        if settings.reports.enabled and settings.reports.auto:
+            def report_runner() -> None:
+                from storningsverket.report import ensure_yesterday
+
+                while True:
+                    try:
+                        ensure_yesterday(settings)
+                    except Exception as exc:  # noqa: BLE001
+                        app.state.last_report_error = str(exc)
+                    if stop_event.wait(600):
+                        return
+
+            threading.Thread(target=report_runner, name="stv-daily-report", daemon=True).start()
         thread = threading.Thread(target=runner, name="stv-adsb-ingest", daemon=True)
         app.state.ingest_thread = thread
         thread.start()
@@ -634,6 +647,63 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "p3": sum(1 for a in alerts if a["priority"] == "P3"),
             },
         }
+
+    @app.get("/api/reports")
+    def api_reports() -> dict[str, Any]:
+        from storningsverket.report import list_reports
+
+        return {"reports": list_reports(settings)}
+
+    @app.post("/api/reports/{day}")
+    def api_report_write(day: str) -> JSONResponse:
+        from storningsverket.report import write_daily_report
+
+        try:
+            meta = write_daily_report(settings, day)
+        except ValueError:
+            return JSONResponse({"error": "ogiltigt datum, använd ÅÅÅÅ-MM-DD"}, status_code=400)
+        meta.pop("dir", None)
+        return JSONResponse(meta)
+
+    @app.get("/api/reports/{day}")
+    def api_report_get(day: str) -> JSONResponse:
+        import json as _json
+        from datetime import date as _date
+
+        from storningsverket.report import report_dir
+
+        try:
+            _date.fromisoformat(day)
+        except ValueError:
+            return JSONResponse({"error": "ogiltigt datum"}, status_code=400)
+        path = report_dir(settings) / day / f"rapport-{day}.json"
+        if not path.is_file():
+            return JSONResponse({"error": "ingen rapport för dagen"}, status_code=404)
+        return JSONResponse(_json.loads(path.read_text(encoding="utf-8")))
+
+    @app.get("/api/reports/{day}/{name}")
+    def api_report_file(day: str, name: str) -> Response:
+        from datetime import date as _date
+
+        from storningsverket.report import report_dir
+
+        try:
+            _date.fromisoformat(day)
+        except ValueError:
+            return JSONResponse({"error": "ogiltigt datum"}, status_code=400)
+        allowed = {
+            f"stv-{day}.geojson": "application/geo+json",
+            f"stv-{day}.csv": "text/csv; charset=utf-8",
+            f"sammanfattning-{day}.txt": "text/plain; charset=utf-8",
+            f"bluesky-{day}.txt": "text/plain; charset=utf-8",
+            f"rapport-{day}.json": "application/json",
+        }
+        if name not in allowed:
+            return JSONResponse({"error": "okänd fil"}, status_code=404)
+        path = report_dir(settings) / day / name
+        if not path.is_file():
+            return JSONResponse({"error": "saknas"}, status_code=404)
+        return FileResponse(path, media_type=allowed[name], filename=name)
 
     @app.get("/api/heatmap")
     def api_heatmap(at: str = Query(default="")) -> dict[str, Any]:

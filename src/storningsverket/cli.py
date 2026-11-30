@@ -145,6 +145,18 @@ def cmd_stop(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_report(args: argparse.Namespace) -> int:
+    from storningsverket.report import write_daily_report
+
+    settings = load_settings(args.config)
+    meta = write_daily_report(settings, args.date or None)
+    print(meta["summary"])
+    print("--- Bluesky-text (" + str(meta["bluesky_chars"]) + " tecken, postas inte automatiskt) ---")
+    print(meta["bluesky"])
+    print("Filer i " + meta["dir"])
+    return 0
+
+
 def cmd_notify_test(args: argparse.Namespace) -> int:
     import sys as _sys
 
@@ -188,6 +200,10 @@ def build_parser() -> argparse.ArgumentParser:
     notam = sub.add_parser("import-notam", help="Import ICAO-text or JSON NOTAMs from a file or data/notam/")
     notam.add_argument("path", nargs="?", help="File or directory (default data/notam)")
     notam.set_defaults(func=cmd_import_notam)
+
+    rp = sub.add_parser("report", help="Write the open daily report (GeoJSON, CSV, Swedish summary, Bluesky text)")
+    rp.add_argument("--date", help="UTC day YYYY-MM-DD (default: yesterday)")
+    rp.set_defaults(func=cmd_report)
 
     nt = sub.add_parser("notify-test", help="Show a test Windows notification (no-op on Linux/macOS)")
     nt.set_defaults(func=cmd_notify_test)

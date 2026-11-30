@@ -54,6 +54,12 @@ flagging:
   baseline_min_icao: 20
   baseline_min_type: 50
 
+reports:
+  # Open daily report in <data_dir>/reports/<day>/ (docs/daily-report.md).
+  # Never posted anywhere; the Bluesky text is only a draft file.
+  enabled: true
+  auto: true                # write yesterday's report once after UTC midnight while serving
+
 notifications:
   # Windows desktop notification (toast) when a P1 alert is within radius_km
   # of home. Uses built-in Windows PowerShell, no install, no cloud.
