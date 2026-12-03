@@ -1,0 +1,32 @@
+icao,role,call,freqs,listen,notes
+ESGG,TWR,Landvetter TWR,118.600,1,ESGG CTR
+ESGG,APP,Göteborg Control,124.675,1,Göteborg TMA / inflygning
+ESMM,ACC,Sweden Control,124.405;128.625;135.985,1,ESMM-sektorer – kartläggning ungefärlig
+ESOS,ACC,Sweden Control,124.405;128.625;135.985,1,ESOS-sektorer – kartläggning ungefärlig
+ESSA,TWR,Arlanda TWR,118.500,1,ESSA CTR
+ESSA,APP,Stockholm Control,123.750;126.650,1,Stockholm TMA – kartläggning ungefärlig
+ESSB,TWR,Bromma TWR,119.400,1,ESSB CTR
+ESGJ,TWR,Jönköping TWR,118.250,1,ESGJ CTR
+ESSL,TWR,Linköping TWR,122.200,1,ESSL SAAB CTR
+ESOE,TWR,Örebro TWR,119.075,1,ESOE CTR
+ESSP,TWR,Norrköping TWR,120.350,1,ESSP Kungsängen CTR
+ESOK,TWR,Karlstad TWR,119.650,1,ESOK CTR
+ESMS,TWR,Sturup TWR,118.100,1,ESMS / Malmö CTR
+ESKN,TWR,Skavsta TWR,127.450,1,ESKN CTR
+ESSV,TWR,Visby TWR,120.200,1,ESSV CTR
+ESOW,TWR,Västerås TWR,130.550,0,ESOW CTR
+ESGT,TWR,Trollhättan TWR,119.125,0,ESGT Stallbacka CTR
+ESMT,TWR,Halmstad TWR,132.150,0,ESMT CTR
+ESMQ,TWR,Kalmar TWR,122.550,0,ESMQ CTR
+ESMK,TWR,Kristianstad TWR,120.325,0,ESMK CTR
+ESTA,TWR,Ängelholm TWR,129.300,0,ESTA CTR
+ESNN,TWR,Sundsvall TWR,124.150,0,ESNN CTR
+ESNU,TWR,Umeå TWR,119.800,0,ESNU CTR
+ESPA,TWR,Luleå TWR,128.200,0,ESPA Kallax CTR
+ESNZ,TWR,Östersund TWR,135.150,0,ESNZ CTR
+ESNO,TWR,Örnsköldsvik TWR,122.550,0,ESNO CTR
+ESNS,TWR,Skellefteå TWR,122.150,0,ESNS CTR
+ESNQ,TWR,Kiruna TWR,122.550,0,ESNQ CTR
+ESSD,TWR,Borlänge TWR,127.300,0,ESSD CTR
+ESGP,TWR,Säve TWR,119.050,0,ingår ofta i Göteborg TMA
+EKRN,TWR,Rønne TWR,118.325,0,Bornholm, danskt luftrum i LFV-underlaget

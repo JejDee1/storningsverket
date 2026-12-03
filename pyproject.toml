@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "storningsverket"
-version = "0.3.2"
+version = "0.4.0"
 description = "Störningsverket – Pejl m/26: local GNSS interference detection from free ADS-B and AIS data"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -16,6 +16,8 @@ dependencies = [
   "fastapi>=0.115",
   "uvicorn[standard]>=0.32",
   "pyyaml>=6.0",
+  "reportlab>=3.6",
+  "pyserial>=3.5",
 ]
 
 [project.optional-dependencies]
@@ -29,7 +31,7 @@ stv = "storningsverket.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-storningsverket = ["static/**/*", "data/*.csv"]
+storningsverket = ["static/**/*", "data/*.csv", "data/fonts/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

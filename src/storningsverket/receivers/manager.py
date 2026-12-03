@@ -8,7 +8,8 @@ AIS (AIS-catcher, rtl-ais, any NMEA 0183 AIVDM/AIVDO source):
   * ``tcp``   - connect to a TCP server that sends NMEA lines.
   * ``udp``   - listen for NMEA datagrams (AIS-catcher/rtl-ais default 10110).
 
-Nothing here is required: with kind ``av`` (off) no thread runs.
+Any number of sensors may run at once (v0.3.3, ``sensors:`` list); each has its own id, which
+tags every target it delivers (source ``egen:<typ>@<id>``). With kind ``av`` (off) no thread runs.
 """
 
 from __future__ import annotations
@@ -28,6 +29,7 @@ DEFAULT_PORTS = {"beast": 30005, "sbs": 30003, "tcp": 10110, "udp": 10110}
 DEFAULT_JSON_URL = "http://127.0.0.1:8080/data/aircraft.json"
 LABEL = {
     "beast": "BEAST", "sbs": "SBS", "json": "JSON", "tcp": "NMEA TCP", "udp": "NMEA UDP",
+    "ais-http": "AIS JSON/HTTP", "ais-ws": "AIS WEBSOCKET", "gnss": "GNSS",
 }
 
 
@@ -56,6 +58,90 @@ def validate_input(family: str, raw: dict[str, Any]) -> dict[str, Any]:
             raise ReceiverError("Ogiltig adress till aircraft.json.")
     out = {"kind": kind, "host": host, "port": port if kind != "av" else int(raw.get("port") or 0), "url": url}
     out.update(validate_position(raw))
+    return out
+
+
+LIST_KIND_TO_INPUT = {"beast": "beast", "sbs": "sbs", "json": "json", "nmea-tcp": "tcp", "nmea-udp": "udp", "av": "av",
+                      "ais-http": "ais-http", "ais-ws": "ais-ws", "gnss": "gnss"}
+KIND_LABEL = {"av": "AV", "beast": "ADS-B BEAST", "sbs": "ADS-B SBS", "json": "ADS-B JSON", "nmea-tcp": "AIS NMEA TCP", "nmea-udp": "AIS NMEA UDP", "ais-http": "AIS JSON/HTTP", "ais-ws": "AIS WebSocket", "gnss": "GNSS u-blox"}
+MAX_SENSORS = 200  # practical guard only; the UI has no limit
+
+
+def _clean_text(v: Any, n: int = 40) -> str:
+    return "".join(c for c in str(v or "") if c.isprintable() and c not in '"\\{}[]#:').strip()[:n]
+
+
+def validate_sensor(raw: dict[str, Any], index: int = 0) -> dict[str, Any]:
+    """One entry of the ``sensors:`` list -> clean dict (SensorConfig fields). Swedish errors."""
+    from storningsverket.config import SENSOR_KIND_ALIAS, SENSOR_KINDS, sensor_family
+
+    raw = raw if isinstance(raw, dict) else {}
+    kind = str(raw.get("kind") or "av").strip().lower()
+    kind = SENSOR_KIND_ALIAS.get(kind, kind)
+    if kind not in SENSOR_KINDS:
+        raise ReceiverError(f"Okänd typ '{kind}'. Tillåtna: {', '.join(SENSOR_KINDS)}.")
+    sid = "".join(c for c in str(raw.get("id") or "") if c.isalnum() or c in "-_")[:24]
+    if not sid:
+        import secrets
+        sid = "s" + secrets.token_hex(3)
+    if kind in ("gnss", "ais-http", "ais-ws"):
+        host = str(raw.get("host") or "127.0.0.1").strip()
+        try:
+            port = int(raw.get("port") or (0 if kind in ("ais-http", "ais-ws") else 2947))
+        except (TypeError, ValueError):
+            port = 0
+        device = _clean_text(raw.get("device") or "", 80)
+        try:
+            baud = int(raw.get("baud") or 115200)
+        except (TypeError, ValueError):
+            baud = 115200
+        url = str(raw.get("url") or "").strip() if kind in ("ais-http", "ais-ws", "json") else ""
+        pos = validate_position({**raw, "name": raw.get("place_name") or ""})
+        out = {
+            "id": sid, "name": _clean_text(raw.get("name")), "kind": kind,
+            "host": host, "port": port, "url": url,
+            "position": pos["position"], "place_name": pos["name"] if pos["position"] == "egen" else "",
+            "lat": pos["lat"], "lon": pos["lon"], "alt_m": pos["alt_m"],
+        }
+        if kind == "gnss":
+            out["device"] = device
+            out["baud"] = baud
+        return out
+    fam = sensor_family(kind) or "adsb"
+    inp = validate_input(fam, {**raw, "kind": LIST_KIND_TO_INPUT[kind], "name": raw.get("place_name") or ""})
+    return {
+        "id": sid, "name": _clean_text(raw.get("name")), "kind": kind,
+        "host": inp["host"], "port": inp["port"], "url": inp["url"] if kind == "json" else "",
+        "position": inp["position"], "place_name": inp["name"] if inp["position"] == "egen" else "",
+        "lat": inp["lat"], "lon": inp["lon"], "alt_m": inp["alt_m"],
+    }
+
+
+def validate_sensors(items: Any) -> list[dict[str, Any]]:
+    if not isinstance(items, list):
+        raise ReceiverError("Sensorlistan saknas.")
+    if len(items) > MAX_SENSORS:
+        raise ReceiverError(f"Högst {MAX_SENSORS} sensorer.")
+    out: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    udp: dict[tuple[str, int], int] = {}
+    for i, raw in enumerate(items):
+        try:
+            d = validate_sensor(raw, i)
+        except ReceiverError as exc:
+            nm = _clean_text((raw or {}).get("name")) if isinstance(raw, dict) else ""
+            raise ReceiverError(f"Sensor {i + 1}{' (' + nm + ')' if nm else ''}: {exc}") from exc
+        base, n = d["id"], 2
+        while d["id"] in seen:
+            d["id"] = f"{base}-{n}"
+            n += 1
+        seen.add(d["id"])
+        if d["kind"] == "nmea-udp":
+            k = (d["host"], d["port"])
+            if k in udp:
+                raise ReceiverError(f"Sensor {i + 1}: UDP-port {d['port']} används redan av sensor {udp[k] + 1} – välj en annan port.")
+            udp[k] = i
+        out.append(d)
     return out
 
 
@@ -111,8 +197,9 @@ def _is_ipv6(host: str) -> bool:
 class Input:
     """One receiver connection (thread). Keeps targets in memory; never writes to disk."""
 
-    def __init__(self, family: str, cfg: dict[str, Any], ref: tuple[float, float] | None = None):
+    def __init__(self, family: str, cfg: dict[str, Any], ref: tuple[float, float] | None = None, sensor_id: str = ""):
         self.family = family
+        self.sensor_id = sensor_id
         self.cfg = dict(cfg)
         self.kind = cfg["kind"]
         self.ref = ref
@@ -122,6 +209,7 @@ class Input:
         self.connected = False
         self.error: str | None = None
         self.n_messages = 0
+        self.n_bad = 0
         self.last_msg: float | None = None
         self.started = time.monotonic()
         # stores
@@ -132,21 +220,36 @@ class Input:
         self.vessels: dict[str, tuple[float, dict[str, Any]]] = {}
         self.static: dict[str, dict[str, Any]] = {}
         self._decoder = None
+        self.gnss = None
+        self.on_gnss_event = None
+        if self.kind == "gnss":
+            from storningsverket.receivers.gnss import GnssState
+
+            self.gnss = GnssState(on_event=self._gnss_event)
 
     # ---- lifecycle
     def start(self) -> None:
         if self.kind == "av":
             return
-        self.thread = threading.Thread(target=self._run, name=f"stv-recv-{self.family}-{self.kind}", daemon=True)
+        self.thread = threading.Thread(target=self._run, name=f"stv-recv-{self.sensor_id or self.family}-{self.kind}", daemon=True)
         self.thread.start()
 
     def stop(self) -> None:
         self.stop_event.set()
 
+    def _gnss_event(self, ev: dict[str, Any]) -> None:
+        cb = self.on_gnss_event
+        if cb is not None:
+            cb(self, ev)
+
     @property
     def target(self) -> str:
         if self.kind == "json":
             return self.cfg.get("url") or DEFAULT_JSON_URL
+        if self.kind in ("ais-http", "ais-ws"):
+            return self.cfg.get("url") or ""
+        if self.kind == "gnss" and self.cfg.get("device"):
+            return f"{self.cfg['device']} @ {int(self.cfg.get('baud') or 115200)} baud"
         if self.kind == "udp":
             return f"udp://{self.cfg['host']}:{self.cfg['port']} (lyssnar)"
         return f"{self.cfg['host']}:{self.cfg['port']}"
@@ -169,6 +272,12 @@ class Input:
         deadline = None if seconds is None else time.monotonic() + seconds
         if self.kind == "json":
             self._poll_json(deadline)
+        elif self.kind == "ais-http":
+            self._poll_ais_http(deadline)
+        elif self.kind == "ais-ws":
+            self._read_ais_ws(deadline)
+        elif self.kind == "gnss":
+            self._read_gnss(deadline)
         elif self.kind == "udp":
             self._read_udp(deadline)
         else:
@@ -245,6 +354,118 @@ class Input:
             if deadline is not None:
                 return
 
+    def _store_vessels(self, recs: list[dict[str, Any]]) -> None:
+        now = time.monotonic()
+        with self.lock:
+            for rec in recs:
+                rec["source"] = self.source_tag
+                self.vessels[rec["mmsi"]] = (now, rec)
+
+    def _poll_ais_http(self, deadline: float | None) -> None:
+        import httpx
+
+        from storningsverket.ais.generic import records_from_payload
+
+        url = self.cfg.get("url") or ""
+        if not url:
+            raise ValueError("ingen URL angiven")
+        interval = max(5.0, float(self.cfg.get("poll_s") or 10.0))
+        with httpx.Client(timeout=10.0, follow_redirects=True, headers={"User-Agent": "Storningsverket/Pejl m/26"}) as http:
+            while not self._done(deadline):
+                r = http.get(url)
+                r.raise_for_status()
+                recs = records_from_payload(r.json(), self.source_tag)
+                self._store_vessels(recs)
+                self.connected, self.error = True, None
+                self.n_messages += 1
+                self.last_msg = time.monotonic()
+                if deadline is not None:
+                    return
+                if self.stop_event.wait(interval):
+                    return
+
+    def _read_ais_ws(self, deadline: float | None) -> None:
+        import json as _json
+
+        from websockets.sync.client import connect as ws_connect
+
+        from storningsverket.ais.generic import records_from_payload
+
+        url = self.cfg.get("url") or ""
+        if not url:
+            raise ValueError("ingen URL angiven")
+        # ping_interval=None: many small AIS relays do not answer WebSocket pings.
+        with ws_connect(url, open_timeout=8, close_timeout=2, max_size=4 * 1024 * 1024, ping_interval=None) as ws:
+            self.connected, self.error = True, None
+            while not self._done(deadline):
+                try:
+                    msg = ws.recv(timeout=1.0)
+                except TimeoutError:
+                    continue
+                if isinstance(msg, bytes):
+                    msg = msg.decode("utf-8", "ignore")
+                text = msg.strip()
+                if not text:
+                    continue
+                if text.startswith("!") or text.startswith("\\"):
+                    for ln in text.splitlines():
+                        self._line(ln)
+                    continue
+                try:
+                    payload = _json.loads(text)
+                except ValueError:
+                    self.n_bad += 1
+                    continue
+                recs = records_from_payload(payload, self.source_tag)
+                if recs:
+                    self._store_vessels(recs)
+                    self._count()
+
+    def _read_gnss(self, deadline: float | None) -> None:
+        from storningsverket.receivers.gnss import UbxParser, open_serial
+
+        assert self.gnss is not None
+        ubx = UbxParser()
+        tail: list[bytes] = [b""]
+        dev = (self.cfg.get("device") or "").strip()
+        if dev:
+            port = open_serial(dev, int(self.cfg.get("baud") or 115200))
+            read = lambda: port.read(4096)  # noqa: E731
+            close = port.close
+        else:
+            sock = socket.create_connection((self.cfg["host"], int(self.cfg["port"])), timeout=5)
+            sock.settimeout(1.0)
+
+            def read() -> bytes:
+                try:
+                    chunk = sock.recv(16384)
+                except socket.timeout:
+                    return b""
+                if not chunk:
+                    raise ConnectionError("anslutningen stängdes av GNSS-mottagaren")
+                return chunk
+
+            close = sock.close
+        try:
+            self.connected, self.error = True, None
+            while not self._done(deadline):
+                chunk = read()
+                if not chunk:
+                    continue
+                m0 = self.gnss.n_msgs
+                with self.lock:
+                    self.gnss.feed_bytes(chunk, ubx, tail)
+                if self.gnss.n_msgs > m0:
+                    self.n_messages += self.gnss.n_msgs - m0
+                    self.last_msg = time.monotonic()
+                self.n_bad = ubx.n_bad
+        finally:
+            self.connected = False
+            try:
+                close()
+            except OSError:
+                pass
+
     def _count(self) -> None:
         self.n_messages += 1
         self.last_msg = time.monotonic()
@@ -266,6 +487,9 @@ class Input:
         i = text.find("!")
         if i < 0:
             return
+        if not _nmea_checksum_ok(text[i:]):
+            self.n_bad += 1  # own receiver: a broken checksum means a broken line, drop it
+            return
         msg = self._decoder.push_line(text[i:])
         if not msg:
             return
@@ -277,13 +501,19 @@ class Input:
                     k: getattr(msg, k, None) or old.get(k) for k in ("name", "ship_type", "callsign", "imo", "destination")
                 }
                 return
-            rec = message_to_record(msg, "egen:" + ("nmea-udp" if self.kind == "udp" else "nmea-tcp"))
+            rec = message_to_record(msg, self.source_tag)
             if rec:
                 self.vessels[rec["mmsi"]] = (time.monotonic(), rec)
 
     # ---- output
+    @property
+    def source_tag(self) -> str:
+        """Source string on every target: egen:<typ>@<sensor id> (typ as in v0.3.1: beast/sbs/json/nmea-tcp/nmea-udp)."""
+        typ = {"tcp": "nmea-tcp", "udp": "nmea-udp"}.get(self.kind, self.kind)
+        return f"egen:{typ}@{self.sensor_id}" if self.sensor_id else f"egen:{typ}"
+
     def aircraft(self, max_age_s: float = 60.0) -> list[dict[str, Any]]:
-        src = "egen:" + self.kind
+        src = self.source_tag
         if self.kind == "beast":
             rows = self.modes.snapshot(max_age_s=max_age_s)
         elif self.kind == "sbs":
@@ -313,6 +543,8 @@ class Input:
         return out
 
     def n_targets(self) -> int:
+        if self.kind == "gnss":
+            return 1 if (self.gnss and self.gnss.fix) else 0
         return len(self.aircraft()) if self.family == "adsb" else len(self.vessel_rows())
 
     def status(self) -> dict[str, Any]:
@@ -327,8 +559,24 @@ class Input:
             "messages": self.n_messages,
             "targets": self.n_targets() if self.kind != "av" else 0,
             "last_msg_age_s": age,
+            "bad": self.n_bad + (self.modes.n_bad_crc if self.kind == "beast" else 0),
             "error": self.error,
+            "gnss": self.gnss.snapshot() if self.gnss is not None else None,
         }
+
+
+def _nmea_checksum_ok(sentence: str) -> bool:
+    star = sentence.rfind("*")
+    if star < 0:
+        return True  # no checksum sent
+    want = sentence[star + 1:star + 3]
+    cs = 0
+    for c in sentence[1:star]:
+        cs ^= ord(c)
+    try:
+        return int(want, 16) == cs
+    except ValueError:
+        return False
 
 
 def _err(exc: BaseException) -> str:
@@ -344,58 +592,146 @@ def _err(exc: BaseException) -> str:
 
 
 class Receivers:
+    """All own sensors, one reader thread each (any number, run concurrently)."""
+
     def __init__(self, settings: Any):
         self.settings = settings
         self.lock = threading.Lock()
-        self.adsb = Input("adsb", {"kind": "av", "host": "127.0.0.1", "port": 0, "url": ""})
-        self.ais = Input("ais", {"kind": "av", "host": "127.0.0.1", "port": 0, "url": ""})
+        self.inputs: dict[str, Input] = {}
 
     def _ref(self, cfg: dict[str, Any]) -> tuple[float, float]:
         p = receiver_position(self.settings, cfg)
         return (p["lat"], p["lon"])
 
+    @staticmethod
+    def _input_cfg(sc: dict[str, Any]) -> dict[str, Any]:
+        """List entry -> the per-reader dict (short kind, 'name' = place name as before)."""
+        return {"kind": LIST_KIND_TO_INPUT.get(sc["kind"], "av"), "host": sc.get("host") or "127.0.0.1", "port": int(sc.get("port") or 0),
+                "url": sc.get("url") or "", "position": sc.get("position") or "hem", "name": sc.get("place_name") or "",
+                "lat": sc.get("lat"), "lon": sc.get("lon"), "alt_m": sc.get("alt_m"),
+                "device": sc.get("device") or "", "baud": int(sc.get("baud") or 115200)}
+
     def follow_home(self) -> None:
-        """Home moved: inputs at 'samma som hem' get the new reference without reconnecting."""
-        for inp in (self.adsb, self.ais):
+        """Home moved: sensors at 'samma som pejlplats' get the new reference without reconnecting."""
+        for inp in list(self.inputs.values()):
             inp.ref = self._ref(inp.cfg)
             inp.modes.ref = inp.ref
 
     def apply(self) -> None:
-        """(Re)start readers from settings.receivers. Unchanged inputs keep running."""
-        rc = self.settings.receivers
+        """(Re)start readers from settings.sensors. Unchanged sensors keep running; removed ones stop."""
+        from dataclasses import asdict as _a
+
+        want_all = {sc.id: _a(sc) for sc in self.settings.sensors if sc.kind != "av"}
+        conn_keys = ("kind", "host", "port", "url", "device", "baud")
         with self.lock:
-            for fam in ("adsb", "ais"):
-                want = asdict(getattr(rc, fam))
-                cur: Input = getattr(self, fam)
-                if cur.cfg == want and (cur.kind == "av" or (cur.thread and cur.thread.is_alive())):
-                    continue
-                conn_keys = ("kind", "host", "port", "url")
-                if all(cur.cfg.get(k) == want.get(k) for k in conn_keys) and (cur.kind == "av" or (cur.thread and cur.thread.is_alive())):
-                    # only the sensor position changed: keep the connection, move the reference
-                    cur.cfg = dict(want)
+            for sid in list(self.inputs):
+                if sid not in want_all:
+                    self.inputs.pop(sid).stop()
+            for sid, sc in want_all.items():
+                want = self._input_cfg(sc)
+                fam = sensor_family_of(sc["kind"])
+                cur = self.inputs.get(sid)
+                alive = cur is not None and cur.thread is not None and cur.thread.is_alive()
+                if cur is not None and alive and cur.family == fam and all(cur.cfg.get(k) == want.get(k) for k in conn_keys):
+                    cur.cfg = dict(want)  # only name/sensorplats changed: keep the connection
                     cur.ref = self._ref(want)
                     cur.modes.ref = cur.ref
                     continue
-                cur.stop()
-                new = Input(fam, want, self._ref(want))
-                setattr(self, fam, new)
+                if cur is not None:
+                    cur.stop()
+                new = Input(fam, want, self._ref(want), sensor_id=sid)
+                if new.kind == "gnss":
+                    new.on_gnss_event = self._store_gnss_event
+                self.inputs[sid] = new
                 new.start()
 
     def stop(self) -> None:
-        self.adsb.stop()
-        self.ais.stop()
+        for inp in list(self.inputs.values()):
+            inp.stop()
+
+    def _store_gnss_event(self, inp: Input, ev: dict[str, Any]) -> None:
+        """Persist a GNSS fix-loss / jamming event with the sensor's known position (X9)."""
+        from datetime import datetime, timezone
+
+        from storningsverket.db import insert_gnss_event, session
+
+        pos = receiver_position(self.settings, inp.cfg, "gnss")
+        ts = datetime.fromtimestamp(ev.get("t") or time.time(), timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        try:
+            with session(self.settings.db_path) as conn:
+                insert_gnss_event(conn, {
+                    "ts": ts, "sensor_id": inp.sensor_id, "kind": ev.get("kind"), "detail": ev.get("detail"),
+                    "lat": pos["lat"], "lon": pos["lon"], "alt_m": pos.get("alt_m") if pos.get("alt_m") is not None else ev.get("alt_m"),
+                    "mean_cno": ev.get("mean_cno"), "jam_ind": ev.get("jam_ind"),
+                })
+        except Exception as exc:  # noqa: BLE001 - never stop the reader
+            inp.error = f"kunde inte spara GNSS-händelse: {type(exc).__name__}"
+
+    def gnss(self) -> list[dict[str, Any]]:
+        return [{"sensor_id": i.sensor_id, **(i.gnss.snapshot() if i.gnss else {})} for i in self.by_family("gnss")]
+
+    def by_family(self, family: str) -> list[Input]:
+        return [i for i in self.inputs.values() if i.family == family]
 
     def aircraft(self) -> list[dict[str, Any]]:
-        return self.adsb.aircraft()
+        """All ADS-B sensors. A target heard by several sensors is kept once (freshest position);
+        its source lists every sensor, e.g. egen:beast@s1+egen:sbs@s2."""
+        best: dict[str, dict[str, Any]] = {}
+        tags: dict[str, list[str]] = {}
+        for inp in self.by_family("adsb"):
+            for r in inp.aircraft():
+                hx = str(r.get("hex") or "").lower()
+                if not hx:
+                    continue
+                tags.setdefault(hx, []).append(r["_src"])
+                cur = best.get(hx)
+                if cur is None or (r.get("seen_pos") or 0) < (cur.get("seen_pos") or 0):
+                    if cur is not None:  # keep fields only the other sensor has (e.g. NIC from BEAST)
+                        r = {**{k: v for k, v in cur.items() if v is not None}, **{k: v for k, v in r.items() if v is not None}}
+                    best[hx] = r
+                else:
+                    for k, v in r.items():
+                        if cur.get(k) is None and v is not None:
+                            cur[k] = v
+        for hx, r in best.items():
+            r["_src"] = "+".join(dict.fromkeys(tags[hx]))
+        return list(best.values())
 
     def vessels(self) -> list[dict[str, Any]]:
-        return self.ais.vessel_rows()
+        best: dict[str, dict[str, Any]] = {}
+        for inp in self.by_family("ais"):
+            for r in inp.vessel_rows():
+                m = str(r.get("mmsi"))
+                cur = best.get(m)
+                if cur is None:
+                    best[m] = r
+                else:
+                    for k, v in r.items():
+                        if cur.get(k) is None and v is not None:
+                            cur[k] = v
+                    if r.get("source") and r["source"] not in str(cur.get("source")):
+                        cur["source"] = f"{cur.get('source')}+{r['source']}"
+        return list(best.values())
+
+    def errors(self, family: str) -> list[str]:
+        return [f"{inp.sensor_id}: {inp.error}" for inp in self.by_family(family) if inp.error and not inp.vessel_rows() and not inp.aircraft()]
 
     def status(self) -> dict[str, Any]:
-        out = {"adsb": self.adsb.status(), "ais": self.ais.status()}
-        for fam in ("adsb", "ais"):
-            out[fam]["position"] = receiver_position(self.settings, getattr(self, fam).cfg, fam)
-        return out
+        """Per sensor (in list order) + a short summary for the status bar."""
+        rows = sensors(self.settings, self)
+        n_on = sum(1 for r in rows if r["enabled"])
+        return {
+            "sensors": rows,
+            "n": len(rows), "n_on": n_on,
+            "n_receiving": sum(1 for r in rows if r["receiving"]),
+            "n_error": sum(1 for r in rows if r["enabled"] and not r["connected"] and not r["receiving"] and r["error"]),
+        }
+
+
+def sensor_family_of(kind: str) -> str:
+    from storningsverket.config import sensor_family
+
+    return sensor_family(kind)
 
 
 def probe_input(family: str, cfg: dict[str, Any], *, seconds: float = 6.0, ref: tuple[float, float] | None = None,
@@ -403,7 +739,7 @@ def probe_input(family: str, cfg: dict[str, Any], *, seconds: float = 6.0, ref: 
     """Connect for a few seconds and report what arrived (Swedish text for the dialog)."""
     if cfg["kind"] == "av":
         return {"ok": False, "detail": "Välj först en typ av sensor."}
-    if running is not None and running.cfg == cfg and running.kind == "udp":
+    if running is not None and running.kind == "udp" and cfg["kind"] == "udp" and (running.cfg.get("host"), running.cfg.get("port")) == (cfg["host"], cfg["port"]):
         # the running reader already owns the UDP port: measure it instead of binding again
         m0 = running.n_messages
         time.sleep(seconds)
@@ -417,6 +753,14 @@ def probe_input(family: str, cfg: dict[str, Any], *, seconds: float = 6.0, ref: 
     except Exception as exc:  # noqa: BLE001
         return {"ok": False, "messages": probe.n_messages, "targets": 0, "detail": "Fel: " + _err(exc)}
     n = probe.n_targets()
+    if probe.kind == "gnss" and probe.gnss is not None:
+        g = probe.gnss.snapshot()
+        if probe.n_messages == 0:
+            return {"ok": False, "messages": 0, "targets": 0, "detail": "Ansluten, men inga NMEA/UBX-meddelanden på %.0f s. Rätt port/baud?" % seconds}
+        fx = "fix" if g["fix"] else "ingen fix"
+        cno = f", C/N0 {g['mean_cno']} dB-Hz" if g.get("mean_cno") is not None else ""
+        jam = f", jamInd {g['jam_ind']}" if g.get("jam_ind") is not None else ""
+        return {"ok": True, "messages": probe.n_messages, "targets": n, "detail": f"OK: {probe.n_messages} meddelanden, {fx}{cno}{jam}."}
     what = "flygplan med position" if family == "adsb" else "fartyg"
     if probe.n_messages == 0:
         return {"ok": False, "messages": 0, "targets": 0,
@@ -426,26 +770,36 @@ def probe_input(family: str, cfg: dict[str, Any], *, seconds: float = 6.0, ref: 
             "detail": f"OK: {probe.n_messages} {unit}, {n} {what}."}
 
 
-def sensors(settings: Any) -> list[dict[str, Any]]:
-    """Enabled sensors (own receivers) with their sensor position, for the map markers."""
+def sensors(settings: Any, mgr: "Receivers | None" = None) -> list[dict[str, Any]]:
+    """Every configured sensor (AV ones too, without a marker position flag) with its sensorplats and
+    live status, in list order. The map draws those with ``enabled``."""
     from dataclasses import asdict as _asdict
 
-    mgr = get_manager()
+    mgr = mgr if mgr is not None else get_manager()
     out = []
-    for fam in ("adsb", "ais"):
-        cfg = _asdict(getattr(settings.receivers, fam))
-        if cfg.get("kind", "av") == "av":
-            continue
-        pos = receiver_position(settings, cfg, fam)
-        st = getattr(mgr, fam).status() if mgr is not None and getattr(mgr, fam).kind == cfg["kind"] else None
+    for i, sc in enumerate(settings.sensors):
+        cfg = _asdict(sc)
+        icfg = Receivers._input_cfg(cfg)
+        fam = sensor_family_of(sc.kind)
+        pos = receiver_position(settings, icfg, fam or "adsb")
+        inp = mgr.inputs.get(sc.id) if mgr is not None else None
+        st = inp.status() if inp is not None and sc.kind != "av" else None
+        default_name = f"{TERM_SENSOR} {i + 1}"
         out.append({
-            "id": fam, "family": fam, "kind": cfg["kind"], "kind_label": LABEL.get(cfg["kind"], cfg["kind"].upper()),
-            "name": pos["name"] if not pos["follows_home"] else "", "lat": pos["lat"], "lon": pos["lon"], "alt_m": pos.get("alt_m"),
+            "id": sc.id, "index": i + 1, "name": sc.name or default_name, "family": fam, "kind": sc.kind,
+            "kind_label": KIND_LABEL.get(sc.kind, sc.kind.upper()), "enabled": sc.kind != "av",
+            "place_name": pos["name"] if not pos["follows_home"] else "", "lat": pos["lat"], "lon": pos["lon"], "alt_m": pos.get("alt_m"),
             "follows_home": pos["follows_home"], "target": (st or {}).get("target") or "",
+            "source_tag": inp.source_tag if inp is not None else "",
             "connected": bool(st and st["connected"]), "receiving": bool(st and st["receiving"]),
-            "targets": (st or {}).get("targets", 0), "messages": (st or {}).get("messages", 0), "error": (st or {}).get("error"),
+            "targets": (st or {}).get("targets", 0), "messages": (st or {}).get("messages", 0), "bad": (st or {}).get("bad", 0),
+            "last_msg_age_s": (st or {}).get("last_msg_age_s"), "error": (st or {}).get("error"),
+            "gnss": (st or {}).get("gnss"),
         })
     return out
+
+
+TERM_SENSOR = "Sensor"
 
 
 _MANAGER: Receivers | None = None

@@ -124,6 +124,9 @@ def merge_local(payload: dict[str, Any] | None, local: list[dict[str, Any]]) -> 
             continue
         merged = {k: v for k, v in net.items() if k not in ("lat", "lon", "lastPosition", "seen_pos", "nic", "nac_p", "sil", "rc", "mlat", "tisb", "type", "_stale")}
         merged.update({k: v for k, v in rec.items() if v is not None})
+        # seen by the network too: keep the own sensor as the source and say who also saw it
+        net_name = str((out.get("_meta") or {}).get("source") or "nät").split("+")[0]
+        merged["_src"] = f"{rec.get('_src') or 'egen'}+{net_name}"
         by[hx] = merged
     out[key] = list(by.values())
     return out
@@ -134,8 +137,9 @@ def _local_aircraft(settings: Settings) -> tuple[list[dict[str, Any]], str]:
         from storningsverket.receivers.manager import get_manager
 
         mgr = get_manager()
-        if mgr is not None and mgr.adsb.kind != "av":
-            return mgr.aircraft(), "egen:" + mgr.adsb.kind
+        if mgr is not None and mgr.by_family("adsb"):
+            kinds = sorted({i.kind for i in mgr.by_family("adsb")})
+            return mgr.aircraft(), "egen:" + "/".join(kinds)
     except Exception:  # noqa: BLE001 - own receiver is optional
         pass
     return [], ""
@@ -145,13 +149,19 @@ def ingest_once(settings: Settings, *, prefer_readsb: bool = True) -> dict[str, 
     error = None
     source = "none"
     payload: dict[str, Any] | None = None
-    local, local_label = _local_aircraft(settings)
-    if prefer_readsb and settings.adsb.readsb_url:
+    from storningsverket.feeds import is_on as feed_on
+
+    local, local_label = _local_aircraft(settings) if feed_on(settings, "egna") else ([], "")
+    if not feed_on(settings, "adsb"):
+        # paused in REGLAGE: no network fetch; own sensors (if any) still feed the picture
+        payload = {"ac": [], "now": time.time(), "_meta": {"source": "pausad"}}
+        source = "pausad"
+    if payload is None and prefer_readsb and settings.adsb.readsb_url:
         try:
             payload = fetch_readsb(settings.adsb.readsb_url)
             source = "readsb"
         except Exception as exc:  # noqa: BLE001 — surface in ingest_runs
-            error = f"readsb failed: {exc}"
+            error = f"readsb misslyckades: {exc}"
     if payload is None:
         try:
             if settings.coverage.enabled:

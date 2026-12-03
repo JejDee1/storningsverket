@@ -24,6 +24,8 @@ from storningsverket.keystore import get as get_key
 BW_TOKEN_URL = "https://id.barentswatch.no/connect/token"
 BW_LATEST_URL = "https://live.ais.barentswatch.no/v1/latest/combined"
 AISHUB_URL = "https://data.aishub.net/ws.php"
+AISHUB_CREDIT = "Data: AISHub contributors"
+AISHUB_JOIN = "https://www.aishub.net/join-us"
 
 _lock = threading.Lock()
 _token: dict[str, Any] = {}
@@ -132,7 +134,11 @@ def fetch_aishub(settings: Any, client: httpx.Client | None = None, *, min_inter
         body = r.json()
         head = body[0] if isinstance(body, list) and body else {}
         if head.get("ERROR"):
-            raise RuntimeError("AISHub: " + str(head.get("ERROR_MESSAGE") or "fel")[:120])
+            raw = str(head.get("ERROR_MESSAGE") or "fel")
+            user = get_key(settings, "aishub_username")
+            if user:
+                raw = raw.replace(user, "•••")
+            raise RuntimeError("AISHub: " + raw[:120])
         items = body[1] if isinstance(body, list) and len(body) > 1 else []
         inside = _area(settings)
         rows = []

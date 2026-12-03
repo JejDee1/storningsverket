@@ -240,4 +240,15 @@ def heatmap_geojson(hm: dict[str, Any] | None) -> dict[str, Any]:
             }
         )
     meta = {k: v for k, v in hm.items() if k != "cells"}
+    try:
+        from storningsverket.localize.ellipse import ellipse_from_cells
+
+        meta["ellipse"] = ellipse_from_cells(hm["cells"])
+        pk = meta.get("peak") or {}
+        if pk.get("lat") is not None:
+            from storningsverket.geo import to_mgrs
+
+            meta["peak_mgrs"] = to_mgrs(float(pk["lat"]), float(pk["lon"]), 4)
+    except Exception:  # noqa: BLE001 - the cells are still shown
+        meta["ellipse"] = None
     return {"type": "FeatureCollection", "features": feats, "meta": meta}

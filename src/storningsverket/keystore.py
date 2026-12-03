@@ -26,6 +26,7 @@ FIELDS: dict[str, tuple[str, tuple[str, ...], str | None]] = {
     "barentswatch_client_id": ("BarentsWatch klient-id", ("BARENTSWATCH_CLIENT_ID",), "barentswatch_client_id"),
     "barentswatch_client_secret": ("BarentsWatch klienthemlighet", ("BARENTSWATCH_CLIENT_SECRET",), "barentswatch_client_secret"),
     "aishub_username": ("AISHub användarnamn", ("AISHUB_USERNAME",), "aishub_username"),
+    "x_bearer_token": ("X API-bärartoken (valfritt, OSINT)", ("X_BEARER_TOKEN", "STV_X_BEARER_TOKEN"), None),
 }
 MAX_LEN = 400
 _LOCK = threading.Lock()

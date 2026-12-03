@@ -144,20 +144,29 @@ ais:
   # Wider than the ADS-B 250 NM cap so Finnish AIS can reach the map from Fotskäl.
   radius_nm: 400
 
-# Sensorer = optional own receivers (set in the app: INSTÄLLNINGAR, key O). See docs/sensorer.md.
-# adsb kind: av | beast (TCP 30005) | sbs (TCP 30003) | json (url to aircraft.json)
-# ais kind:  av | tcp (NMEA, connect) | udp (NMEA, listen; e.g. AIS-catcher -u 127.0.0.1 10110)
-# position: hem = samma som pejlplatsen (följer den), egen = egen sensorplats (name/lat/lon)
-receivers:
-  adsb:
-    kind: av
-    host: "127.0.0.1"
-    port: 30005
-    url: ""
-    position: hem
-  ais:
-    kind: av
-    host: "127.0.0.1"
-    port: 10110
-    url: ""
-    position: hem
+# Sensorer = optional own receivers, as many as you like (set in the app: INSTÄLLNINGAR,
+# key O, LÄGG TILL SENSOR / Alt+N). See docs/sensorer.md.
+# kind: av | beast (TCP 30005) | sbs (TCP 30003) | json (url to aircraft.json)
+#       | nmea-tcp (AIS NMEA, connect) | nmea-udp (AIS NMEA, listen; e.g. AIS-catcher -u 127.0.0.1 10110)
+# position: hem = samma som pejlplatsen (följer den), egen = egen sensorplats (place_name/lat/lon/alt_m)
+# An old v0.3.1/0.3.2 `receivers:` block (adsb/ais) is migrated automatically on first start
+# (backup: config.yaml.fore-0.3.3.bak).
+sensors: []
+# Example:
+# sensors:
+#   - id: taket
+#     name: "Taket"
+#     kind: beast
+#     host: "192.168.1.20"
+#     port: 30005
+#     position: egen
+#     place_name: "Taket"
+#     lat: 57.71
+#     lon: 12.45
+#     alt_m: 120
+#   - id: hamnen
+#     name: "Hamnen AIS"
+#     kind: nmea-udp
+#     host: "0.0.0.0"
+#     port: 10110
+#     position: hem

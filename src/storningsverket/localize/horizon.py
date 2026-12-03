@@ -142,5 +142,5 @@ def localize_horizon(
         "h_tx_m": h_tx_m,
         "n_samples": len(samples),
         "rms_km": rms_km,
-        "note": "Least-squares fit of sample ranges to the 4/3-Earth radio horizon. Best for strong jammers that fill the horizon (Schäfer et al. 2023).",
+        "note": "Radiohorisontmetod: var luftfartyg börjar och slutar vara störda jämförs med hur långt en sändare på marken når (radiohorisont med 4/3-jordradie). Bäst för starka störsändare.",
     }

@@ -80,6 +80,40 @@ class ReceiverInput:
     alt_m: float | None = None
 
 
+# Sensor types in the list form (v0.3.3). ADS-B: beast/sbs/json; AIS: nmea-tcp/nmea-udp; av = off.
+SENSOR_KINDS = ("av", "beast", "sbs", "json", "nmea-tcp", "nmea-udp", "ais-http", "ais-ws", "gnss")
+SENSOR_KIND_ALIAS = {"tcp": "nmea-tcp", "udp": "nmea-udp", "ais-tcp": "nmea-tcp", "ais-udp": "nmea-udp", "ais-json": "ais-http", "http": "ais-http", "ws": "ais-ws", "websocket": "ais-ws", "ubx": "gnss", "nmea": "gnss", "gps": "gnss", "off": "av", "": "av"}
+
+
+def sensor_family(kind: str) -> str:
+    return "adsb" if kind in ("beast", "sbs", "json") else "ais" if kind in ("nmea-tcp", "nmea-udp", "ais-http", "ais-ws") else "gnss" if kind == "gnss" else ""
+
+
+@dataclass
+class SensorConfig:
+    """One own sensor (receiver) in the ``sensors:`` list. Any number of them may run at once."""
+
+    id: str = ""
+    name: str = ""
+    kind: str = "av"
+    host: str = "127.0.0.1"
+    port: int = 0
+    url: str = ""
+    # Sensorplats: "hem" = same as the pejlplats (follows it), "egen" = place_name/lat/lon below
+    position: str = "hem"
+    place_name: str = ""
+    lat: float | None = None
+    lon: float | None = None
+    alt_m: float | None = None
+    # GNSS (F6): serial/USB device (COM3, /dev/ttyACM0) and baud; empty device = TCP host:port
+    device: str = ""
+    baud: int = 115200
+
+    @property
+    def family(self) -> str:
+        return sensor_family(self.kind)
+
+
 @dataclass
 class ReceiversConfig:
     adsb: ReceiverInput = field(default_factory=ReceiverInput)  # av | beast | sbs | json
@@ -149,6 +183,40 @@ class SpoofConfig:
 
 
 @dataclass
+class VesselSpoofConfig:
+    """AIS vessel spoofing (F1): jumps, on-land positions, loops, clusters."""
+
+    enabled: bool = True
+    window_minutes: float = 60.0
+    max_speed_kt: float = 70.0
+    jump_km: float = 8.0
+    jump_max_dt_s: float = 300.0
+    min_dt_s: float = 5.0
+    sog_mismatch_kt: float = 40.0
+    loop_turn_deg: float = 720.0
+    loop_radius_km: float = 3.0
+    loop_min_points: int = 8
+    cluster_km: float = 0.05
+    cluster_min: int = 3
+    cluster_min_sog_kt: float = 3.0
+    cluster_window_s: float = 180.0
+    cluster_priority: str = "P2"
+    land_fringe_km: float = 8.0
+    land_min_reports: int = 2
+    ignore_ports: bool = True
+
+
+@dataclass
+class OsintConfig:
+    """OSINT panel (O1–O5). Tips with source links, never treated as fact."""
+
+    enabled: bool = True
+    x_enabled: bool = False  # stays off until the user opts in + stores a bearer
+    kp_threshold: float = 5.0
+    rss_feeds: list | None = None
+
+
+@dataclass
 class CoverageConfig:
     """Monitoring area. Fotskäl stays home; this only widens what is fetched."""
 
@@ -188,11 +256,16 @@ class Settings:
     flagging: FlaggingConfig = field(default_factory=FlaggingConfig)
     aggregation: AggregationConfig = field(default_factory=AggregationConfig)
     spoofing: SpoofConfig = field(default_factory=SpoofConfig)
+    vessel_spoofing: VesselSpoofConfig = field(default_factory=VesselSpoofConfig)
     crosscheck: CrosscheckConfig = field(default_factory=CrosscheckConfig)
     notifications: NotifyConfig = field(default_factory=NotifyConfig)
     reports: ReportConfig = field(default_factory=ReportConfig)
     coverage: CoverageConfig = field(default_factory=CoverageConfig)
-    receivers: ReceiversConfig = field(default_factory=ReceiversConfig)
+    osint: OsintConfig = field(default_factory=OsintConfig)
+    receivers: ReceiversConfig = field(default_factory=ReceiversConfig)  # v0.3.1/0.3.2 form, read for migration only
+    sensors: list[SensorConfig] = field(default_factory=list)
+    # True when ``sensors`` was built from an old ``receivers:`` block (written back as ``sensors:`` at start)
+    sensors_migrated: bool = False
     config_path: Path | None = None
 
     @property
@@ -269,6 +342,82 @@ class Settings:
                 "radius_nm": self.ais.radius_nm,
             },
         }
+
+
+def _num(v: Any) -> float | None:
+    try:
+        return None if v is None or v == "" else float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def _sensor_config(raw: Any, index: int = 0) -> SensorConfig | None:
+    if not isinstance(raw, dict):
+        return None
+    kind = str(raw.get("kind") or "av").strip().lower()
+    kind = SENSOR_KIND_ALIAS.get(kind, kind)
+    if kind not in SENSOR_KINDS:
+        kind = "av"
+    try:
+        port = int(raw.get("port") or 0)
+    except (TypeError, ValueError):
+        port = 0
+    pos = str(raw.get("position") or "hem").strip().lower()
+    pos = {"pejlplats": "hem", "sensorplats": "egen"}.get(pos, pos)
+    lat, lon = _num(raw.get("lat")), _num(raw.get("lon"))
+    if pos != "egen" or lat is None or lon is None:
+        pos = "hem"
+    sid = "".join(c for c in str(raw.get("id") or "") if c.isalnum() or c in "-_")[:24] or f"s{index + 1}"
+    return SensorConfig(
+        id=sid,
+        name=str(raw.get("name") or "").strip()[:40],
+        kind=kind,
+        host=str(raw.get("host") or "127.0.0.1").strip(),
+        port=port,
+        url=str(raw.get("url") or "").strip(),
+        position=pos,
+        place_name=str(raw.get("place_name") or "").strip()[:40] if pos == "egen" else "",
+        lat=lat if pos == "egen" else None,
+        lon=lon if pos == "egen" else None,
+        alt_m=_num(raw.get("alt_m")),
+        device=str(raw.get("device") or "").strip()[:80] if kind == "gnss" else "",
+        baud=_int_or(raw.get("baud"), 115200) if kind == "gnss" else 115200,
+    )
+
+
+def _int_or(v: Any, default: int) -> int:
+    try:
+        return int(v)
+    except (TypeError, ValueError):
+        return default
+
+
+def _dedupe_ids(items: list[SensorConfig]) -> None:
+    seen: set[str] = set()
+    for i, sc in enumerate(items):
+        base, n = sc.id, 2
+        while sc.id in seen:
+            sc.id = f"{base}-{n}"
+            n += 1
+        seen.add(sc.id)
+
+
+def migrate_receivers(rc: ReceiversConfig) -> list[SensorConfig]:
+    """v0.3.1/0.3.2 had one fixed ADS-B and one fixed AIS receiver. Each one that was set (or had a
+    sensorplats) becomes a list entry with id 'adsb' / 'ais'; nothing is dropped."""
+    out: list[SensorConfig] = []
+    for fam, ri, label in (("adsb", rc.adsb, "ADS-B-sensor"), ("ais", rc.ais, "AIS-sensor")):
+        if ri.kind in ("", "av") and ri.position != "egen":
+            continue
+        kind = SENSOR_KIND_ALIAS.get(ri.kind, ri.kind)
+        if kind not in SENSOR_KINDS or (kind != "av" and sensor_family(kind) != fam):
+            kind = "av"
+        out.append(SensorConfig(
+            id=fam, name=label, kind=kind, host=ri.host, port=ri.port, url=ri.url,
+            position=ri.position, place_name=ri.name if ri.position == "egen" else "",
+            lat=ri.lat, lon=ri.lon, alt_m=ri.alt_m,
+        ))
+    return out
 
 
 def _receiver_input(raw: Any) -> ReceiverInput:
@@ -405,11 +554,13 @@ def load_settings(explicit: str | Path | None = None) -> Settings:
     )
     spoof = raw.get("spoofing") or {}
     settings.spoofing = _dataclass_from(SpoofConfig, spoof)
+    settings.vessel_spoofing = _dataclass_from(VesselSpoofConfig, raw.get("vessel_spoofing") or {})
     settings.crosscheck = _dataclass_from(CrosscheckConfig, raw.get("crosscheck") or {})
     settings.notifications = _dataclass_from(NotifyConfig, raw.get("notifications") or {})
     settings.reports = _dataclass_from(ReportConfig, raw.get("reports") or {})
     cov = raw.get("coverage") or {}
     settings.coverage = _dataclass_from(CoverageConfig, cov)
+    settings.osint = _dataclass_from(OsintConfig, raw.get("osint") or {})
     if cov.get("bbox"):
         (a, b), (c, d) = cov["bbox"]
         settings.coverage.bbox = [[min(float(a), float(c)), min(float(b), float(d))], [max(float(a), float(c)), max(float(b), float(d))]]
@@ -439,6 +590,12 @@ def load_settings(explicit: str | Path | None = None) -> Settings:
         adsb=_receiver_input(rc.get("adsb")),
         ais=_receiver_input(rc.get("ais")),
     )
+    if isinstance(raw.get("sensors"), list):
+        settings.sensors = [sc for i, item in enumerate(raw["sensors"]) if (sc := _sensor_config(item, i)) is not None]
+        _dedupe_ids(settings.sensors)
+    elif rc:
+        settings.sensors = migrate_receivers(settings.receivers)
+        settings.sensors_migrated = bool(settings.sensors)
     env_data = os.environ.get("STV_DATA_DIR")
     if env_data:
         settings.data_dir = Path(env_data)

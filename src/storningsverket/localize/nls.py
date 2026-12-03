@@ -103,5 +103,5 @@ def localize_nls(
         "cost": best[0],
         "n_samples": len(usable),
         "thresh_dbw": LIU_JAM_THRESH_DBW,
-        "note": "Liu-inspired hinge-loss NLS on free-space power vs NIC>=7 / NIC=0 constraints. Not a full reproduction of the 2025 NAVIGATION estimator.",
+        "note": "Signalstyrkemetod: söker den sändarplats och effekt som bäst förklarar vilka luftfartyg som var störda (NIC 0) och vilka som inte var det (NIC 7 eller mer), med enkel utbredning i fri rymd. Förenklad modell — ger en ungefärlig plats.",
     }

@@ -1,0 +1,1 @@
+DejaVu fonts are licensed under the Bitstream Vera license (free, with reserved names). See https://dejavu-fonts.github.io/License.html

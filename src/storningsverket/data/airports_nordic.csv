@@ -1,0 +1,578 @@
+icao,name,lat,lon,country,type,military
+EDAH,Heringsdorf Airport,53.87870,14.15230,DE,medium,0
+EDAN,Neustadt-Glewe Airfield,53.36244,11.61376,DE,small,0
+EDAX,Müritz Airpark,53.30639,12.75222,DE,small,0
+EDBH,Stralsund-Barth Airport,54.33825,12.71051,DE,small,0
+EDBN,Neubrandenburg Trollenhagen Airport,53.60220,13.30600,DE,medium,0
+EDBP,Pinnow Airfield,53.61528,11.56111,DE,small,0
+EDBU,Pritzwalk-Sommersberg Airfield,53.18002,12.18455,DE,small,0
+EDBV,Stralsund Airfield,54.33584,13.04333,DE,small,0
+EDBY,Schmoldow Airfield,53.97276,13.34338,DE,small,0
+EDCA,Anklam Otto Lilienthal Airfield,53.83280,13.66861,DE,small,0
+EDCG,Rügen Airport,54.38347,13.32554,DE,small,0
+EDCP,Peenemünde Airport,54.15778,13.77444,DE,small,0
+EDCR,Rerik-Zweedorf Airfield,54.08194,11.64917,DE,small,0
+EDCU,Güstrow Airfield,53.80528,12.23056,DE,small,0
+EDCV,Pasewalk Airfield,53.50528,13.94833,DE,small,0
+EDCW,Wismar Airfield,53.91444,11.49944,DE,small,0
+EDCX,Purkshof Airfield,54.16167,12.24861,DE,small,0
+EDDH,Hamburg Helmut Schmidt Airport,53.63040,9.98823,DE,large,0
+EDDW,Bremen Airport,53.04679,8.78932,DE,large,0
+EDHB,Grube Airfield,54.24445,11.02472,DE,small,0
+EDHC,Lüchow-Rehbeck Airfield,53.01716,11.14473,DE,small,0
+EDHE,Uetersen-Heist Airfield,53.64548,9.70350,DE,small,0
+EDHF,Itzehoe Hungriger Wolf Airfield,53.99201,9.57641,DE,small,0
+EDHG,Lüneburg Airfield,53.24832,10.45871,DE,small,0
+EDHI,Hamburg-Finkenwerder Airport,53.53528,9.83556,DE,medium,0
+EDHK,Kiel-Holtenau Airport,54.37957,10.14527,DE,medium,0
+EDHL,Lübeck Blankensee Airport,53.80540,10.71920,DE,medium,0
+EDHM,Hartenholm Airfield,53.91500,10.03556,DE,small,0
+EDHN,Neumünster Airport,54.07944,9.94139,DE,small,0
+EDHO,Ahrenlohe Airfield,53.70031,9.74212,DE,small,0
+EDHS,Stade Airfield,53.56111,9.49917,DE,small,0
+EDHU,Lauenbrück Airfield,53.20750,9.57333,DE,small,0
+EDHW,Wahlstedt Airfield,53.96944,10.22167,DE,small,0
+EDOW,Waren-Vielist Airfield,53.56833,12.65278,DE,small,0
+EDUG,Gransee Airfield,53.00628,13.20218,DE,small,0
+EDUP,Perleberg Glider Field,53.07046,11.81867,DE,small,0
+EDUW,Tutow-Betriebs Airfield,53.91773,13.22026,DE,small,0
+EDWE,Emden Airport,53.39111,7.22750,DE,small,0
+EDWF,Flugplatz Leer-Papenburg,53.27194,7.44167,DE,small,0
+EDWG,Wangerooge Airport,53.78254,7.91958,DE,small,0
+EDWH,Oldenburg-Hatten Airfield,53.06889,8.31361,DE,small,0
+EDWI,JadeWeser Airport,53.50222,8.05222,DE,small,0
+EDWJ,Juist Airport,53.68142,7.05640,DE,small,0
+EDWK,Karlshöfen Airfield,53.33278,9.02833,DE,small,0
+EDWL,Langeoog Airport,53.74238,7.49634,DE,small,0
+EDWM,Weser-Wümme Airfield,53.05389,9.20861,DE,small,0
+EDWP,Wiefelstede-Conneforde Airfield,53.32139,8.07333,DE,small,0
+EDWQ,Ganderkesee Atlas Airfield,53.03611,8.50556,DE,small,0
+EDWR,Borkum Airport,53.59639,6.70917,DE,small,0
+EDWS,Norden-Norddeich Airport,53.63306,7.19028,DE,small,0
+EDWT,Blexen Airfield,53.53830,8.53880,DE,small,0
+EDWX,Westerstede-Felde Airfield,53.28861,7.93056,DE,small,0
+EDWY,Norderney Airport,53.70694,7.23000,DE,small,0
+EDWZ,Baltrum Airport,53.72485,7.37326,DE,small,0
+EDXB,Heide-Büsum Airport,54.15333,8.90167,DE,small,0
+EDXC,Schleswig-Kropp Airfield,54.42550,9.54188,DE,small,0
+EDXF,Flensburg-Schäferhaus Airport,54.77334,9.37889,DE,small,0
+EDXH,Helgoland-Düne Airport,54.18528,7.91583,DE,small,0
+EDXJ,Husum-Schwesing Airport,54.51000,9.13833,DE,small,0
+EDXK,Leck Airfield,54.79091,8.96344,DE,small,0
+EDXL,Barßel Airfield,53.16444,7.79389,DE,small,0
+EDXM,Sankt Michaelisdonn Airfield,53.97826,9.14521,DE,small,0
+EDXN,Nordholz-Spieka Airfield,53.76722,8.64361,DE,small,0
+EDXO,Sankt Peter-Ording Airport,54.30889,8.68694,DE,small,0
+EDXP,Harle Airfield,53.70667,7.82028,DE,small,0
+EDXQ,Rotenburg (Wümme) Airfield,53.12833,9.34861,DE,small,0
+EDXR,Rendsburg-Schachtholm Airfield,54.22000,9.59944,DE,small,0
+EDXS,Seedorf Airfield,53.33556,9.25944,DE,small,0
+EDXT,Sierksdorf/Hof Altona Airfield,54.06674,10.74218,DE,small,0
+EDXU,Hüttenbusch Airfield,53.28667,8.94722,DE,small,0
+EDXW,Westerland Sylt Airport,54.91320,8.34047,DE,medium,0
+EDXY,Wyk auf Föhr Airport,54.68444,8.52833,DE,small,0
+EDXZ,Kührstedt-Bederkesa Airfield,53.56805,8.78944,DE,small,0
+EEAA,Antsla Airfield,57.82611,26.49250,EE,small,0
+EEAE,Aespa Airfield,59.20471,24.61099,EE,small,0
+EEEI,Ämari Air Base,59.25960,24.20480,EE,medium,1
+EEHA,Humala Airfield,59.35790,24.37950,EE,small,0
+EEJI,Jõhvi Airfield,59.32597,27.39288,EE,small,0
+EEKA,Kärdla Airport,58.99080,22.83070,EE,medium,0
+EEKE,Kuressaare Airport,58.22990,22.50950,EE,medium,0
+EEKI,Karksi Airfield,58.11708,25.55278,EE,small,0
+EEKO,Kose Airfield,59.16832,25.07097,EE,small,0
+EEKU,Kihnu Airfield,58.14804,23.99852,EE,small,0
+EELM,Lange Airfield (Lennundusmuuseum),58.29066,26.76775,EE,small,0
+EELU,Lyckholm Airstrip,59.02211,23.57808,EE,small,0
+EEMU,Muhu Airfield,58.65349,23.27137,EE,small,0
+EENA,Narva Airfield,59.38860,28.11360,EE,small,0
+EENI,Nurmsi Airfield,58.86500,25.73000,EE,small,0
+EEPA,Paslepa Airfield,59.01845,23.48926,EE,small,0
+EEPU,Pärnu Airport,58.41900,24.47280,EE,medium,0
+EERA,Rapla Airfield,58.99028,24.71639,EE,small,0
+EERD,Riidaja Airfield,58.08457,25.89877,EE,small,0
+EERE,Rakvere Airfield,59.36391,26.36050,EE,small,0
+EERI,Ridali Airfield,57.94000,26.97900,EE,small,0
+EERU,Ruhnu Airfield,57.78559,23.26238,EE,small,0
+EETI,Tõutsi Private Airfield,57.95231,26.47649,EE,small,0
+EETN,Lennart Meri Tallinn Airport,59.41325,24.83264,EE,large,0
+EETS,Teenuse-Saare Aerodrome,58.80944,24.18472,EE,small,0
+EETU,Tartu Airport,58.30744,26.68647,EE,medium,0
+EETW,Tallinn West Aerodrome,59.33573,24.52080,EE,small,0
+EEVI,Viljandi Airfield,58.34837,25.49483,EE,small,0
+EEVO,Vormsi Airfield,58.98517,23.25206,EE,small,0
+EEVU,Varstu Airfield,57.63288,26.67109,EE,small,0
+EFAA,Aavahelukka Airfield,67.60360,23.97170,FI,small,0
+EFAH,Ahmosuo Airfield,64.89530,25.75220,FI,small,0
+EFAL,Alavus Airfield,62.55470,23.57330,FI,small,0
+EFET,Enontekio Airport,68.36260,23.42430,FI,medium,0
+EFEU,Eura Airfield,61.11610,22.20140,FI,small,0
+EFFO,Forssa Airfield,60.80368,23.65080,FI,small,0
+EFGE,Genböle Airfield UL,60.08690,22.52190,FI,small,0
+EFHA,Halli Airport,61.85604,24.78669,FI,medium,0
+EFHK,Helsinki Vantaa Airport,60.31836,24.96334,FI,large,0
+EFHL,Hailuoto Airfield,64.96955,24.70422,FI,small,0
+EFHM,Hämeenkyrö Airfield,61.68970,23.07370,FI,small,0
+EFHN,Hanko Airfield,59.84815,23.08507,FI,small,0
+EFHP,Haapavesi Airfield,64.11310,25.50420,FI,small,0
+EFHV,Hyvinkää Airfield,60.65440,24.88110,FI,small,0
+EFII,Iisalmi Airfield,63.63190,27.12220,FI,small,0
+EFIJ,Ilvesjoki UL,62.32417,22.69417,FI,small,0
+EFIK,Kiikala Airfield,60.46250,23.65250,FI,small,0
+EFIM,Immola Airfield,61.24920,28.90370,FI,small,0
+EFIT,Kitee Airport,62.16610,30.07360,FI,medium,0
+EFIV,Ivalo Airport,68.60730,27.40530,FI,large,0
+EFJM,Jämijärvi Airfield,61.77860,22.71610,FI,small,0
+EFJO,Joensuu Airport,62.65881,29.61940,FI,medium,0
+EFJP,Jäkäläpää Airfield,68.71140,25.75280,FI,small,0
+EFJY,Jyväskylä Airport,62.39950,25.67830,FI,medium,0
+EFKA,Kauhava Airfield,63.12710,23.05140,FI,medium,0
+EFKE,Kemi-Tornio Airport,65.77870,24.58210,FI,medium,0
+EFKG,Kumlinge Airfield,60.24690,20.80470,FI,small,0
+EFKH,Kuhmo Airfield,64.11250,29.43860,FI,small,0
+EFKI,Kajaani Airport,64.28550,27.69240,FI,medium,0
+EFKJ,Kauhajoki Airfield,62.46321,22.39082,FI,medium,0
+EFKK,Kokkola-Pietarsaari Airport,63.72120,23.14310,FI,medium,0
+EFKM,Kemijärvi Airfield,66.71290,27.15680,FI,small,0
+EFKO,Kalajoki Airfield,64.22860,23.82640,FI,small,0
+EFKR,Kärsämäki Airfield,63.98920,25.74360,FI,small,0
+EFKS,Kuusamo Airport,65.98760,29.23940,FI,medium,0
+EFKT,Kittilä International Airport,67.70100,24.84680,FI,large,0
+EFKU,Kuopio Airport,63.00710,27.79780,FI,large,0
+EFKV,Kivijärvi Airfield,63.12530,25.12420,FI,small,0
+EFKY,Kymi Airfield,60.57140,26.89610,FI,small,0
+EFLA,Lahti Vesivehmaa Airfield,61.14420,25.69350,FI,small,0
+EFLL,Lapinlahti Airfield,63.39940,27.47890,FI,small,0
+EFLN,Lieksa Nurmes Airfield,63.51190,29.62920,FI,small,0
+EFLP,Lappeenranta Airport,61.04460,28.14474,FI,large,0
+EFMA,Mariehamn Airport,60.12220,19.89820,FI,medium,0
+EFME,Menkijärvi Airfield,62.94670,23.51890,FI,small,0
+EFMI,Mikkeli Airport,61.68660,27.20180,FI,medium,0
+EFML,Ii Airfield,65.30114,25.41623,FI,small,0
+EFMN,Mäntsälä Airfield UL,60.57250,25.50890,FI,small,0
+EFNS,Savikko Airfield,60.52000,24.83170,FI,small,0
+EFNU,Nummela Airfield,60.33390,24.29640,FI,small,0
+EFOP,Oripää Airfield,60.87640,22.74470,FI,small,0
+EFOU,Oulu Airport,64.93010,25.35460,FI,large,0
+EFPA,Pokka Airfield,68.15022,25.82937,FI,small,0
+EFPI,Piikajarvi Airfield,61.24560,22.19340,FI,small,0
+EFPK,Pieksämäki Airfield,62.26470,27.00280,FI,small,0
+EFPN,Punkaharju Airfield,61.72890,29.39360,FI,small,0
+EFPO,Pori Airport,61.46170,21.80000,FI,medium,0
+EFPR,Helsinki East-Redstone Aerodrome,60.47917,26.59389,FI,medium,0
+EFPU,Pudasjärvi Airfield,65.40220,26.94690,FI,small,0
+EFPY,Pyhäsalmi Airfield,63.73190,25.92630,FI,small,0
+EFRA,Rautavaara Airfield,63.42420,28.12420,FI,small,0
+EFRH,Raahe Pattijoki Airfield,64.68810,24.69580,FI,small,0
+EFRN,Rantasalmi Airfield,62.06550,28.35650,FI,small,0
+EFRO,Rovaniemi Airport,66.56333,25.82975,FI,large,0
+EFRU,Ranua Airfield,65.97310,26.36530,FI,small,0
+EFRV,Kiuruvesi Airfield,63.70560,26.61640,FI,small,0
+EFRY,Räyskälä Airfield,60.74470,24.10780,FI,small,0
+EFSA,Savonlinna Airport,61.94310,28.94510,FI,medium,0
+EFSE,Selanpaa Airfield,61.06240,26.79890,FI,small,0
+EFSI,Seinäjoki Airport,62.69210,22.83230,FI,medium,0
+EFSO,Sodankyla Airport,67.39500,26.61910,FI,medium,0
+EFSU,Suomussalmi Airfield,64.82190,28.71030,FI,small,0
+EFTO,Torbacka Airfield,60.07920,24.17220,FI,small,0
+EFTP,Tampere-Pirkkala Airport,61.41410,23.60440,FI,large,0
+EFTU,Turku Airport,60.51410,22.26280,FI,large,0
+EFUT,Utti Air Base,60.89640,26.93840,FI,medium,1
+EFVA,Vaasa Airport,63.05023,21.76254,FI,large,0
+EFVI,Viitasaari Airfield,63.12250,25.81610,FI,small,0
+EFVL,Vaala Airfield,64.50190,26.76000,FI,small,0
+EFVP,Vampula Airfield,61.03970,22.59170,FI,small,0
+EFVR,Varkaus Airport,62.17110,27.86860,FI,medium,0
+EFVT,Sulkaharju Airfield,63.39780,24.03060,FI,small,0
+EFVU,Vuotso Airfield,68.08720,27.12390,FI,small,0
+EFWB,Wredeby Airfield,60.66360,26.74580,FI,small,0
+EFYL,Ylivieska Airfield,64.05472,24.72528,FI,medium,0
+EKAB,Arnborg Gliding Center,56.01111,9.01604,DK,small,0
+EKAE,Ærø Airfield,54.85280,10.45640,DK,small,0
+EKAH,Aarhus Airport,56.30333,10.61829,DK,large,0
+EKAS,True Gliderfield,56.17892,10.07662,DK,small,0
+EKAT,Anholt Airfield,56.69835,11.55572,DK,small,0
+EKBH,Bolhede Glider Field,55.63197,8.75574,DK,small,0
+EKBI,Billund Airport,55.74034,9.15702,DK,large,0
+EKBR,Brædstrup Airfield,55.94361,9.65333,DK,small,0
+EKCH,Copenhagen Kastrup Airport,55.61790,12.65600,DK,large,0
+EKCR,Christianshede Airfield,56.10441,9.39250,DK,small,0
+EKEB,Esbjerg Airport,55.52590,8.55340,DK,medium,0
+EKEL,Endelave Airfield,55.75675,10.24870,DK,small,0
+EKFR,Freerslev,55.89861,12.24500,DK,small,0
+EKFS,Vøjstrup Glider Field,55.24777,10.20123,DK,small,0
+EKFU,Fur Airstrip,56.82489,8.98721,DK,small,0
+EKGE,Gesten Glider Field,55.55097,9.18998,DK,small,0
+EKGH,Grønholt Hillerød Airfield,55.94140,12.38220,DK,small,0
+EKGL,Gørløse Glider Field,55.88556,12.22806,DK,small,0
+EKGO,Gørlev Airfield,55.55196,11.19700,DK,small,0
+EKGR,Grenaa Airfield,56.44250,10.93060,DK,small,0
+EKHE,Annisse flyveplads,55.98472,12.21444,DK,small,0
+EKHG,Herning Airfield,56.18470,9.04445,DK,small,0
+EKHK,Holbæk (Ny Hagested) Airfield,55.73392,11.60471,DK,small,0
+EKHM,Hammer Glider Field,55.90819,9.44636,DK,small,0
+EKHO,Lindtorp Airfield,56.39687,8.44406,DK,small,0
+EKHV,Haderslev Airfield,55.30183,9.52450,DK,small,0
+EKKA,Midtjyllands Airport / Air Base Karup,56.29714,9.10431,DK,medium,1
+EKKL,Kalundborg Airfield,55.70001,11.25009,DK,small,0
+EKKO,Korsør Airfield,55.33709,11.24179,DK,small,0
+EKKS,Kongsted Gliderfield,55.25151,12.06273,DK,small,0
+EKLS,Læsø Airport,57.27720,11.00010,DK,small,0
+EKLV,Lemvig Airfield,56.50300,8.31133,DK,small,0
+EKMB,Lolland Falster Maribo Airport,54.69945,11.43816,DK,medium,0
+EKMN,Kostervig Mon Airfield,54.96545,12.19648,DK,small,0
+EKNB,Nordborg Pøl Airfield,55.07485,9.75338,DK,small,0
+EKNM,"Morsø Airfield, Tødsø",56.82440,8.78667,DK,small,0
+EKOD,Odense Hans Christian Andersen Airport,55.47531,10.32721,DK,large,0
+EKPB,Kruså-Padborg Airfield,54.87030,9.27901,DK,small,0
+EKRA,Rårup Airfield,55.77757,9.94154,DK,small,0
+EKRD,Randers Airfield,56.50660,10.03640,DK,small,0
+EKRK,Copenhagen Roskilde Airport,55.58560,12.13140,DK,medium,0
+EKRN,Bornholm Airport,55.06330,14.75960,DK,medium,0
+EKRO,Rolfsted Airfield,55.32508,10.58168,DK,small,0
+EKRS,Ringsted Airfield,55.42580,11.80670,DK,small,0
+EKSA,Sæby (Ottestrup) Airfield,57.34670,10.40700,DK,small,0
+EKSB,Sønderborg Airport,54.96440,9.79173,DK,medium,0
+EKSD,Spjald Airfield,56.10270,8.51423,DK,small,0
+EKSL,Slaglille Airfield,55.45262,11.64354,DK,small,0
+EKSN,Sindal Airport,57.50350,10.22940,DK,medium,0
+EKSP,Skrydstrup Air Base,55.22105,9.26702,DK,medium,1
+EKSS,Samsø Airfield,55.88907,10.61377,DK,small,0
+EKST,Sydfyn (Tasinge) Airfield,55.01660,10.56330,DK,small,0
+EKSV,Skive Airport,56.55020,9.17298,DK,medium,0
+EKTD,Tønder Airfield,54.92970,8.84057,DK,small,0
+EKTO,Tølløse Flying Club Glider Field,55.58164,11.75910,DK,small,0
+EKTS,Thisted Airport,57.06880,8.70522,DK,medium,0
+EKVA,Varde Airfield,55.60778,8.44028,DK,small,0
+EKVB,Viborg Airfield,56.40999,9.40928,DK,small,0
+EKVD,Kolding Vamdrup Airfield,55.43630,9.33092,DK,medium,0
+EKVH,Vesthimmerland Airfield,56.84661,9.46060,DK,small,0
+EKVJ,Stauning Vestjylland  Airport,55.99010,8.35391,DK,medium,0
+EKVO,Vejrø Airfield,55.02570,11.34784,DK,small,0
+EKYT,Aalborg Airport,57.09476,9.84993,DK,large,0
+ENAE,Æra Airfield,61.25794,11.66983,NO,small,0
+ENAL,Ålesund Airport,62.56044,6.11085,NO,large,0
+ENAN,"Andøya Airport, Andenes",69.29519,16.13938,NO,medium,0
+ENAT,Alta Airport,69.97610,23.37170,NO,medium,0
+ENBB,Bøverbru Airfield,60.63722,10.67722,NO,small,0
+ENBL,"Førde Airport, Bringeland",61.39110,5.75694,NO,small,0
+ENBM,Bømoen Airfield,60.63810,6.49979,NO,small,0
+ENBN,"Brønnøysund Airport, Brønnøy",65.46110,12.21750,NO,medium,0
+ENBO,Bodø Airport,67.26920,14.36530,NO,large,0
+ENBR,"Bergen Airport, Flesland",60.29340,5.21814,NO,large,0
+ENBS,Båtsfjord Airport,70.60025,29.69261,NO,medium,0
+ENBV,Berlevåg Airport,70.87152,29.03410,NO,medium,0
+ENCN,Kristiansand Airport,58.20420,8.08537,NO,large,0
+ENDI,Geilo Airport Dagali,60.41668,8.51277,NO,small,0
+ENDO,Dokka Thomlevold Airfield,60.83330,9.91667,NO,small,0
+ENDU,Bardufoss Airport,69.05580,18.54040,NO,medium,0
+ENEG,"Hønefoss Airfield, Eggemoen",60.21467,10.31874,NO,small,0
+ENEN,Engeløy Airfield,67.96722,14.99250,NO,small,0
+ENEV,Harstad/Narvik Airport,68.49130,16.67810,NO,large,0
+ENFA,Flatval Airfield,63.70060,8.76057,NO,small,0
+ENFG,"Fagernes Airport, Leirin",61.01560,9.28806,NO,small,0
+ENFL,Florø Airport,61.58360,5.02472,NO,medium,0
+ENFY,Fyresdal Airfield,59.20278,8.08762,NO,small,0
+ENGK,"Arendal Airfield, Gullknapp",58.51670,8.70000,NO,small,0
+ENGM,Oslo-Gardermoen International Airport,60.19390,11.10040,NO,large,0
+ENGN,Folldal Grimsmoe Airfield,62.11750,10.11080,NO,small,0
+ENGS,Snåsa Airfield Grønøra,64.18359,12.17148,NO,small,0
+ENHA,"Hamar Lufthavn, Stavsberg",60.81810,11.06800,NO,small,0
+ENHD,"Haugesund Airport, Karmøy",59.34530,5.20836,NO,medium,0
+ENHF,Hammerfest Airport,70.67970,23.66860,NO,medium,0
+ENHK,Hasvik Airport,70.48670,22.13970,NO,small,0
+ENHL,Jæren Mikroflyklubb Field,58.68417,5.58427,NO,small,0
+ENHS,Hokksund Airfield,59.75993,9.91951,NO,small,0
+ENHT,Hattfjelldal Airfield,65.59470,13.98920,NO,small,0
+ENHV,"Honningsvåg Airport, Valan",71.00970,25.98360,NO,medium,0
+ENJB,Jarlsberg Airfield,59.29923,10.36984,NO,small,0
+ENKA,Kautokeino Airfield,69.04030,23.03400,NO,small,0
+ENKB,"Kristiansund Airport, Kvernberget",63.11180,7.82452,NO,medium,0
+ENKJ,"Lillestrøm Airfield, Kjeller",59.96909,11.04048,NO,small,0
+ENKL,Gol Airport,60.79107,9.04867,NO,small,0
+ENKR,"Kirkenes Airport, Høybuktmoen",69.72580,29.89130,NO,medium,0
+ENLB,Bjorli Airfield,62.23475,8.24580,NO,small,0
+ENLI,Lista Airport,58.09950,6.62605,NO,small,0
+ENLK,Leknes Airport,68.15250,13.60940,NO,medium,0
+ENLU,Lunde Nome Airfield,59.29800,9.13201,NO,small,0
+ENLV,Salangen Airfield Elvenes,68.87105,17.98361,NO,small,0
+ENMH,Mehamn Airport,71.02970,27.82670,NO,medium,0
+ENML,"Molde Airport, Årø",62.74470,7.26250,NO,medium,0
+ENMO,Meråker Airfield Øian,63.37083,11.81250,NO,small,0
+ENMS,"Mosjøen Airport, Kjærstad",65.78400,13.21490,NO,medium,0
+ENNA,"Lakselv Airport, Banak",70.06880,24.97350,NO,medium,0
+ENNM,Namsos Airport,64.47220,11.57860,NO,small,0
+ENNO,Notodden Airport,59.56507,9.21315,NO,medium,0
+ENOL,Ørland Airport,63.69890,9.60400,NO,medium,0
+ENOP,Fagerhaug Airfield,62.65132,9.85165,NO,small,0
+ENOV,"Ørsta-Volda Airport, Hovden",62.18000,6.07410,NO,medium,0
+ENRA,"Mo i Rana Airport, Røssvoll",66.36390,14.30140,NO,medium,0
+ENRE,Rena Airfield Landsørkje,61.18622,11.37444,NO,small,0
+ENRG,Rognan Airfield,67.09830,15.41110,NO,small,0
+ENRI,Ringebu Airfield Frya,61.54544,10.06159,NO,small,0
+ENRK,Rakkestad Astorp Airfield,59.39750,11.34690,NO,small,0
+ENRM,"Rørvik Airport, Ryum",64.83830,11.14610,NO,medium,0
+ENRO,Røros Airport,62.57840,11.34230,NO,medium,0
+ENRS,Røst Airport,67.52648,12.10158,NO,small,0
+ENRV,Reinsvoll Airfield,60.67220,10.56750,NO,small,0
+ENRY,"Moss Airport, Rygge",59.37882,10.78544,NO,medium,0
+ENSD,"Sandane Airport, Anda",61.83000,6.10583,NO,small,0
+ENSG,"Sogndal Airport, Haukåsen",61.15610,7.13778,NO,small,0
+ENSH,"Svolvær Airport, Helle",68.24330,14.66920,NO,medium,0
+ENSI,Ski Airfield,59.70697,10.88166,NO,small,0
+ENSK,"Stokmarknes Airport, Skagen",68.57883,15.03342,NO,medium,0
+ENSM,Elverum Starmoen Airfield,60.87640,11.67551,NO,small,0
+ENSN,Skien Airport,59.18500,9.56694,NO,medium,0
+ENSO,"Stord Airport, Sørstokken",59.79190,5.34085,NO,medium,0
+ENSR,Sørkjosen Airport,69.78680,20.95940,NO,medium,0
+ENSS,"Vardø Airport, Svartnes",70.35540,31.04490,NO,medium,0
+ENST,"Sandnessjøen Airport, Stokka",65.95680,12.46890,NO,medium,0
+ENSU,Vinnu Airfield,62.65692,8.67946,NO,small,0
+ENTC,Tromsø Airport,69.68330,18.91890,NO,large,0
+ENTO,"Sandefjord Airport, Torp",59.18670,10.25860,NO,large,0
+ENTS,Trysil Sæteråsen Airfield,61.22928,12.26641,NO,small,0
+ENTY,Tynset Airfield,62.25690,10.66940,NO,small,0
+ENUL,Os Vaksinen Ulven Airfield,60.19220,5.42250,NO,small,0
+ENVA,"Trondheim Airport, Værnes",63.45780,10.92400,NO,large,0
+ENVD,Vadsø Airport,70.06530,29.84470,NO,medium,0
+ENVE,Valle Airfield Åraksøyne,59.03172,7.55490,NO,small,0
+ENZV,"Stavanger Airport, Sola",58.87670,5.63778,NO,large,0
+EPBB,Babięta,53.66790,21.25543,PL,small,0
+EPBD,Bydgoszcz Aeroklub Airfield,53.10521,17.96038,PL,small,0
+EPBK,Białystok-Krywlany Airfield,53.10140,23.17060,PL,small,0
+EPBO,Borsk Airfield,53.95105,17.94803,PL,small,0
+EPBY,Ignacy Jan Paderewski Bydgoszcz Airport,53.09680,17.97770,PL,medium,0
+EPCE,Cewice Naval Air Base,54.41653,17.76573,PL,medium,1
+EPDA,Darłówo Naval Air Base,54.40470,16.35310,PL,small,1
+EPEK,Makosieje Airfield,53.80737,22.54059,PL,small,0
+EPEL,Elbląg Airfield,54.14080,19.42330,PL,small,0
+EPGD,Gdańsk Lech Wałęsa Airport,54.37760,18.46620,PL,large,0
+EPGE,Giże Airfield,53.98244,22.40315,PL,small,0
+EPGI,Grudziądz Lisie Kąty Airfield,53.52440,18.84920,PL,small,0
+EPGM,Giżycko-Mazury Residence,54.00645,21.81824,PL,small,0
+EPGR,Łańsk / Gryźliny Airfield,53.60807,20.34969,PL,small,0
+EPJA,Jastarnia Airfield,54.71028,18.64528,PL,small,0
+EPKE,Kȩtrzyn-Wilamowo Airfield,54.04714,21.42612,PL,small,0
+EPKG,Kołobrzeg-Bagicz Airfield,54.20008,15.68375,PL,small,0
+EPKI,Kikity,53.98290,20.87722,PL,small,0
+EPKO,Korne Airfield,54.12977,17.84535,PL,small,0
+EPLI,Linowiec Airfield,54.00790,18.49998,PL,small,0
+EPMB,Malbork Królewo Air Base,54.02660,19.13572,PL,medium,1
+EPMG,Lotnisko Mrągowo,53.82528,21.31898,PL,small,0
+EPMI,Miroslawiec Military Air Base,53.39510,16.08280,PL,medium,1
+EPNA,Nadarzyce Air Base,53.45488,16.48946,PL,small,1
+EPOD,Olsztyn-Dajtki Airfield,53.77389,20.41347,PL,small,0
+EPOK,Oksywie Air Base / Gdynia-Kosakowo Airfield,54.57970,18.51720,PL,small,1
+EPPI,Piła Airfield,53.17010,16.71109,PL,small,0
+EPPR,Pruszcz Gdański Air Base,54.24800,18.67160,PL,small,1
+EPPS,Śmiłowo Henryk Stokłosa Airfield,53.14496,16.88268,PL,small,0
+EPPZ,Przasnysz-Sierakowo Airfield,53.00835,20.93157,PL,small,0
+EPRD,Mazury Air Camp Airfield,54.13437,21.59875,PL,small,0
+EPSC,Solidarity Szczecin–Goleniów Airport,53.58470,14.90220,PL,large,0
+EPSD,Szczecin-Dąbie Airfield,53.39066,14.63277,PL,small,0
+EPSK,Słupsk-Krȩpa Airfield,54.41004,17.09057,PL,small,0
+EPSN,Swidwin Military Air Base,53.79060,15.82630,PL,medium,1
+EPSU,Suwałki Airfield,54.07280,22.89920,PL,small,0
+EPSY,Olsztyn-Mazury Airport,53.48190,20.93770,PL,medium,0
+EPTO,Toruń Airfield,53.02920,18.54590,PL,small,0
+EPVK,Karlino Airfield,54.06462,15.81256,PL,small,0
+EPWT,Watorowo Airfield,53.29852,18.41407,PL,small,0
+EPZI,Zieleń Airfield,53.18850,18.96170,PL,small,0
+EPZW,Zawiszyn Airfield,54.27794,22.53794,PL,small,0
+ESCF,Malmen Air Base,58.39767,15.52242,SE,medium,1
+ESCM,Ärna Air Base,59.89730,17.58860,SE,small,1
+ESDF,Ronneby Airport,56.26670,15.26500,SE,medium,0
+ESFA,Hässleholm Bokeberg Airfield,56.13441,13.87565,SE,small,0
+ESFR,Råda Air Base,58.49810,13.05320,SE,medium,1
+ESFS,Sandvik Airfield,57.06493,16.86185,SE,small,0
+ESGA,Backamo Airfield,58.17720,11.97350,SE,small,0
+ESGC,Ålleberg Airfield,58.13450,13.60210,SE,small,0
+ESGD,Bämmelshed Airfield,58.19215,13.99816,SE,small,0
+ESGE,Borås Airfield,57.69593,12.84500,SE,small,0
+ESGF,Morup Airfield,56.96860,12.38805,SE,small,0
+ESGG,Göteborg Landvetter Airport,57.66280,12.27980,SE,large,0
+ESGH,Herrljunga Airfield,58.03238,13.10864,SE,small,0
+ESGI,Rödene Airfield,57.94889,12.57583,SE,small,0
+ESGJ,Jönköping Airport,57.75760,14.06870,SE,medium,0
+ESGK,Falköping Airfield,58.16980,13.58780,SE,small,0
+ESGL,Lidköping-Hovby Airport,58.46550,13.17440,SE,small,0
+ESGM,Öresten Airfield,57.44530,12.64900,SE,small,0
+ESGN,Brännebrona Airfield,58.57337,13.61124,SE,small,0
+ESGO,Vårgårda Airfield,58.03931,12.78578,SE,small,0
+ESGP,Säve Airport,57.77470,11.87040,SE,medium,0
+ESGR,Skövde Airport,58.45640,13.97270,SE,medium,0
+ESGS,Näsinge Airfield,59.01676,11.34134,SE,small,0
+ESGT,Trollhättan-Vänersborg Airport,58.31810,12.34500,SE,medium,0
+ESGU,Rörkärr Airfield,58.36649,11.77388,SE,small,0
+ESGV,Varberg Getterön Airfield,57.12505,12.22916,SE,small,0
+ESGY,Säffle Airfield,59.08448,12.94936,SE,small,0
+ESIA,Karlsborg Air Base,58.51380,14.50710,SE,small,1
+ESIB,Såtenäs Air Base,58.42640,12.71440,SE,medium,1
+ESKA,Lunda Airfield,60.13280,18.10490,SE,small,0
+ESKC,Uppsala-Sundbro Airfield,59.92270,17.53680,SE,small,0
+ESKD,Dala Järna Airfield,60.55610,14.37710,SE,small,0
+ESKG,Gryttjom Airfield,60.28700,17.42170,SE,small,0
+ESKH,Ekshärad Airfield,60.15480,13.52860,SE,small,0
+ESKK,Karlskoga Airport,59.34590,14.49590,SE,medium,0
+ESKM,Mora Airport,60.95790,14.51140,SE,medium,0
+ESKN,Stockholm Skavsta Airport,58.78966,16.91148,SE,large,0
+ESKO,Munkfors Airfield,59.79880,13.49070,SE,small,0
+ESKS,Scandinavian Mountains Airport,61.16508,12.83352,SE,large,0
+ESKT,Tierp Airfield,60.35035,17.41865,SE,small,0
+ESKU,Sunne Airfield,59.86020,13.11290,SE,small,0
+ESKV,Arvika Airfield,59.67590,12.63940,SE,small,0
+ESMB,Borglanda Airfield,56.86300,16.65610,SE,small,0
+ESMC,Ränneslätt Airfield,57.67060,14.94300,SE,small,0
+ESME,Eslöv Airfield,55.84892,13.32994,SE,small,0
+ESMF,Fagerhult Airfield,56.38790,13.47060,SE,small,0
+ESMG,Feringe Airfield,56.95030,13.92170,SE,small,0
+ESMH,Höganäs Airfield,56.18480,12.57610,SE,small,0
+ESMI,Sjöbo Sövde Airfield,55.59820,13.67470,SE,small,0
+ESMJ,Kågeröd Simmelsberga Airfield,55.99470,13.05090,SE,small,0
+ESMK,Kristianstad Airport,55.92170,14.08550,SE,medium,0
+ESML,Landskrona Enoch Thulins Airfield,55.94612,12.87000,SE,small,0
+ESMO,Oskarshamn Airport,57.35050,16.49800,SE,small,0
+ESMP,Anderstorp Airfield,57.26420,13.59940,SE,small,0
+ESMQ,Kalmar Airport,56.68550,16.28760,SE,medium,0
+ESMS,Malmö Sturup Airport,55.53556,13.37633,SE,large,0
+ESMT,Halmstad Airport,56.69110,12.82020,SE,medium,0
+ESMU,Möckeln Airfield,56.57251,14.16885,SE,small,0
+ESMV,Hagshult Air Base,57.29219,14.13679,SE,small,1
+ESMX,Växjö Kronoberg Airport,56.92910,14.72800,SE,medium,0
+ESMY,Smålandsstenar Smålanda Airfield,57.16860,13.44020,SE,small,0
+ESMZ,Ölanda Airfield,57.32824,17.05052,SE,small,0
+ESNA,Hallviken Airfield,63.73830,15.45830,SE,small,0
+ESNB,Sollefteå/Långsele Airfield,63.17120,16.98520,SE,small,0
+ESNC,Hedlanda Airfield,62.41063,13.74570,SE,small,0
+ESND,Sveg Airport,62.04780,14.42290,SE,small,0
+ESNE,Överkalix Airfield,66.52909,22.35632,SE,small,0
+ESNF,Åviken Fly Camp,63.21278,18.74917,SE,small,0
+ESNG,Gällivare Airport,67.13240,20.81460,SE,medium,0
+ESNH,Hudiksvall Airport,61.76809,17.08072,SE,small,0
+ESNJ,Jokkmokk Airfield,66.49620,20.14720,SE,small,0
+ESNK,Kramfors-Sollefteå Höga Kusten Airport,63.04860,17.76890,SE,medium,0
+ESNL,Lycksele Airport,64.54830,18.71620,SE,medium,0
+ESNM,Optand Airfield,63.12860,14.80280,SE,small,0
+ESNN,Sundsvall-Härnösand Airport,62.52810,17.44390,SE,medium,0
+ESNO,Örnsköldsvik Airport,63.40830,18.99000,SE,medium,0
+ESNP,Piteå Airfield,65.39830,21.26080,SE,small,0
+ESNQ,Kiruna Airport,67.82200,20.33680,SE,large,0
+ESNR,Orsa Airfield,61.19000,14.71260,SE,small,0
+ESNS,Skellefteå Airport,64.62480,21.07690,SE,medium,0
+ESNU,Umeå Airport,63.79180,20.28280,SE,large,0
+ESNV,Vilhelmina South Lapland Airport,64.57910,16.83360,SE,medium,0
+ESNX,Arvidsjaur Airport,65.59030,19.28190,SE,medium,0
+ESNY,Söderhamn Airport,61.26150,17.09910,SE,medium,0
+ESNZ,Åre Östersund Airport,63.19355,14.50417,SE,medium,0
+ESOE,Örebro Airport,59.22370,15.03800,SE,medium,0
+ESOH,Hagfors Airport,60.02010,13.57890,SE,small,0
+ESOK,Karlstad Airport,59.44470,13.33740,SE,medium,0
+ESOL,Lemstanas Airfield,60.58660,16.58657,SE,small,0
+ESOW,Stockholm Västerås Airport,59.58940,16.63360,SE,large,0
+ESPA,Luleå Airport,65.54380,22.12200,SE,large,0
+ESPE,Vidsel Air Base,65.87530,20.14990,SE,small,1
+ESQO,Arboga Airfield,59.38660,15.92410,SE,small,0
+ESSA,Stockholm-Arlanda Airport,59.64849,17.92883,SE,large,0
+ESSB,Stockholm-Bromma Airport,59.35440,17.94170,SE,medium,0
+ESSC,Ekeby Airfield,59.38390,16.44190,SE,small,0
+ESSD,Dala Airport,60.42200,15.51520,SE,medium,0
+ESSE,Skå-Edeby Airfield,59.34510,17.74050,SE,small,0
+ESSF,Hultsfred Airport,57.52580,15.82330,SE,small,0
+ESSG,Ludvika Airfield,60.08830,15.09640,SE,small,0
+ESSH,Laxå Airfield,58.97870,14.66620,SE,small,0
+ESSI,Visingsö Airfield,58.09840,14.40260,SE,small,0
+ESSL,Linköping City Airport,58.40491,15.68450,SE,large,0
+ESSM,Brattforshede Airfield,59.60840,13.91230,SE,small,0
+ESSN,Norrtälje Airfield,59.73259,18.69522,SE,small,0
+ESSP,Norrköping Airport,58.58630,16.25060,SE,medium,0
+ESST,Torsby Airport,60.15760,12.99130,SE,medium,0
+ESSU,Eskilstuna Airport,59.35110,16.70840,SE,medium,0
+ESSV,Visby Airport,57.66280,18.34620,SE,large,0
+ESSW,Västervik Airport,57.78000,16.52360,SE,small,0
+ESSX,Johannisberg Airfield,59.57580,16.50320,SE,small,0
+ESSZ,Vängsö Airfield,59.10110,17.21110,SE,small,0
+ESTA,Ängelholm-Helsingborg Airport,56.29610,12.84710,SE,medium,0
+ESTF,Fjällbacka Anra Airfield,58.63001,11.31446,SE,small,0
+ESTL,Ljungbyhed Airfield,56.08280,13.21250,SE,medium,0
+ESTT,Vellinge Airfield,55.39120,13.02210,SE,small,0
+ESUB,Arbrå Airfield,61.51342,16.37247,SE,small,0
+ESUD,Storuman Airport,64.96090,17.69660,SE,medium,0
+ESUE,Idre Airport,61.86970,12.68940,SE,small,0
+ESUG,Gargnäs Airfield,65.30403,17.97518,SE,small,0
+ESUH,Myran Airfield,62.63273,17.98258,SE,small,0
+ESUI,Mellansel Airfield,63.39181,18.31947,SE,small,0
+ESUJ,Tälje Airfield,62.56530,15.83470,SE,small,0
+ESUK,Kalixfors Airfield,67.76480,20.25720,SE,small,0
+ESUL,Ljusdal Airfield,61.81740,16.00365,SE,small,0
+ESUM,Mohed Airfield,61.29120,16.84630,SE,small,0
+ESUO,Graftavallen Airfield,63.03740,14.00126,SE,small,0
+ESUP,Pajala Airport,67.24457,23.07489,SE,small,0
+ESUR,Ramsele Airfield,63.49030,16.48340,SE,small,0
+ESUS,Åsele Airfield,64.15594,17.28505,SE,small,0
+ESUT,Hemavan Airport,65.80610,15.08280,SE,small,0
+ESUV,Älvsbyn Airfield,65.64544,21.06164,SE,small,0
+ESUY,Edsby Airfield,61.38673,15.83317,SE,small,0
+ESVA,Avesta Airfield,60.18150,16.11994,SE,small,0
+ESVB,Bunge Airfield,57.85047,19.03422,SE,small,0
+ESVE,Stegeborg,58.43370,16.60683,SE,small,0
+ESVG,Gagnef Airfield,60.55170,15.08160,SE,small,0
+ESVH,Hällefors Airfield,59.86740,14.42390,SE,small,0
+ESVK,Katrineholm Airfield,59.01799,16.22178,SE,small,0
+ESVL,Långtora Airfield,59.74744,17.14519,SE,small,0
+ESVM,Skinnlanda Airfield,60.65880,13.72660,SE,small,0
+ESVQ,Köping/Gålby Airfield,59.52808,15.97006,SE,small,0
+ESVS,Siljansnäs Air Park,60.78510,14.82720,SE,small,0
+ETMN,Sea-Airport Cuxhaven/Nordholz / Nordholz Naval Airbase,53.76769,8.65920,DE,medium,1
+ETNH,Hohn Air Base,54.31220,9.53817,DE,medium,1
+ETNL,Rostock-Laage Airport,53.91820,12.27830,DE,medium,0
+ETNS,Schleswig Air Base,54.45930,9.51633,DE,medium,1
+ETNT,Wittmundhafen Air Base,53.54780,7.66733,DE,medium,1
+EVAD,Ādaži Airfield,57.09859,24.26672,LV,small,0
+EVAL,Aloja Airstrip,57.77456,24.88707,LV,small,0
+EVBA,Griva Airfield,55.88999,26.45999,LV,small,0
+EVCA,Cēsis Airfield,57.32379,25.32323,LV,small,0
+EVGA,Lielvarde Air Base,56.77830,24.85390,LV,small,1
+EVIA,Cīrava Airfield,56.73806,21.35979,LV,small,0
+EVJA,Jūrmala Airport,56.94220,23.22390,LV,medium,0
+EVKA,Jēkabpils Air Base,56.53470,25.89250,LV,medium,1
+EVLA,Liepāja International Airport,56.51750,21.09690,LV,large,0
+EVLI,Limbaži Airfield,57.48548,24.67238,LV,small,0
+EVPA,Ikshkile Airfield,56.81567,24.52432,LV,small,0
+EVRA,Riga International Airport,56.92075,23.97071,LV,large,0
+EVRS,Spilve Aerodrome,56.99110,24.07500,LV,small,0
+EVTE,Talsi Airfield,57.25440,22.56622,LV,small,0
+EVVA,Ventspils International Airport,57.35780,21.54420,LV,small,0
+EYAL,Alytus Airfield,54.41253,24.05993,LT,small,0
+EYBI,Biržai Airfield,56.17580,24.76030,LT,small,0
+EYDR,Druskininkai Airfield,54.01579,23.94480,LT,small,0
+EYIG,Ignalina,55.24417,26.17222,LT,small,0
+EYJB,Jurbarkas Aerodromas,55.11805,22.76487,LT,small,0
+EYKA,Kaunas International Airport,54.96397,24.08582,LT,large,0
+EYKD,Kėdainiai Air Base,55.31170,23.95640,LT,medium,1
+EYKL,Klaipėda Airfield,55.71202,21.24289,LT,small,0
+EYKS,S. Darius and S. Girėnas Airfield,54.87980,23.88150,LT,small,0
+EYKT,Kartena Airfield,55.92179,21.56670,LT,small,0
+EYMA,Mazeikiai / J.Kumpikeviciaus Airfield,56.23060,22.25940,LT,small,0
+EYMM,Sasnava Airfield,54.66433,23.45528,LT,small,0
+EYMO,Molėtai Airfield,55.11288,25.33648,LT,small,0
+EYNA,Akmenė Airfield,56.24220,22.73310,LT,small,0
+EYNI,Nida Airfield,55.32778,21.04583,LT,small,0
+EYPA,Palanga International Airport,55.97320,21.09390,LT,large,0
+EYPI,Panevėžys Istra Airfield,55.82814,24.35704,LT,small,0
+EYPN,Panevėžys Airfield,55.70951,24.34519,LT,small,0
+EYPP,Panevėžys Air Base,55.72940,24.46080,LT,medium,1
+EYPR,Pociūnai Airfield,54.65221,24.05875,LT,small,0
+EYRD,Rūdiškės Airfield,54.49566,24.71802,LT,small,0
+EYRK,Rokiškio aerodromas,55.97192,25.60424,LT,small,0
+EYRO,Rojūnai Airfield,55.61080,24.22080,LT,small,0
+EYSA,Šiauliai International Airport,55.89390,23.39500,LT,medium,0
+EYSB,Barysiai Airfield,56.07060,23.55810,LT,medium,0
+EYSE,Šeduva Airfield,55.74594,23.80451,LT,small,0
+EYSI,Šilute Airfield,55.33631,21.52677,LT,small,0
+EYTL,Telšiai Airfield,55.98734,22.29299,LT,small,0
+EYTR,Tauragės Aerodromas,55.23172,22.15000,LT,small,0
+EYUT,Utena Airfield,55.48896,25.71789,LT,small,0
+EYVI,Vilnius International Airport,54.63410,25.28580,LT,large,0
+EYVK,Kyviškes Airfield,54.66830,25.51580,LT,small,0
+EYVP,Paluknys Airfield,54.47975,24.98980,LT,small,0
+EYZA,Zarasai Airfield,55.75197,26.26196,LT,small,0

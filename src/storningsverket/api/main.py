@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import os
 import threading
+import time
+from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from importlib import resources
 from pathlib import Path
@@ -126,7 +129,7 @@ def _ais_sources(settings: Settings, ais_run: dict[str, Any] | None) -> dict[str
             detail=errs.get(sid, "") if conf else "ingen nyckel", state=None if conf else "off")
     if counts.get("egen") is not None:
         e_err = errs.get("egen mottagare", "")
-        add("egen", "Egen sensor", "egen antenn", enabled=True, n=counts.get("egen"),
+        add("egen", "Egna sensorer", "egna antenner", enabled=True, n=counts.get("egen"),
             detail=e_err or ("" if counts.get("egen") else "inga fartyg hörda ännu"),
             state=None if (e_err or counts.get("egen")) else "warn")
     live = {x["id"] for x in out if x["state"] in ("ok", "warn")}
@@ -185,9 +188,23 @@ def _receiver_status() -> dict[str, Any] | None:
         return None
 
 
+def _recent_gnss_losses(conn: Any, minutes: float = 60.0) -> list[dict[str, Any]]:
+    """X9: own GNSS fix-loss / jamming events at known sensor positions (last hour)."""
+    try:
+        from storningsverket.db import gnss_events_since
+
+        since = (datetime.now(timezone.utc) - timedelta(minutes=minutes)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        return gnss_events_since(conn, since, kinds=("fix_loss", "jamming"))
+    except Exception:  # noqa: BLE001
+        return []
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     settings.resolved_data_dir.mkdir(parents=True, exist_ok=True)
+    from storningsverket.wizard import remember_start
+
+    remember_start(settings)
     app = FastAPI(title="Störningsverket", version=__version__)
     app.state.settings = settings
     app.state.ingest_lock = threading.Lock()
@@ -268,6 +285,49 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             ais_thread = threading.Thread(target=ais_runner, name="stv-ais-ingest", daemon=True)
             app.state.ais_thread = ais_thread
             ais_thread.start()
+        def rinex_runner() -> None:
+            from storningsverket.feeds import is_on as feed_on
+            from storningsverket.rinex.fetch import update as rinex_update
+
+            if stop_event.wait(45) or os.environ.get("PYTEST_CURRENT_TEST"):
+                return
+            while True:
+                if feed_on(settings, "rinex"):
+                    try:
+                        app.state.rinex_last = rinex_update(settings)
+                    except Exception as exc:  # noqa: BLE001
+                        app.state.rinex_last = {"ok": False, "errors": [type(exc).__name__]}
+                if stop_event.wait(1800):
+                    return
+
+        threading.Thread(target=rinex_runner, name="stv-rinex", daemon=True).start()
+
+        def notam_runner() -> None:
+            from storningsverket.db import session as db_session, upsert_notams
+            from storningsverket.feeds import is_on as feed_on
+            from storningsverket.notam.fetch import fetch_all
+
+            if stop_event.wait(30) or os.environ.get("PYTEST_CURRENT_TEST"):
+                return
+            while True:
+                if feed_on(settings, "notam"):
+                    try:
+                        res = fetch_all()
+                        with db_session(settings.db_path) as conn:
+                            upsert_notams(conn, res["notams"])
+                        app.state.notam_last = {"per_fir": res["per_fir"], "t": time.time()}
+                    except Exception as exc:  # noqa: BLE001
+                        app.state.notam_last = {"error": type(exc).__name__}
+                if stop_event.wait(1800):
+                    return
+
+        threading.Thread(target=notam_runner, name="stv-notam", daemon=True).start()
+        try:  # v0.3.1/0.3.2 'receivers:' block -> 'sensors:' list (backup kept next to config.yaml)
+            from storningsverket.settingsconf import persist_migration
+
+            app.state.sensors_migration_backup = persist_migration(settings)
+        except Exception as exc:  # noqa: BLE001 - the in-memory list is used anyway
+            app.state.sensors_migration_error = str(exc)
         try:  # optional own receivers (no-op when none is configured)
             from storningsverket.receivers.manager import start_manager
 
@@ -363,6 +423,39 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.receivers = start_manager(settings)
         return JSONResponse({"ok": True, **public_settings(settings)})
 
+    def _save_resp(fn: Any) -> JSONResponse:
+        from storningsverket.receivers.manager import ReceiverError, sensors, start_manager
+        from storningsverket.settingsconf import public_settings
+
+        try:
+            extra = fn() or {}
+        except ReceiverError as exc:
+            return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
+        except OSError as exc:
+            return JSONResponse({"ok": False, "error": f"Kunde inte skriva config.yaml: {exc.strerror or type(exc).__name__}"}, status_code=500)
+        app.state.receivers = start_manager(settings)
+        out = {"ok": True, **public_settings(settings)}
+        if extra.get("id"):
+            out["id"] = extra["id"]
+        return JSONResponse(out)
+
+    @app.post("/api/settings/sensors")
+    def api_settings_sensors(request: Request, body: dict[str, Any] = Body(...)) -> JSONResponse:
+        """Save the whole sensor list (any number of sensors); readers restart at once."""
+        if (bad := _foreign(request)) is not None:
+            return bad
+        from storningsverket.settingsconf import save_sensors
+
+        return _save_resp(lambda: save_sensors(settings, body.get("sensors")))
+
+    @app.post("/api/settings/sensor-remove")
+    def api_settings_sensor_remove(request: Request, body: dict[str, Any] = Body(...)) -> JSONResponse:
+        if (bad := _foreign(request)) is not None:
+            return bad
+        from storningsverket.settingsconf import remove_sensor
+
+        return _save_resp(lambda: remove_sensor(settings, str(body.get("id") or "")))
+
     @app.get("/api/sensors")
     def api_sensors() -> dict[str, Any]:
         from storningsverket.receivers.manager import sensors
@@ -374,31 +467,32 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         """Set a sensor's sensorplats (right-click on the map, or 'kartans mitt'); no restart."""
         if (bad := _foreign(request)) is not None:
             return bad
-        from storningsverket.receivers.manager import ReceiverError, sensors, start_manager
-        from storningsverket.settingsconf import public_settings, set_sensor_position
+        from storningsverket.settingsconf import set_sensor_position
 
-        try:
-            set_sensor_position(settings, str(body.get("family") or ""), body)
-        except ReceiverError as exc:
-            return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
-        except OSError as exc:
-            return JSONResponse({"ok": False, "error": f"Kunde inte skriva config.yaml: {exc.strerror or type(exc).__name__}"}, status_code=500)
-        app.state.receivers = start_manager(settings)
-        return JSONResponse({"ok": True, "sensors": sensors(settings), **public_settings(settings)})
+        sid = str(body.get("id") or body.get("family") or "")
+        if not body.get("new") and not sid:
+            return JSONResponse({"ok": False, "error": "Ange vilken sensor."}, status_code=400)
+        return _save_resp(lambda: set_sensor_position(settings, sid, body))
 
     @app.post("/api/settings/test-receiver")
     def api_settings_test_receiver(request: Request, body: dict[str, Any] = Body(...)) -> JSONResponse:
         if (bad := _foreign(request)) is not None:
             return bad
-        from storningsverket.receivers.manager import ReceiverError, get_manager, probe_input, validate_input
+        from storningsverket.receivers.manager import LIST_KIND_TO_INPUT, ReceiverError, get_manager, probe_input, sensor_family_of, validate_input, validate_sensor
 
-        fam = "ais" if body.get("family") == "ais" else "adsb"
+        inp = body.get("input") or {}
         try:
-            cfg = validate_input(fam, body.get("input") or {})
+            if str(inp.get("kind") or "") in ("nmea-tcp", "nmea-udp") or "place_name" in inp or body.get("list"):
+                sc = validate_sensor(inp)
+                fam = sensor_family_of(sc["kind"]) or "adsb"
+                cfg = validate_input(fam, {**sc, "kind": LIST_KIND_TO_INPUT[sc["kind"]], "name": sc["place_name"]})
+            else:
+                fam = "ais" if body.get("family") == "ais" or str(inp.get("kind")) in ("tcp", "udp") else "adsb"
+                cfg = validate_input(fam, inp)
         except ReceiverError as exc:
             return JSONResponse({"ok": False, "detail": str(exc)}, status_code=400)
         mgr = get_manager()
-        running = getattr(mgr, fam) if mgr else None
+        running = next((i for i in mgr.inputs.values() if i.kind == "udp" and cfg["kind"] == "udp" and i.cfg.get("port") == cfg["port"]), None) if mgr else None
         secs = float(body.get("seconds") or 6.0)
         return JSONResponse(probe_input(fam, cfg, seconds=max(1.0, min(secs, 15.0)), ref=(settings.home.lat, settings.home.lon), running=running))
 
@@ -529,9 +623,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def api_alerts() -> dict[str, Any]:
         conn = connect(settings.db_path)
         try:
+            hexes = latest_hexes(conn)
             alerts = build_alerts(
-                latest_hexes(conn), latest_observations(conn), settings, recent_spoof_events(conn, settings)
+                hexes, latest_observations(conn), settings, recent_spoof_events(conn, settings)
             )
+            try:
+                from storningsverket.spaceweather import apply_space_weather, latest_kp
+                alerts = apply_space_weather(alerts, hexes, latest_kp())
+            except Exception:
+                pass
+            try:
+                from storningsverket.sensor_stats import range_drop_alerts
+                alerts.extend(range_drop_alerts(conn, settings))
+            except Exception:
+                pass
+            try:
+                from storningsverket.sensor_stats import gnss_alerts
+                alerts = gnss_alerts(conn, settings) + alerts
+            except Exception:
+                pass
         finally:
             conn.close()
         return {"alerts": alerts}
@@ -909,6 +1019,93 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         meta.pop("dir", None)
         return JSONResponse(meta)
 
+    @app.get("/api/reports/due")
+    def api_reports_due() -> dict[str, Any]:
+        from storningsverket.report import latest_closed_day, list_reports, pending_days, report_dir, write_daily_report
+
+        pending = pending_days(settings)
+        newest = None
+        if pending:
+            try:
+                newest = write_daily_report(settings, pending[0])
+                newest.pop("dir", None)
+            except Exception as exc:  # noqa: BLE001
+                return {"pending": pending, "error": type(exc).__name__, "day": pending[0]}
+        day = latest_closed_day()
+        return {
+            "day": day,
+            "pending": pending_days(settings),
+            "report": newest,
+            "exists": (report_dir(settings) / day / f"rapport-{day}.json").is_file(),
+            "archive": list_reports(settings),
+        }
+
+    @app.get("/api/radio/airports")
+    def api_radio_airports() -> dict[str, Any]:
+        """FLYGPLATSER (RADIO): names/frequencies from Flygradio Live (cached a day), OurAirports positions."""
+        from storningsverket.radio.airports import geojson
+
+        return geojson(settings, offline=bool(os.environ.get("PYTEST_CURRENT_TEST")))
+
+    @app.get("/api/prefs")
+    def api_prefs_get() -> dict[str, Any]:
+        from storningsverket import prefs
+
+        return prefs.load(settings)
+
+    @app.post("/api/prefs")
+    def api_prefs_set(request: Request, body: dict[str, Any] = Body(...)) -> JSONResponse:
+        if (bad := _foreign(request)) is not None:
+            return bad
+        from storningsverket import prefs
+
+        return JSONResponse(prefs.save(settings, body))
+
+    @app.get("/api/radio/resolve")
+    def api_radio_resolve(key: str = "", icao: str = "", freq: str = "") -> JSONResponse:
+        """Stream address for the in-app player (only when the user has turned it on)."""
+        from storningsverket import prefs
+        from storningsverket.radio.airports import resolve_stream
+
+        if not prefs.load(settings).get("radio_player"):
+            return JSONResponse({"ok": False, "error": "Inbyggd flygradio är avstängd i INSTÄLLNINGAR."}, status_code=403)
+        try:
+            return JSONResponse(resolve_stream(key=key, icao=icao, freq=freq))
+        except Exception as exc:  # noqa: BLE001
+            return JSONResponse({"ok": False, "error": f"Flygradio Live svarar inte ({type(exc).__name__})."}, status_code=502)
+
+    @app.get("/api/atc/sectors")
+    def api_atc_sectors(refresh: int = 0) -> dict[str, Any]:
+        from storningsverket.atc.sectors import load_sectors
+
+        return load_sectors(settings, force=bool(refresh))
+
+    @app.get("/api/debug")
+    def api_debug() -> dict[str, Any]:
+        from storningsverket.debuginfo import snapshot
+
+        return snapshot(settings, app.state)
+
+    @app.get("/api/debug.txt")
+    def api_debug_txt() -> Response:
+        from storningsverket.debuginfo import as_text, snapshot
+
+        body = as_text(snapshot(settings, app.state))
+        return Response(content=body, media_type="text/plain; charset=utf-8")
+
+    @app.get("/api/wizard")
+    def api_wizard(force: int = 0) -> dict[str, Any]:
+        from storningsverket.wizard import payload
+
+        return payload(settings, force=bool(force))
+
+    @app.post("/api/wizard/skip")
+    def api_wizard_skip() -> dict[str, Any]:
+        from storningsverket.wizard import mark_done, payload
+
+        mark_done(settings)
+        return payload(settings)
+
     @app.get("/api/reports/{day}")
     def api_report_get(day: str) -> JSONResponse:
         import json as _json
@@ -941,6 +1138,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             f"sammanfattning-{day}.txt": "text/plain; charset=utf-8",
             f"bluesky-{day}.txt": "text/plain; charset=utf-8",
             f"rapport-{day}.json": "application/json",
+            f"rapport-{day}.txt": "text/plain; charset=utf-8",
+            f"rapport-{day}.pdf": "application/pdf",
         }
         if name not in allowed:
             return JSONResponse({"error": "okänd fil"}, status_code=404)
@@ -984,7 +1183,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
         with session(settings.db_path) as conn:
             rows = latest_observations(conn, limit=20000)
-            result = localize_observations(rows, settings, heatmap=True)
+            result = localize_observations(rows, settings, heatmap=True, gnss_losses=_recent_gnss_losses(conn))
             if result.get("heatmap"):
                 insert_heatmap(conn, result["heatmap"], ts=rows[0]["ts"] if rows else None)
                 result["heatmap"] = {k: v for k, v in result["heatmap"].items() if k != "cells"}
@@ -1002,6 +1201,246 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     detail=json.dumps(block),
                 )
         return JSONResponse(result)
+
+
+    @app.get("/api/lage-stats")
+    def api_lage_stats(hours: float = Query(default=24.0, ge=1.0, le=168.0)) -> dict[str, Any]:
+        from storningsverket.lage_stats import build_series
+
+        conn = connect(settings.db_path)
+        try:
+            return build_series(conn, hours=hours)
+        finally:
+            conn.close()
+
+    @app.get("/api/osint")
+    def api_osint() -> dict[str, Any]:
+        """OSINT tips with source links. Never facts. Token is never returned."""
+        from storningsverket.keystore import get as get_key
+        from storningsverket.osint import collect_tips
+
+        from storningsverket.feeds import is_on as feed_on
+
+        if not feed_on(settings, "osint"):
+            return {"tips": [], "paused": True, "note": "OSINT är pausat i REGLAGE → KÄLLOR."}
+        token = ""
+        osint_cfg = getattr(settings, "osint", None)
+        if osint_cfg is not None and getattr(osint_cfg, "x_enabled", False):
+            token = get_key(settings, "x_bearer_token") or ""
+        conn = connect(settings.db_path)
+        try:
+            hexes = latest_hexes(conn)
+            alerts = build_alerts(hexes, latest_observations(conn), settings, recent_spoof_events(conn, settings))
+            data = collect_tips(settings, alerts=alerts, conn=conn, x_token=token, include_areas=False)
+        finally:
+            conn.close()
+        return data
+
+    @app.get("/api/osint/areas")
+    def api_osint_areas(force: bool = False) -> dict[str, Any]:
+        from storningsverket.osint.areas import load_areas
+        return load_areas(settings, force=force)
+
+    @app.get("/api/cases")
+    def api_cases(hours: float = Query(default=168.0, ge=1.0, le=720.0), rebuild: bool = False) -> dict[str, Any]:
+        from storningsverket.cases import list_cases, rebuild_cases
+
+        conn = connect(settings.db_path)
+        try:
+            rows = rebuild_cases(conn, hours=hours) if rebuild else list_cases(conn, hours=hours)
+        finally:
+            conn.close()
+        return {"cases": rows, "n": len(rows)}
+
+    @app.get("/api/cases/{cid}")
+    def api_case(cid: int) -> dict[str, Any]:
+        from storningsverket.cases import get_case
+        conn = connect(settings.db_path)
+        try:
+            row = get_case(conn, cid)
+        finally:
+            conn.close()
+        if not row:
+            from fastapi import HTTPException
+            raise HTTPException(status_code=404, detail="Fallet finns inte.")
+        return row
+
+    @app.get("/api/cases/{cid}.txt")
+    def api_case_txt(cid: int):
+        from fastapi.responses import PlainTextResponse
+        from storningsverket.cases import export_case_text, get_case
+        conn = connect(settings.db_path)
+        try:
+            row = get_case(conn, cid)
+        finally:
+            conn.close()
+        if not row:
+            from fastapi import HTTPException
+            raise HTTPException(status_code=404, detail="Fallet finns inte.")
+        return PlainTextResponse(export_case_text(row), media_type="text/plain; charset=utf-8")
+
+    @app.get("/api/sensors/stats")
+    def api_sensor_stats() -> dict[str, Any]:
+        from storningsverket.sensor_stats import all_sensor_stats
+        conn = connect(settings.db_path)
+        try:
+            return {"sensors": all_sensor_stats(conn, settings)}
+        finally:
+            conn.close()
+
+    rinex_job: dict[str, Any] = {"running": False, "last": None}
+
+    def _rinex_refresh() -> None:
+        from storningsverket.rinex.fetch import update
+
+        try:
+            rinex_job["last"] = update(settings)
+        except Exception as exc:  # noqa: BLE001
+            rinex_job["last"] = {"ok": False, "errors": [type(exc).__name__]}
+        finally:
+            rinex_job["running"] = False
+
+    @app.get("/api/rinex/assess")
+    def api_rinex_assess(refresh: bool = False) -> dict[str, Any]:
+        from storningsverket.rinex.fetch import assessment
+
+        if refresh and not rinex_job["running"]:
+            rinex_job["running"] = True
+            threading.Thread(target=_rinex_refresh, name="stv-rinex-now", daemon=True).start()
+        out = assessment(settings)
+        last = rinex_job["last"] or getattr(app.state, "rinex_last", None)
+        out["update"] = {"running": rinex_job["running"], **({k: last.get(k) for k in ("ok", "hour", "errors")} if last else {})}
+        if last and last.get("fetched") is not None:
+            out["update"]["n_fetched"] = len(last.get("fetched") or [])
+        return out
+
+    @app.get("/api/rinex/stations")
+    def api_rinex_stations() -> dict[str, Any]:
+        """X4 map layer: every reference station in the area with its latest status."""
+        from storningsverket.rinex.fetch import assessment
+
+        a = assessment(settings)
+        feats = []
+        for st in a["stations"]:
+            gps = [b for b in st.get("bands") or [] if b["constellation"] == "GPS" and b["band"] == "L1"]
+            feats.append({
+                "type": "Feature",
+                "geometry": {"type": "Point", "coordinates": [st["lon"], st["lat"]]},
+                "properties": {"id": st["id"], "name": st.get("name"), "region": st.get("region"), "status": st.get("status"),
+                               "ts": st.get("ts"), "snr_gps_l1": gps[0]["snr_mean"] if gps else None, "dist_km": st.get("dist_km")},
+            })
+        return {"type": "FeatureCollection", "features": feats, "assessment": a["assessment"]}
+
+    @app.get("/api/quality")
+    def api_quality() -> dict[str, Any]:
+        from storningsverket.localize import localize_observations
+        conn = connect(settings.db_path)
+        try:
+            rows = latest_observations(conn, limit=20000)
+            losses = _recent_gnss_losses(conn)
+        finally:
+            conn.close()
+        result = localize_observations(rows, settings, heatmap=False, gnss_losses=losses)
+        # drop heavy cells from pairwise for the JSON
+        pw = result.get("pairwise") or {}
+        if "cells" in pw:
+            pw = {**pw, "cells": (pw["cells"] or [])[:40]}
+            result["pairwise"] = pw
+        # The "thin geometry" banner only matters while there is something to localize:
+        # an active jamming estimate (a primary method result or a heatmap peak).
+        q = result.get("quality") or {}
+        active = bool(result.get("primary") or result.get("heatmap"))
+        q["active_event"] = active
+        q["show_banner"] = bool(active and q.get("thin") and q.get("note"))
+        result["quality"] = q
+        return result
+
+    @app.get("/api/feeds")
+    def api_feeds() -> dict[str, Any]:
+        from storningsverket.feeds import status as feed_status
+
+        return {"feeds": feed_status(settings)}
+
+    @app.post("/api/feeds/{feed_id}")
+    async def api_feed_set(feed_id: str, request: Request) -> JSONResponse:
+        from storningsverket.feeds import FEED_IDS, set_feed, status as feed_status
+
+        bad = _foreign(request)
+        if bad:
+            return bad
+        if feed_id not in FEED_IDS:
+            return JSONResponse({"ok": False, "error": "Okänd källa."}, status_code=404)
+        try:
+            body = await request.json()
+        except Exception:  # noqa: BLE001
+            body = {}
+        on = bool((body or {}).get("on", True))
+        set_feed(settings, feed_id, on)
+        if feed_id == "egna":
+            try:
+                from storningsverket.receivers.manager import get_manager
+
+                mgr = get_manager()
+                if mgr is not None and not on:
+                    mgr.stop()
+                    mgr.inputs.clear()
+                elif mgr is not None and on:
+                    mgr.apply()
+            except Exception:  # noqa: BLE001
+                pass
+        return JSONResponse({"ok": True, "feeds": feed_status(settings)})
+
+    @app.get("/api/pairwise")
+    def api_pairwise() -> dict[str, Any]:
+        """X1: pairwise radio-horizon intersections per 10 km cell as GeoJSON squares."""
+        import math
+
+        from storningsverket.localize import localize_observations
+
+        conn = connect(settings.db_path)
+        try:
+            rows = latest_observations(conn, limit=20000)
+            losses = _recent_gnss_losses(conn)
+        finally:
+            conn.close()
+        res = localize_observations(rows, settings, heatmap=False, gnss_losses=losses)
+        pw = res.get("pairwise") or {}
+        cell_km = float(pw.get("cell_km") or 10.0)
+        feats = []
+        for c in pw.get("cells") or []:
+            dlat = cell_km / 2 / 110.574
+            dlon = cell_km / 2 / (111.320 * max(0.2, math.cos(math.radians(c["lat"]))))
+            w, e, so, no = c["lon"] - dlon, c["lon"] + dlon, c["lat"] - dlat, c["lat"] + dlat
+            feats.append({
+                "type": "Feature",
+                "properties": {"count": c["count"], "vs_mean": c["vs_mean"], "z": c["z"]},
+                "geometry": {"type": "Polygon", "coordinates": [[[w, so], [e, so], [e, no], [w, no], [w, so]]]},
+            })
+        meta = {k: v for k, v in pw.items() if k != "cells"}
+        meta["quality"] = res.get("quality")
+        return {"type": "FeatureCollection", "features": feats, "meta": meta}
+
+    @app.get("/api/gnss/sensors")
+    def api_gnss_sensors() -> dict[str, Any]:
+        """F6: own GNSS sensors (C/N0, jamInd, fix) + recent events."""
+        from storningsverket.db import gnss_events_since
+        from storningsverket.receivers.manager import get_manager
+
+        mgr = get_manager()
+        conn = connect(settings.db_path)
+        try:
+            since = (datetime.now(timezone.utc) - timedelta(hours=24)).strftime("%Y-%m-%dT%H:%M:%SZ")
+            events = gnss_events_since(conn, since)[:100]
+        finally:
+            conn.close()
+        return {"sensors": mgr.gnss() if mgr else [], "events": events}
+
+    @app.get("/api/kp")
+    def api_kp() -> dict[str, Any]:
+        from storningsverket.spaceweather import latest_kp, kp_tip
+        info = latest_kp()
+        return {"kp": info, "tip": kp_tip(info)}
+
 
     static_dir = _static_dir()
 

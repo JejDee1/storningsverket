@@ -98,6 +98,20 @@ CREATE TABLE IF NOT EXISTS localizations (
     detail TEXT
 );
 
+CREATE TABLE IF NOT EXISTS gnss_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts TEXT NOT NULL,
+    sensor_id TEXT,
+    kind TEXT NOT NULL,
+    detail TEXT,
+    lat REAL,
+    lon REAL,
+    alt_m REAL,
+    mean_cno REAL,
+    jam_ind INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_gnss_events_ts ON gnss_events(ts);
+
 CREATE TABLE IF NOT EXISTS spoof_events (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     ts TEXT NOT NULL,
@@ -199,6 +213,11 @@ EXTRA_COLUMNS: dict[str, list[tuple[str, str]]] = {
         ("callsign", "TEXT"),
         ("imo", "TEXT"),
         ("destination", "TEXT"),
+        ("pos_ts", "TEXT"),
+    ],
+    "spoof_events": [
+        ("target_kind", "TEXT"),
+        ("mmsi", "TEXT"),
     ],
 }
 
@@ -209,6 +228,12 @@ def _migrate(conn: sqlite3.Connection) -> None:
         for name, decl in cols:
             if name not in have:
                 conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} {decl}")
+    # v0.4.0: early per-ship AIS cluster events (one per MMSI, P1) were false alarms
+    # in busy harbours; clusters are now one KLUSTER-… event per cluster at P2.
+    try:
+        conn.execute("DELETE FROM spoof_events WHERE kind = 'cluster' AND target_kind = 'vessel' AND icao NOT LIKE 'KLUSTER-%'")
+    except sqlite3.OperationalError:
+        pass
 
 
 def connect(db_path: Path) -> sqlite3.Connection:
@@ -341,7 +366,7 @@ def insert_ais_observations(conn: sqlite3.Connection, rows: list[dict[str, Any]]
         return 0
     cols = [
         "ts", "mmsi", "source", "name", "ship_type", "lat", "lon",
-        "sog", "cog", "heading", "nav_stat", "h3_cell", "callsign", "imo", "destination",
+        "sog", "cog", "heading", "nav_stat", "h3_cell", "callsign", "imo", "destination", "pos_ts",
     ]
     conn.executemany(
         f"INSERT INTO ais_observations ({', '.join(cols)}) VALUES ({', '.join('?' for _ in cols)})",
@@ -489,6 +514,7 @@ def list_notams(conn: sqlite3.Connection) -> list[dict[str, Any]]:
 SPOOF_COLUMNS = [
     "ts", "icao", "flight", "kind", "priority", "lat", "lon",
     "prev_lat", "prev_lon", "nic", "value", "detail",
+    "target_kind", "mmsi",
 ]
 
 
@@ -523,6 +549,43 @@ def recent_track_rows(conn: sqlite3.Connection, *, since: str, icaos: list[str] 
             out.extend(dict(r) for r in conn.execute(q, [since, *chunk]).fetchall())
         return out
     return [dict(r) for r in conn.execute(sql + " ORDER BY icao, ts", params).fetchall()]
+
+
+
+def recent_ais_track_rows(conn: sqlite3.Connection, *, since: str, mmsis: list[str] | None = None) -> list[dict[str, Any]]:
+    """AIS rows since ``since`` (ISO UTC), ordered for vessel-spoof analysis."""
+    sql = (
+        "SELECT ts, pos_ts, mmsi, name, lat, lon, sog, cog, heading, nav_stat, ship_type, source "
+        "FROM ais_observations WHERE ts >= ? AND lat IS NOT NULL AND lon IS NOT NULL"
+    )
+    params: list[Any] = [since]
+    if mmsis is not None:
+        if not mmsis:
+            return []
+        out: list[dict[str, Any]] = []
+        for i in range(0, len(mmsis), 500):
+            chunk = [str(x) for x in mmsis[i : i + 500]]
+            q = sql + f" AND mmsi IN ({', '.join('?' for _ in chunk)}) ORDER BY mmsi, ts"
+            out.extend(dict(r) for r in conn.execute(q, [since, *chunk]).fetchall())
+        return out
+    return [dict(r) for r in conn.execute(sql + " ORDER BY mmsi, ts", params).fetchall()]
+
+
+def insert_gnss_event(conn: sqlite3.Connection, ev: dict[str, Any]) -> None:
+    conn.execute(
+        "INSERT INTO gnss_events (ts, sensor_id, kind, detail, lat, lon, alt_m, mean_cno, jam_ind) VALUES (?,?,?,?,?,?,?,?,?)",
+        (ev["ts"], ev.get("sensor_id"), ev["kind"], ev.get("detail"), ev.get("lat"), ev.get("lon"), ev.get("alt_m"),
+         ev.get("mean_cno"), ev.get("jam_ind")),
+    )
+
+
+def gnss_events_since(conn: sqlite3.Connection, since: str, *, kinds: tuple[str, ...] | None = None) -> list[dict[str, Any]]:
+    sql = "SELECT * FROM gnss_events WHERE ts >= ?"
+    params: list[Any] = [since]
+    if kinds:
+        sql += f" AND kind IN ({', '.join('?' for _ in kinds)})"
+        params.extend(kinds)
+    return [dict(r) for r in conn.execute(sql + " ORDER BY ts DESC", params).fetchall()]
 
 
 def spoof_events_since(conn: sqlite3.Connection, since: str, *, until: str | None = None) -> list[dict[str, Any]]:

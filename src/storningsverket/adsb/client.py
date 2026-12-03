@@ -172,7 +172,7 @@ def fetch_v2_point(
     try:
         for name in settings.adsb.sources:
             if name.lower() in {"fr24", "flightradar24"}:
-                tried.append({"source": name, "error": "Flightradar24 is not used"})
+                tried.append({"source": name, "error": "Flightradar24 används inte"})
                 continue
             spec = SOURCE_SPECS.get(name)
             if not spec:

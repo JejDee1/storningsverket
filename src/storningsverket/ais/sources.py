@@ -29,10 +29,13 @@ AISSTREAM_URL = "wss://stream.aisstream.io/v0/stream"
 # Docs: https://aisstream.io/documentation — free API key; see ais/aisstream.py.
 
 
+DIGITRAFFIC_USER = "Storningsverket/Pejl m/26"
+
+
 def _user_headers(settings: Settings) -> dict[str, str]:
     # Application nickname only — Digitraffic forbids PII in this header.
     return {
-        "Digitraffic-User": settings.adsb.user_agent.split()[0],
+        "Digitraffic-User": DIGITRAFFIC_USER,
         "Accept-Encoding": "gzip",
         "User-Agent": settings.adsb.user_agent,
     }

@@ -116,20 +116,33 @@ def build_alerts(
         if key in seen or ev.get("lat") is None:
             continue
         seen.add(key)
-        name = (ev.get("flight") or ev["icao"]).strip()
+        vessel = ev.get("target_kind") == "vessel" or ev.get("mmsi")
+        if vessel:
+            from storningsverket.spoof.vessels import VESSEL_SPOOF_LABELS, VESSEL_SPOOF_PRIORITY
+            name = (ev.get("flight") or ev.get("mmsi") or ev["icao"]).strip()
+            label = VESSEL_SPOOF_LABELS.get(ev["kind"], ev["kind"])
+            prio = ev.get("priority") or VESSEL_SPOOF_PRIORITY.get(ev["kind"], "P3")
+            title = f"AIS-SPOOFING {label} · {name}"
+        else:
+            name = (ev.get("flight") or ev["icao"]).strip()
+            label = SPOOF_LABELS.get(ev["kind"], ev["kind"])
+            prio = ev.get("priority") or SPOOF_PRIORITY.get(ev["kind"], "P3")
+            title = f"SPOOFING {label} · {name}"
         alerts.append(
             {
                 "id": f"spoof-{ev['icao']}-{ev['kind']}-{ev['ts']}",
-                "priority": ev.get("priority") or SPOOF_PRIORITY.get(ev["kind"], "P3"),
+                "priority": prio,
                 "kind": "spoof",
                 "alert_class": "spoofing",
                 "spoof_kind": ev["kind"],
-                "title": f"SPOOFING {SPOOF_LABELS.get(ev['kind'], ev['kind'])} · {name}",
+                "target_kind": ev.get("target_kind") or ("vessel" if vessel else "aircraft"),
+                "title": title,
                 "detail": ev.get("detail") or "",
                 "ts": ev["ts"],
                 "lat": ev["lat"],
                 "lon": ev["lon"],
                 "icao": ev["icao"],
+                "mmsi": ev.get("mmsi"),
                 "flight": ev.get("flight"),
                 "nic": ev.get("nic"),
                 "range_km": round(haversine_m(home.lat, home.lon, ev["lat"], ev["lon"]) / 1000.0, 1),

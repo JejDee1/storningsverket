@@ -207,6 +207,15 @@ def decode_payload(payload: str, *, channel: str = "", raw: str = "", fill_bits:
         msg.callsign = ais_text(bits, 70, 42) or None
         msg.destination = ais_text(bits, 302, 120) or None
         return msg
+    if msg_type == 24 and len(bits) >= 160:
+        # Class B static data: part A = name, part B = ship type + call sign
+        part = ubits(bits, 38, 2)
+        if part == 0:
+            msg.name = ais_text(bits, 40, 120) or None
+        elif part == 1 and len(bits) >= 132:
+            msg.ship_type = ubits(bits, 40, 8) or None
+            msg.callsign = ais_text(bits, 90, 42) or None
+        return msg
     return msg if msg_type else None
 
 

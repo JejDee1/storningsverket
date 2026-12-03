@@ -83,7 +83,7 @@ def _parse_one(chunk: str, *, source: str) -> dict[str, Any] | None:
     return {
         "notam_id": ident,
         "source": source,
-        "location": fields.get("A") or qinfo.get("fir") or "",
+        "location": ((fields.get("A") or "").split() or [qinfo.get("fir") or ""])[0],
         "start": _yyddhh(fields["B"]) if "B" in fields else None,
         "end": _yyddhh(fields["C"]) if "C" in fields else None,
         "text": text_e or chunk.strip(),
