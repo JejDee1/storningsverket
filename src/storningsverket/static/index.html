@@ -16,19 +16,25 @@
   <div id="app" class="view-c2">
     <header class="top-hud">
       <div class="brand">
-        <h1 class="brand-title"><img class="brand-logo" src="/static/brand/logo-dark.svg" width="121" height="32" alt="Störningsverket – Pejl m/26" /></h1>
+        <h1 class="brand-title"><img class="brand-logo" src="/static/brand/logo-dark.svg" width="201" height="53" alt="Störningsverket – Pejl m/26" /></h1>
       </div>
       <div class="hud-tools">
-        <div class="view-switch" id="view-switch" role="tablist" aria-label="Kartvy">
+        <div class="map-views" id="map-views" role="group" aria-labelledby="map-views-label">
+        <span id="map-views-label" class="map-views-label" data-t="mapViews">KARTLÄGE</span>
+        <div class="view-switch" id="view-switch" role="tablist" aria-labelledby="map-views-label">
           <button type="button" role="tab" data-view="c2" class="active" aria-pressed="true" title="C2-radar (V)">C2</button>
           <button type="button" role="tab" data-view="alt" aria-pressed="false" title="Rutnätsvy, GPSJAM-liknande andel störda (V)">RUTNÄT</button>
           <button type="button" role="tab" data-view="split" aria-pressed="false" title="Sida vid sida, synkad karta (V)">DELAD</button>
         </div>
-        <button type="button" id="settings-btn" class="help-btn settings-btn" aria-haspopup="dialog" aria-controls="set-dlg" data-t-title="Inställningar: AIS-nycklar och {sensorsLc} (O)" title="Inställningar: AIS-nycklar och sensorer (O)">INSTÄLLNINGAR</button>
+        </div>
+        <button type="button" id="settings-btn" class="help-btn settings-btn" aria-haspopup="dialog" aria-controls="set-dlg" data-t-title="Inställningar: nycklar (O)" title="Inställningar: nycklar (O)">INSTÄLLNINGAR</button>
+        <button type="button" id="sensors-btn" class="help-btn" aria-haspopup="dialog" aria-controls="sn-dlg" data-t-title="{sensors} (N)" title="Sensorer (N)">SENSORER</button>
         <button type="button" id="reglage-btn" class="help-btn reglage-btn" aria-controls="reglage" aria-expanded="false" title="Reglage: knappanel för alla tangentbordsfunktioner (B)">REGLAGE</button>
         <button type="button" id="help-btn" class="help-btn" aria-label="Hjälp" aria-haspopup="dialog" aria-controls="help" aria-expanded="false" title="Hjälp (?)">?</button>
+        <button type="button" id="close-all-cards" class="help-btn hud-close-all hidden" data-t="closeAllCards" title="Stäng alla målrutor (Shift+Esc)">STÄNG MÅLRUTOR</button>
       </div>
-      <div class="clock">
+      <div class="clock" id="clock-box">
+        <div class="pb-tag hidden" id="clock-pb-tag">UPPSPELNING</div>
         <div><span class="k">UTC</span> <span id="clock-utc">--:--:--</span></div>
         <div><span class="k">LOK</span> <span id="clock-loc">--:--:--</span></div>
       </div>
@@ -51,6 +57,7 @@
           <div><span class="k">MGRS</span> <span id="cur-mgrs">—</span></div>
         </div>
         <div class="hover-card hidden" id="hover-card" role="tooltip" aria-live="off"></div>
+        <div id="follow-stack" class="follow-stack" aria-live="polite"></div>
         <div class="corner br" id="bearing-readout">
           <div><span class="k" id="home-label-k">PEJLPLATS</span> <span id="home-label">FOTSKÄL</span></div>
           <div><span class="k">BRG</span> <span id="cur-brg">—</span></div>
@@ -60,7 +67,7 @@
       <div class="map-pane alt-pane" id="alt-pane">
         <div id="alt-map"></div>
         <aside class="alt-panel" id="alt-panel">
-          <div class="alt-brand"><img class="alt-logo" src="/static/brand/logo-dark.svg" width="121" height="32" alt="Störningsverket – Pejl m/26" /><span>RUTNÄT</span></div>
+          <div class="alt-brand"><img class="alt-logo" src="/static/brand/logo-dark.svg" width="144" height="38" alt="Störningsverket – Pejl m/26" /><span>RUTNÄT</span></div>
           <section>
             <h3>Lager</h3>
             <label><input type="checkbox" id="alt-lAc" checked> Flygplan</label>
@@ -87,7 +94,7 @@
             <table id="alt-flagged">
               <thead><tr><th>Anrop</th><th>ICAO</th><th>NIC</th><th>NACp</th><th>Höjd</th></tr></thead>
               <tbody></tbody>
-            </table>
+        </table>
           </section>
           <p class="alt-attrib">© OpenStreetMap-bidragsgivare · Leaflet</p>
         </aside>
@@ -95,10 +102,10 @@
       <!-- Timeline sits on the scope (above C2 and RUTNÄT panes) so it is visible in every view. -->
       <div class="playback-bar hidden" id="playback-bar" role="region" aria-label="Uppspelning">
         <span class="pb-tag">UPPSPELNING</span>
+        <span id="pb-time" class="pb-time pb-time-lg">--</span>
         <span id="pb-state" class="pb-state">PAUS</span>
         <span id="pb-speed" class="pb-speed">1×</span>
         <input type="range" id="pb-slider" min="0" max="0" value="0" step="1" aria-label="Tidslinje" />
-        <span id="pb-time" class="pb-time">--</span>
         <span id="pb-frame" class="pb-frame">0/0</span>
       </div>
     </main>
@@ -122,7 +129,7 @@
       <span id="st-spf" title="Luftfartyg med spoofingindikation">SPF 0</span>
       <span id="st-alert">LARM 0</span>
       <span id="st-owner" title="Filter: alla / militära / statliga / civila luftfartyg (J)">VISA ALLA</span>
-      <span id="st-rx" data-t-title="{sensors} (valfria): egna ADS-B-/AIS-mottagare. Ställs in under INSTÄLLNINGAR (O)" title="Sensorer (valfria)">SENSOR AV</span>
+      <span id="st-rx" class="st-click" role="button" tabindex="0" data-t-title="{sensors} (valfria): egna ADS-B-/AIS-mottagare. Klicka för SENSORER (N)" title="Sensorer (valfria)">SENSOR AV</span>
       <span id="st-ring" title="Ringcentrum för avståndsringar, svep och BRG/RNG (C)">RING PEJLPLATS</span>
       <span id="st-layers">LAGER HEX AC RING</span>
       <span class="grow"></span>
@@ -135,6 +142,7 @@
       <span class="reglage-title">REGLAGE</span>
       <span class="reglage-sub">samma funktioner som tangentbordet</span>
       <button type="button" class="reglage-close" data-act="controls" aria-label="Stäng reglage"><span class="lbl">STÄNG</span><kbd>B</kbd></button>
+      <button type="button" class="dlg-x" data-act="controls" aria-label="Stäng" title="Stäng (Esc)"><svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><path d="M1.5 1.5L8.5 8.5M8.5 1.5L1.5 8.5" stroke="currentColor" stroke-width="1.5" fill="none"/></svg></button>
     </div>
     <div class="reglage-body">
       <section class="reglage-group" aria-label="Vy">
@@ -186,6 +194,9 @@
           <button type="button" data-act="layer-heat" aria-pressed="false"><span class="lbl">SANNOLIKHET</span><kbd>K</kbd></button>
           <button type="button" class="wide" data-act="owner-filter" title="Visa alla, militära, statliga eller civila luftfartyg"><span class="lbl" id="ctl-owner-label">VISA: ALLA</span><kbd>J</kbd></button>
           <button type="button" data-act="heat-recompute"><span class="lbl">RÄKNA OM</span><kbd>Shift+K</kbd></button>
+          <button type="button" data-act="layer-pairwise" aria-pressed="false" title="Parvisa horisontskärningar per 10 km-ruta"><span class="lbl">SKÄRNINGAR</span><kbd>Ä</kbd></button>
+          <button type="button" data-act="layer-rinex" aria-pressed="false" title="GNSS-referensstationer (EUREF/IGS) i hela Norden och Östersjön"><span class="lbl">REFERENSSTATIONER</span><kbd>Shift+S</kbd></button>
+          <button type="button" data-act="layer-radio" aria-pressed="false" title="Flygplatser och stationer som går att lyssna på via Flygradio Live"><span class="lbl">FLYGPLATSER (RADIO)</span><kbd>Shift+F</kbd></button>
         </div>
       </section>
       <section class="reglage-group" aria-label="Larm Och Mål">
@@ -215,37 +226,64 @@
         <h3>DATA</h3>
         <div class="reglage-grid">
           <button type="button" data-act="ingest"><span class="lbl">HÄMTA NU</span><kbd>I</kbd></button>
-          <button type="button" data-act="trend" aria-pressed="false"><span class="lbl">TREND</span><kbd>T</kbd></button>
+          <button type="button" data-act="trend" aria-pressed="false"><span class="lbl" data-t="statsPanel">LÄGESSTATISTIK</span><kbd>T</kbd></button>
           <button type="button" data-act="export-geojson"><span class="lbl">GEOJSON</span><kbd>E</kbd></button>
           <button type="button" data-act="export-kml"><span class="lbl">KML</span><kbd>Shift+E</kbd></button>
           <button type="button" data-act="help" aria-pressed="false"><span class="lbl">HJÄLP</span><kbd>?</kbd></button>
-          <button type="button" data-act="sensors" title="Sensorer och sensorplatser"><span class="lbl" data-t="sensors">SENSORER</span></button>
-          <button type="button" class="wide" data-act="settings" data-t-title="AIS-nycklar och {sensorsLc}" title="AIS-nycklar och sensorer"><span class="lbl">INSTÄLLNINGAR</span><kbd>O</kbd></button>
+          <button type="button" data-act="sensors" title="Sensorer och sensorplatser"><span class="lbl" data-t="sensors">SENSORER</span><kbd>N</kbd></button>
+          <button type="button" data-act="debug" title="Live diagnostik"><span class="lbl">DEBUG</span><kbd>U</kbd></button>
+          <button type="button" data-act="atc" title="ATC-sektorer och CTR (LFV)"><span class="lbl">ATC-SEKTORER</span><kbd>Z</kbd></button>
+          <button type="button" data-act="report-archive" title="Arkiv med dygnsrapporter"><span class="lbl">RAPPORTARKIV</span><kbd>Shift+R</kbd></button>
+          <button type="button" data-act="osint" title="OSINT-tips (aldrig faktum)"><span class="lbl">OSINT</span><kbd>Å</kbd></button>
+          <button type="button" data-act="cases" title="Störningsfall"><span class="lbl">HÄNDELSEARKIV</span><kbd>Shift+C</kbd></button>
+          <button type="button" data-act="quality" title="Lokaliseringsmetoder och geometrikvalitet"><span class="lbl">LOKALISERING</span><kbd>Shift+L</kbd></button>
+          <button type="button" data-act="sound" aria-pressed="true" title="Ljudsignaler vid nya larm"><span class="lbl" id="ctl-sound-label">LJUD PÅ</span><kbd>Ö</kbd></button>
+          <button type="button" data-act="wizard" title="Första start-guiden: nycklar och källor"><span class="lbl">STARTGUIDE</span><kbd>Shift+G</kbd></button>
+          <button type="button" data-act="close-cards" data-t-title="{closeAllCards}" title="STÄNG MÅLRUTOR"><span class="lbl" data-t="closeAllCards">STÄNG MÅLRUTOR</span><kbd>Shift+Esc</kbd></button>
+          <button type="button" data-act="map-menu" title="Kartmeny i kartans mitt: ange pejlplats eller sensorplats (M)"><span class="lbl">KARTMENY</span><kbd>M</kbd></button>
+          <button type="button" class="wide" data-act="settings" title="Nycklar och inställningar"><span class="lbl">INSTÄLLNINGAR</span><kbd>O</kbd></button>
+        </div>
+      </section>
+      <section class="reglage-group" aria-label="Källor">
+        <h3>KÄLLOR <em class="reglage-sub">pausa eller starta en datakälla</em></h3>
+        <div class="reglage-grid">
+          <button type="button" data-act="feed-adsb" aria-pressed="true" title="Flygplan från nätkällor"><span class="lbl">ADS-B NÄT</span></button>
+          <button type="button" data-act="feed-digitraffic" aria-pressed="true" title="AIS Digitraffic (Östersjön)"><span class="lbl">AIS DIGITRAFFIC</span></button>
+          <button type="button" data-act="feed-kystverket" aria-pressed="true" title="AIS Kystverket (Norge)"><span class="lbl">AIS KYSTVERKET</span></button>
+          <button type="button" data-act="feed-aisstream" aria-pressed="true" title="AIS aisstream.io (till 31 dec 2026)"><span class="lbl">AIS AISSTREAM</span></button>
+          <button type="button" data-act="feed-aishub" aria-pressed="true" title="AIS AISHub"><span class="lbl">AIS AISHUB</span></button>
+          <button type="button" data-act="feed-barentswatch" aria-pressed="true" title="AIS BarentsWatch"><span class="lbl">AIS BARENTSWATCH</span></button>
+          <button type="button" data-act="feed-egna" aria-pressed="true" title="Egna sensorer: ADS-B, AIS, GNSS"><span class="lbl">EGNA SENSORER</span></button>
+          <button type="button" data-act="feed-osint" aria-pressed="true" title="OSINT-tips"><span class="lbl">OSINT</span></button>
+          <button type="button" data-act="feed-rinex" aria-pressed="true" title="EUREF/IGS-referensstationer (SNR)"><span class="lbl">GNSS-REFERENS</span></button>
+          <button type="button" data-act="feed-notam" aria-pressed="true" title="NOTAM för alla FIR runt Östersjön"><span class="lbl">NOTAM</span></button>
         </div>
       </section>
     </div>
   </div>
 
-  <div id="trend-panel" class="help hidden" role="dialog" aria-label="Trend">
+  <div id="trend-panel" class="help hidden" role="dialog" aria-label="Lägestatistik">
     <div class="help-card">
-      <h1>TREND</h1>
-      <p class="note" id="trend-meta">Hex-aggregering över tid (GPSJAM-formel). T stänger.</p>
-      <canvas id="trend-chart" width="640" height="160" style="width:100%;height:160px;background:#0a1210;border:1px solid var(--line);"></canvas>
+      <button type="button" class="dlg-x" data-close="trend" aria-label="Stäng" title="Stäng (Esc)">✕</button>
+      <h1 data-t="statsPanel">LÄGESSTATISTIK</h1>
+      <p class="note" id="trend-meta">Flera serier över tid. T stänger. Tid i UTC.</p>
+      <div class="series-picks" id="trend-series"></div>
+      <canvas id="trend-chart" width="720" height="260" style="width:100%;height:260px;background:#0a1210;border:1px solid var(--line);"></canvas>
       <div id="trend-legend" class="note"></div>
     </div>
   </div>
 
   <div id="ctx-menu" class="ctx-menu hidden" role="menu" aria-label="Kartmeny">
     <button type="button" role="menuitem" data-ctx="home-here">ANGE PEJLPLATS HÄR</button>
-    <button type="button" role="menuitem" data-ctx-sensor="adsb">ANGE SENSORPLATS HÄR: ADS-B</button>
-    <button type="button" role="menuitem" data-ctx-sensor="ais">ANGE SENSORPLATS HÄR: AIS</button>
+    <button type="button" role="menuitem" id="ctx-sensor-btn" data-ctx="sensor-here" aria-haspopup="menu" aria-expanded="false"><span data-t="ANGE {sensorPlace} HÄR">ANGE SENSORPLATS HÄR</span> <span class="ctx-arrow">▸</span></button>
+    <div class="ctx-sub hidden" id="ctx-sub" role="menu" aria-label="Välj sensor"></div>
     <div class="ctx-coord" id="ctx-coord"></div>
   </div>
   <div id="home-dlg" class="home-dlg hidden" role="dialog" aria-modal="true" aria-labelledby="home-dlg-title" aria-hidden="true">
     <form class="home-card" id="home-form" autocomplete="off" novalidate>
       <div class="home-head">
         <h1 id="home-dlg-title">ANGE PEJLPLATS</h1>
-        <button type="button" class="help-close" id="home-close" aria-label="Stäng">Esc</button>
+        <button type="button" class="help-close" id="home-close" aria-label="Stäng" title="Stäng (Esc)">✕</button>
       </div>
       <div class="home-now" id="home-now"></div>
       <label class="home-row"><span>NAMN</span><input id="home-name" type="text" maxlength="40" spellcheck="false" placeholder="t.ex. Fotskäl" /></label>
@@ -265,7 +303,7 @@
     <form class="home-card set-card" id="set-form" autocomplete="off" novalidate>
       <div class="home-head">
         <h1 id="set-dlg-title">INSTÄLLNINGAR</h1>
-        <button type="button" class="help-close" id="set-close" aria-label="Stäng">Esc</button>
+        <button type="button" class="help-close" id="set-close" aria-label="Stäng" title="Stäng (Esc)">✕</button>
       </div>
       <div class="set-body">
         <h2>AIS-KÄLLOR <em>(läge just nu)</em></h2>
@@ -273,8 +311,10 @@
         <p class="ais-hint" id="ais-hint"></p>
         <h2>AIS-NYCKLAR</h2>
         <p class="set-note">Nycklar sparas bara på den här datorn (<code id="set-keys-file">keys.json</code>), krypterade för din Windows-användare. De visas aldrig igen och skrivs aldrig i loggar. Gäller direkt, utan omstart. Miljövariabeln <code>AISSTREAM_API_KEY</code> fungerar fortfarande.</p>
+        <p class="ais-shutdown" id="aisstream-warn">aisstream.io stängs 31 december 2026 (UTC). Nya nycklar kan inte längre skapas; en befintlig nyckel fungerar till dess. För väst- och sydkusten: egen AIS-station och/eller AISHub (se guiden under första start eller docs/ais.md).</p>
+        <p><button type="button" id="wiz-reopen">ÖPPNA FÖRSTA-START-GUIDEN</button></p>
         <section class="set-src" data-src="aisstream">
-          <div class="set-title"><b>AISSTREAM.IO</b><span class="set-state" data-state="aisstream">–</span></div>
+          <div class="set-title"><b>AISSTREAM.IO</b> <em>stängs 31 dec 2026</em><span class="set-state" data-state="aisstream">–</span></div>
           <label class="home-row"><span>API-NYCKEL</span><input type="password" data-field="aisstream_key" autocomplete="new-password" spellcheck="false" placeholder="klistra in nyckel" /></label>
           <div class="set-btns"><button type="button" data-kact="test">TESTA</button><button type="button" data-kact="save" class="primary">SPARA</button><button type="button" data-kact="remove">TA BORT</button></div>
           <div class="set-res" data-res="aisstream" role="status" aria-live="polite"></div>
@@ -292,49 +332,23 @@
           <div class="set-btns"><button type="button" data-kact="test">TESTA</button><button type="button" data-kact="save" class="primary">SPARA</button><button type="button" data-kact="remove">TA BORT</button></div>
           <div class="set-res" data-res="aishub" role="status" aria-live="polite"></div>
         </section>
-        <h2><span data-t="sensors">SENSORER</span> <em>(egna mottagare, valfritt – appen fungerar utan)</em></h2>
-        <section class="set-src set-rx" data-fam="adsb">
-          <div class="set-title"><b>ADS-B</b> <em>readsb / dump1090</em><span class="set-state" data-rxstate="adsb">AV</span></div>
-          <label class="home-row"><span>TYP</span><select data-rx="kind">
-            <option value="av">AV</option><option value="beast">BEAST (port 30005)</option><option value="sbs">SBS / BaseStation (port 30003)</option><option value="json">JSON aircraft.json</option>
-          </select></label>
-          <label class="home-row rx-net"><span>VÄRD</span><input type="text" data-rx="host" spellcheck="false" placeholder="127.0.0.1" /></label>
-          <label class="home-row rx-net"><span>PORT</span><input type="text" data-rx="port" inputmode="numeric" placeholder="30005" /></label>
-          <label class="home-row rx-url"><span>ADRESS</span><input type="text" data-rx="url" spellcheck="false" placeholder="http://127.0.0.1:8080/data/aircraft.json" /></label>
-          <label class="home-row rx-on"><span data-t="sensorPlace">SENSORPLATS</span><select data-rx="position">
-            <option value="hem" selected data-t="SAMMA SOM {place} (följer {placeDef})">SAMMA SOM PEJLPLATS (följer pejlplatsen)</option><option value="egen" data-t="EGEN {sensorPlace}">EGEN SENSORPLATS</option>
-          </select></label>
-          <div class="rx-pos-now" data-rxpos="adsb"></div>
-          <label class="home-row rx-own"><span>NAMN</span><input type="text" data-rx="name" maxlength="40" spellcheck="false" placeholder="t.ex. Taket" /></label>
-          <label class="home-row rx-own"><span>LATITUD</span><input type="text" data-rx="lat" inputmode="decimal" placeholder="57.70000" /></label>
-          <label class="home-row rx-own"><span>LONGITUD</span><input type="text" data-rx="lon" inputmode="decimal" placeholder="12.40000" /></label>
-          <label class="home-row rx-on"><span>ANTENNHÖJD</span><input type="text" data-rx="alt_m" inputmode="decimal" placeholder="m ö.h. (valfritt)" /></label>
-          <div class="set-btns"><button type="button" data-ract="center">KARTANS MITT</button><button type="button" data-ract="test">TESTA ANSLUTNING</button></div>
-          <div class="set-res" data-rxres="adsb" role="status" aria-live="polite"></div>
+        <section class="set-src" data-src="x">
+          <div class="set-title"><b>X API (OSINT, valfritt)</b> <em>avstängd som standard — egen bärartoken, lagras som andra nycklar</em><span class="set-state" data-state="x">–</span></div>
+          <p class="set-note">Övervakning av nyckelord och konton (GPS-störning, NOTAM, Kustbevakningen, Försvarsmakten) körs bara om du själv slår på den och anger en egen token. Träffar visas som tips med länk, aldrig som faktum. Tokenen loggas inte.</p>
+          <label class="home-row"><span>BÄRARTOKEN</span><input type="password" data-field="x_bearer_token" autocomplete="new-password" spellcheck="false" placeholder="klistra in token" /></label>
+          <div class="set-btns"><button type="button" data-kact="test">TESTA</button><button type="button" data-kact="save" class="primary">SPARA</button><button type="button" data-kact="remove">TA BORT</button></div>
+          <div class="set-res" data-res="x" role="status" aria-live="polite"></div>
         </section>
-        <section class="set-src set-rx" data-fam="ais">
-          <div class="set-title"><b>AIS</b> <em>AIS-catcher / rtl-ais (NMEA)</em><span class="set-state" data-rxstate="ais">AV</span></div>
-          <label class="home-row"><span>TYP</span><select data-rx="kind">
-            <option value="av">AV</option><option value="udp">NMEA UDP (lyssna, port 10110)</option><option value="tcp">NMEA TCP (anslut till server)</option>
-          </select></label>
-          <label class="home-row rx-net"><span>VÄRD</span><input type="text" data-rx="host" spellcheck="false" placeholder="127.0.0.1" /></label>
-          <label class="home-row rx-net"><span>PORT</span><input type="text" data-rx="port" inputmode="numeric" placeholder="10110" /></label>
-          <label class="home-row rx-on"><span data-t="sensorPlace">SENSORPLATS</span><select data-rx="position">
-            <option value="hem" selected data-t="SAMMA SOM {place} (följer {placeDef})">SAMMA SOM PEJLPLATS (följer pejlplatsen)</option><option value="egen" data-t="EGEN {sensorPlace}">EGEN SENSORPLATS</option>
-          </select></label>
-          <div class="rx-pos-now" data-rxpos="ais"></div>
-          <label class="home-row rx-own"><span>NAMN</span><input type="text" data-rx="name" maxlength="40" spellcheck="false" placeholder="t.ex. Taket" /></label>
-          <label class="home-row rx-own"><span>LATITUD</span><input type="text" data-rx="lat" inputmode="decimal" placeholder="57.70000" /></label>
-          <label class="home-row rx-own"><span>LONGITUD</span><input type="text" data-rx="lon" inputmode="decimal" placeholder="12.40000" /></label>
-          <label class="home-row rx-on"><span>ANTENNHÖJD</span><input type="text" data-rx="alt_m" inputmode="decimal" placeholder="m ö.h. (valfritt)" /></label>
-          <div class="set-btns"><button type="button" data-ract="center">KARTANS MITT</button><button type="button" data-ract="test">TESTA ANSLUTNING</button></div>
-          <div class="set-res" data-rxres="ais" role="status" aria-live="polite"></div>
+        <h2>FLYGRADIO</h2>
+        <section class="set-src set-radio">
+          <div class="set-title"><b>INBYGGD FLYGRADIO (EGET BRUK)</b> <em>avstängd som standard</em></div>
+          <p class="set-note">Av: LYSSNA öppnar flygradiolive.se i webbläsaren. På: LYSSNA spelar stationens öppna ström direkt från Flygradio Live i ett eget STV-fönster (en ström åt gången, inget sparas, spelas in eller vidarebefordras). Källa: Flygradio Live.</p>
+          <div class="set-btns"><button type="button" id="set-radio-player" class="toggle" aria-pressed="false">INBYGGD FLYGRADIO: AV</button></div>
         </section>
         <div class="home-err" id="set-err" role="status" aria-live="polite"></div>
       </div>
       <div class="home-actions">
         <button type="button" id="set-cancel">STÄNG</button>
-        <button type="submit" id="set-save-rx" class="primary"><span data-t="SPARA {sensors}">SPARA SENSORER</span> <kbd>Enter</kbd></button>
       </div>
       <div class="home-path" id="set-path"></div>
     </form>
@@ -344,10 +358,56 @@
       <div class="help-head">
         <img class="help-lockup" src="/static/brand/logo-dark.svg" width="152" height="40" alt="Störningsverket – Pejl m/26" />
         <h1 id="help-title">HJÄLP</h1>
-        <button type="button" id="help-close" class="help-close" aria-label="Stäng hjälp">Esc</button>
+        <button type="button" id="help-close" class="help-close" aria-label="Stäng hjälp" title="Stäng (Esc)">✕</button>
       </div>
       <div class="help-body">
-        <h2>Tangentbord</h2>
+        <nav class="help-toc" aria-label="Innehåll"><a href="#h-over">Översikt</a> · <a href="#h-top">Topplisten</a> · <a href="#h-sens">Sensorer</a> · <a href="#h-regl">Reglage och källor</a> · <a href="#h-lok">Lokalisering</a> · <a href="#h-ref">Referensstationer</a> · <a href="#h-osint">OSINT</a> · <a href="#h-atc">ATC och flygradio</a> · <a href="#h-ark">Arkiv och statistik</a> · <a href="#h-bot">Bottenlisten</a> · <a href="#h-keys">Tangentbord</a></nav>
+        <h2 id="h-over">Översikt</h2>
+        <p>Störningsverket – Pejl m/26 är ett lednings- och pejlsystem för att upptäcka, lägesbestämma och dokumentera störning och vilseledning av GNSS över Sverige och närområdet, från Nordkalotten till Kaliningrad och hela Östersjön. Systemet väger samman egna sensorer för ADS-B, AIS och GNSS med öppna källor som flygtrafik, sjötrafik, referensstationer, rymdväder, NOTAM och NAVTEX till en samlad lägesbild i realtid. Störningar larmas direkt. Störkällan pejlas in genom att mätningar korsas till sannolika sändarområden, och varje händelse rapporteras och arkiveras. Systemet körs lokalt, är byggt på öppen källkod och manövreras från tangentbordet i ett mörkt C2-gränssnitt.</p>
+        <p>Varje funktion finns både som tangent och som knapp i <span class="k">REGLAGE</span> (B). Allt som kommer från öppna källor (OSINT) visas som <b>tips</b>, aldrig som fakta.</p>
+        <h2 id="h-top">Topplisten och kartläge</h2>
+        <table>
+          <tr><td>KARTLÄGE</td><td>C2 (karta med hexar och symboler), RUTNÄT (andel störda per ruta) och DELAD (båda, synkade). V växlar.</td></tr>
+          <tr><td>INSTÄLLNINGAR (O)</td><td>AIS-nycklar (testa, spara, ta bort), X-token för OSINT, startguiden och <b>Inbyggd flygradio (eget bruk)</b>.</td></tr>
+          <tr><td>SENSORER (N)</td><td>Egna mottagare, se nedan.</td></tr>
+          <tr><td>REGLAGE (B)</td><td>Flyttbar knappanel med alla funktioner och källorna.</td></tr>
+          <tr><td>? </td><td>Denna hjälp.</td></tr>
+          <tr><td>STÄNG MÅLRUTOR (Shift+Esc)</td><td>Stänger alla fastnålade infokort. Alla fönster har ✕ och stängs med Esc.</td></tr>
+        </table>
+        <h2 id="h-sens">Sensorer (N)</h2>
+        <p>Valfria egna mottagare, hur många som helst: ADS-B (BEAST, SBS, readsb-JSON), AIS (NMEA över TCP/UDP, JSON över HTTP eller WebSocket) och <b>egen GNSS-mottagare</b> (u-blox UBX/NMEA via nätverk eller serieport). GNSS-sensorn larmar när fixen tappas, när C/N0 faller eller när mottagarens egen störindikator slår till, och används som villkor i lokaliseringen (sensorn står still på känd plats). Varje sensor visar mål, meddelanden per sekund och fel. Högerklick på kartan: ANGE SENSORPLATS HÄR.</p>
+        <h2 id="h-regl">Reglage och källor</h2>
+        <p>REGLAGE samlar vy, zoom, lager, uppspelning, export, fönster och <b>KÄLLOR</b>. Under KÄLLOR kan varje dataflöde pausas och startas: ADS-B NÄT, AIS DIGITRAFFIC, AIS KYSTVERKET, AIS AISSTREAM, AIS AISHUB, AIS BARENTSWATCH, EGNA SENSORER, OSINT, GNSS-REFERENS och NOTAM. Pausad källa visas överstruken. Lager: luftfartyg, fartyg, hex, ringar, rutnät, larm, spoofing, sannolikhet, SKÄRNINGAR, REFERENSSTATIONER och FLYGPLATSER (RADIO).</p>
+        <h2 id="h-lok">Lokalisering (Shift+L)</h2>
+        <p>STV uppskattar var en störsändare kan stå. Resultatet är alltid ett <b>sökområde</b>, aldrig en exakt punkt. Metoderna visas sida vid sida:</p>
+        <ul>
+          <li><b>Horisont:</b> där flygplan först tappar och sedan får tillbaka GNSS bildar en gräns som pekar mot källan.</li>
+          <li><b>Minsta kvadrat:</b> den punkt som bäst förklarar vilka som är störda och vilka som inte är det, med en osäkerhetsellips (50 % och 90 %) och MGRS-koordinat.</li>
+          <li><b>Parvisa skärningar (Ä):</b> två flygplans horisontlinjer korsar varandra; många korsningar i samma 10 km-ruta tyder på källan.</li>
+          <li><b>Sannolikhetskarta (K):</b> hur troligt det är att källan finns i varje ruta.</li>
+          <li><b>Egna GNSS-sensorer:</b> en sensor som tappar fixen ger en cirkel som källan bör ligga inom.</li>
+        </ul>
+        <p>När underlaget är för tunt (för få passager) visas en varning, men bara medan en störning faktiskt pågår.</p>
+        <h2 id="h-ref">GNSS-referensstationer (Shift+S)</h2>
+        <p>Fasta referensstationer (EUREF/IGS) i hela Norden, Baltikum, Polen och Nordtyskland. STV hämtar en timfil per station var 30:e minut och jämför signalstyrkan (SNR) per satellitsystem och band med det normala. Ett fall på flera stationer stöder att störningen når marken. Tabellen i LOKALISERING är grupperad per land och sorterbar; avståndet till pejlplatsen är bara en extra kolumn.</p>
+        <h2 id="h-osint">OSINT (Å)</h2>
+        <p>Tips med källänk: NOTAM om GNSS för alla FIR runt Östersjön (ESAA, ENOR, EFIN, EKDK, EETT, EVRR, EYVL, EPWW, UMKK), navigationsvarningar för hela Östersjön, Kattegatt och Skagerrak, rymdväder (Kp), nyheter från Sverige, Finland, Danmark och Baltikum, LFV:s restriktionsområden och valfri X-bevakning (egen token). Ett tips som sammanfaller i tid och plats med ett larm markeras, men det är inget bevis.</p>
+        <h2 id="h-atc">ATC, flygplatser och flygradio</h2>
+        <p><b>ATC (Z):</b> svenska flygledningssektorer och kontrollzoner från LFV med namn. Klick ger namn, höjder, anrop och frekvenser, KOPIERA och LYSSNA. <b>FLYGPLATSER (RADIO) (Shift+F):</b> flygplatser som går att lyssna på via Flygradio Live, med symbol för civil, militär eller gemensam flygplats; klick ger frekvenser per roll.</p>
+        <p><b>LYSSNA</b> öppnar flygradiolive.se i webbläsaren. Slår du på <b>Inbyggd flygradio (eget bruk)</b> i INSTÄLLNINGAR spelar LYSSNA i stället stationens öppna ström i STV:s eget mottagarfönster: frekvens, ICAO, läge MOTTAGNING/TYST, signal- och nivåmätare, volym, LYSSNA (L), STOPPA (S) och ✕. En ström åt gången, inget spelas in eller sparas. Av som standard.</p>
+        <h2 id="h-ark">Arkiv, rapporter och statistik</h2>
+        <table>
+          <tr><td>Dagsrapport</td><td>Skrivs efter 21:00 UTC och visas en gång som ruta: störda områden per region, spoofing, lokalisering. PDF och TXT.</td></tr>
+          <tr><td>RAPPORTARKIV (Shift+R)</td><td>Alla dagsrapporter med nivå, öppna som PDF eller TXT.</td></tr>
+          <tr><td>HÄNDELSEARKIV (Shift+C)</td><td>Störningsfall med start, slut, berörda mål och export.</td></tr>
+          <tr><td>LÄGESSTATISTIK (T)</td><td>Tidsaxel 6/24/72 h: andel störda per område (Skagerrak/Kattegat, Södra Östersjön, Kaliningrad/Gdańskbukten, Gotland, Baltikum/Rigabukten, Finska viken, Ålands hav, Bottniska viken, Nordkalotten, Norges kust m.fl.), antal störningsområden, militärt flyg och samma tid förra veckan.</td></tr>
+          <tr><td>DEBUG (U)</td><td>Anslutningar, fel, sökvägar, bottenlistans fulla text och KOPIERA DEBUGINFO. Inga nycklar visas.</td></tr>
+          <tr><td>STARTGUIDE (Shift+G)</td><td>Visas automatiskt bara vid första start (inte vid uppgradering): källor, nycklar och länkar.</td></tr>
+          <tr><td>LJUD (Ö)</td><td>Korta signaler vid nya larm, av/på.</td></tr>
+        </table>
+        <h2 id="h-bot">Bottenlisten</h2>
+        <p>Varje fält har etikett överst och värde under: VY, FEED (källa och antal egna sensorer), UPD, AC (flyg), VS (fartyg), AIS, DEG (störda), XS (korsvalidering), SANNOLIKHET (yta för 50 %), SPF (spoofing), LARM, VISA (filter), SENSORER, RING och LAGER. Håll muspekaren över ett fält för hela texten; DEBUG visar den också. På smal skärm döljs de minst viktiga fälten först.</p>
+        <h2 id="h-keys">Tangentbord</h2>
         <table>
           <tr><td>1–6</td><td>Zoom 5 / 20 / 50 / 100 / 200 / 500 km runt pejlplatsen</td></tr>
           <tr><td>7</td><td>REGION: hela bevakningsområdet (Östersjön, Norden och Baltikum)</td></tr>
@@ -356,8 +416,21 @@
           <tr><td>H</td><td>Centrera på pejlplatsen</td></tr>
           <tr><td>Shift+H</td><td>Ange pejlplats: ruta för namn, latitud och longitud (eller kartans mitt). Sparas i config.yaml och gäller direkt för ringar, BRG/RNG, larmavstånd och notiser – ingen omstart. ÅTERSTÄLL ger Fotskäl.</td></tr>
           <tr><td>J</td><td>Visa luftfartyg: ALLA → MILITÄRA → STATLIGA → CIVILA. Militära har rosa kant och mörkröd fyllnad, statliga (polis, kustbevakning, räddning, myndigheter) blå kant. GNSS-störda har alltid orange kant.</td></tr>
-          <tr><td>O</td><td>Inställningar: AIS-nycklar (aisstream.io, BarentsWatch, AISHub) – testa, spara, ta bort – och valfria sensorer = egna mottagare (ADS-B BEAST/SBS/JSON, AIS NMEA TCP/UDP), var och en med egen sensorplats (standard: samma som pejlplats). Gäller direkt. Status visas som SENSOR i statusraden.</td></tr>
-          <tr><td>Högerklick / långt tryck</td><td>På kartan (alla vyer): meny ANGE PEJLPLATS HÄR och ANGE SENSORPLATS HÄR (ADS-B / AIS; en avstängd sensor öppnar INSTÄLLNINGAR med platsen ifylld)</td></tr>
+          <tr><td>O</td><td>Inställningar: AIS-nycklar (aisstream.io till 31 dec 2026, BarentsWatch, AISHub) – testa, spara, ta bort; X-token; Inbyggd flygradio (eget bruk). Första-start-guiden kan öppnas härifrån.</td></tr>
+          <tr><td>N</td><td>SENSORER (egen sida, knappen mellan INSTÄLLNINGAR och REGLAGE): valfria egna mottagare, hur många som helst. Först en rad; <b>+ LÄGG TILL SENSOR</b> (Alt+N) ger en till. Typ: ADS-B BEAST/SBS/JSON, AIS NMEA TCP/UDP, AIS JSON/HTTP eller WebSocket (valfri URL). Varje rad visar statistik (mål just nu, meddelanden/s, räckvidd). Gäller direkt.</td></tr>
+          <tr><td>U</td><td>DEBUG: anslutningar, takter, fel, loggsvans (utan hemligheter), version och sökvägar. Knapp <b>KOPIERA DEBUGINFO</b>.</td></tr>
+          <tr><td>Z</td><td>Visa/dölj ATC-sektorer och CTR (LFV, CC BY 4.0). Klicka på en sektor för namn, ICAO, höjd och frekvens. <b>LYSSNA</b> öppnar flygradiolive.se i webbläsaren, eller STV:s mottagarfönster om Inbyggd flygradio är påslagen. Inte för navigering.</td></tr>
+          <tr><td>Å</td><td>OSINT-panel: tips med källänk (NOTAM, sjövarningar, rymdväder Kp, nyheter, valfri X-bevakning). Aldrig faktum.</td></tr>
+          <tr><td>Ä</td><td>Lager: parvisa horisontskärningar (10 km-rutor, rå räkning och avvikelse från medel).</td></tr>
+          <tr><td>Ö</td><td>Ljud på/av för larmsignaler.</td></tr>
+          <tr><td>Shift+R</td><td>Rapportarkiv (dygnsrapporter, PDF/TXT).</td></tr>
+          <tr><td>Shift+C</td><td>Händelsearkiv (störningsfall med start, slut, berörda mål, export).</td></tr>
+          <tr><td>Shift+L</td><td>Lokalisering: metoderna sida vid sida och geometrikvalitet.</td></tr>
+          <tr><td>Shift+S</td><td>Kartlager: GNSS-referensstationer (EUREF/IGS) i hela Norden och Östersjön</td></tr>
+          <tr><td>Shift+F</td><td>Kartlager: flygplatser med radio på Flygradio Live (klicka för frekvenser och LYSSNA)</td></tr>
+          <tr><td>Shift+G</td><td>Första start-guiden (nycklar och källor).</td></tr>
+          <tr><td>Shift+Esc</td><td><b>STÄNG MÅLRUTOR</b> – stänger alla fastnålade infokort för flyg och fartyg. Varje kort har ✕ och följer målet.</td></tr>
+          <tr><td>Högerklick / långt tryck / M</td><td>Kartmeny (alla vyer; M öppnar den i kartans mitt): ANGE PEJLPLATS HÄR och ANGE SENSORPLATS HÄR ▸ – en lista med alla sensorer (flyttas direkt) och NY SENSOR HÄR (öppnar INSTÄLLNINGAR med en ny rad och platsen ifylld). Piltangenter + Enter väljer, Esc stänger.</td></tr>
           <tr><td>+ / -</td><td>Zoom in / ut</td></tr>
           <tr><td>Tab / Shift+Tab</td><td>Nästa / föregående larm eller mål</td></tr>
           <tr><td>Enter</td><td>Öppna detalj för valt mål</td></tr>
@@ -374,12 +447,12 @@
           <tr><td>, / .</td><td>Uppspelning: ett steg bakåt / framåt</td></tr>
           <tr><td>[ / ]</td><td>Uppspelning: tio steg bakåt / framåt</td></tr>
           <tr><td>Home / End</td><td>Uppspelning: första / sista bilden</td></tr>
-          <tr><td>M</td><td>Uppspelning: hastighet 1× / 10× / 60×</td></tr>
+          <tr><td>M (under uppspelning)</td><td>Uppspelning: hastighet 1× / 10× / 60×</td></tr>
           <tr><td>K</td><td>Lager: sannolikhetskarta för störkällans position</td></tr>
           <tr><td>Shift+K</td><td>Räkna om lokalisering och sannolikhetskarta nu</td></tr>
           <tr><td>P</td><td>Lager: spoofing (falsk position, rosa ringar)</td></tr>
           <tr><td>I</td><td>Hämta en ny ADS-B-snapshot nu</td></tr>
-          <tr><td>T</td><td>Visa / dölj trend (hex-historik)</td></tr>
+          <tr><td>T</td><td>LÄGESSTATISTIK: störning per område över tid (6/24/72 h)</td></tr>
           <tr><td>E</td><td>Exportera GeoJSON</td></tr>
           <tr><td>Shift+E</td><td>Exportera KML</td></tr>
           <tr><td>B</td><td>Visa / dölj REGLAGE – flyttbar knappanel med alla funktioner (även knappen REGLAGE i topplisten)</td></tr>
@@ -414,11 +487,11 @@
           <p><span class="k">Uppspelning.</span> Y växlar till historikläge: kartan visar då lagrade hämtningar ur den lokala SQLite-databasen i stället för live. Spola med tidslinjen eller tangenterna, pausa med mellanslag och välj 1×, 10× eller 60× realtid. Larmlistan, spoofing, hexar och sannolikhetskartan följer den valda tidpunkten. Y igen återgår till live.</p>
           <p><span class="k">Konfidens.</span> Varje händelse får en siffra 0–1 som väger urval, metodöverensstämmelse, NOTAM, EW-klass och persistens. Det är en indikation, inte ett facit.</p>
           <p><span class="k">Tysta perioder.</span> Systemet flaggar när inga röda eller gula H3-buckor synts på 24 eller 48 timmar. Ett avbrott i störningen är i sig en signal.</p>
-          <p><span class="k">NOTAM.</span> Ingen officiell live-API är inkopplad. Operatören kan importera NOTAM-filer; korrelation i tid och rum är ett stödjande sammanträffande, inte ett bevis.</p>
+          <p><span class="k">NOTAM.</span> NOTAM för FIR:erna runt Östersjön hämtas högst en gång per halvtimme från FAA:s öppna NOTAM-sökning; bara de som gäller GNSS visas som tips. Korrelation i tid och rum är ett stödjande sammanträffande, inte ett bevis.</p>
           <p><span class="k">Export.</span> E sparar den aktuella lägesbilden som GeoJSON; Shift+E som KML, till exempel för QGIS.</p>
-          <p><span class="k">Dagsrapport.</span> Efter midnatt (UTC) skrivs gårdagens rapport till <code>data/reports/</code>: GeoJSON, CSV, en kort svensk sammanfattning och en färdig Bluesky-text på högst 300 tecken. Inget postas automatiskt.</p>
+          <p><span class="k">Dagsrapport.</span> Efter 21:00 UTC skrivs dygnets rapport till <code>data/reports/</code>: GeoJSON, CSV, PDF, en kort svensk sammanfattning med störda celler per område och en färdig Bluesky-text på högst 300 tecken. Inget postas automatiskt.</p>
           <p><span class="k">Notiser.</span> På Windows visas en notis när ett P1-larm inträffar inom vald radie (standard 100 km) runt pejlplatsen, även när panelen är stängd. Ställs in under <code>notifications</code> i config.yaml.</p>
-          <p><span class="k">AIS västkusten.</span> Med en gratis nyckel från aisstream.io hämtas fartyg i Skagerrak, Kattegatt och längs västkusten. Utan nyckel är källan avstängd.</p>
+          <p><span class="k">AIS västkusten.</span> Med en nyckel från aisstream.io (fungerar till 31 dec 2026) hämtas fartyg i Skagerrak, Kattegatt och längs västkusten. Därefter: egen AIS-mottagare (SENSORER) och/eller AISHub.</p>
           <p><span class="k">Reglage.</span> Knappanelen REGLAGE anropar exakt samma funktioner som tangenterna, så lagerknappar, vyknappar och uppspelningsknappar visar alltid samma läge oavsett om du klickar eller trycker. Dra i panelens rubrik för att flytta den; den stannar inom fönstret.</p>
           <p class="note">Ingen officiell Försvarsmaktssymbolik. Civil lokal övervakning på den egna datorn.</p>
         </div>
@@ -430,7 +503,162 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="/static/terms.js"></script>
   <script src="/static/acicons.js"></script>
-  <script src="/static/app.js"></script>
-  <script src="/static/alt-view.js"></script>
+  
+  <div id="sn-dlg" class="home-dlg hidden" role="dialog" aria-modal="true" aria-labelledby="sn-dlg-title" aria-hidden="true">
+    <form class="home-card set-card" id="sn-form" autocomplete="off" novalidate>
+      <div class="home-head">
+        <h1 id="sn-dlg-title">SENSORER</h1>
+        <button type="button" class="help-close" id="sn-close" aria-label="Stäng" title="Stäng (Esc)">✕</button>
+      </div>
+      <div class="set-body">
+        <h2 id="sn-head"><span data-t="sensors">SENSORER</span> <em>(egna mottagare – så många du vill, valfritt; appen fungerar utan)</em></h2>
+        <div class="sn-list" id="sn-list"></div>
+        <div class="set-btns sn-add-row"><button type="button" id="sn-add" class="primary" title="Lägg till en sensor till (Alt+N)"><span data-t="LÄGG TILL {sensor}">LÄGG TILL SENSOR</span> <kbd>Alt+N</kbd></button></div>
+        <template id="sn-row-tpl">
+          <section class="set-src set-rx sn-row" data-sid="">
+            <div class="set-title"><b class="sn-no">SENSOR 1</b> <em class="sn-kindlbl"></em><span class="set-state" data-rxstate>AV</span></div>
+            <label class="home-row"><span>NAMN</span><input type="text" data-rx="name" maxlength="40" spellcheck="false" placeholder="t.ex. Taket ADS-B" /></label>
+            <label class="home-row"><span>TYP</span><select data-rx="kind">
+              <option value="av">AV</option>
+              <optgroup label="ADS-B (readsb / dump1090)"><option value="beast">ADS-B BEAST (port 30005)</option><option value="sbs">ADS-B SBS / BaseStation (port 30003)</option><option value="json">ADS-B JSON aircraft.json</option></optgroup>
+              <optgroup label="AIS (AIS-catcher / rtl-ais / valfri källa)"><option value="nmea-tcp">AIS NMEA TCP (anslut till server)</option><option value="nmea-udp">AIS NMEA UDP (lyssna)</option><option value="ais-http">AIS JSON/HTTP (AIS-catcher eller valfri URL)</option><option value="ais-ws">AIS WebSocket (JSON eller NMEA)</option></optgroup>
+              <optgroup label="GNSS (egen mottagare)"><option value="gnss">GNSS u-blox NMEA/UBX (serie/USB eller TCP)</option></optgroup>
+            </select></label>
+            <label class="home-row rx-net"><span>VÄRD</span><input type="text" data-rx="host" spellcheck="false" placeholder="127.0.0.1" /></label>
+            <label class="home-row rx-net"><span>PORT</span><input type="text" data-rx="port" inputmode="numeric" placeholder="30005" /></label>
+            <label class="home-row rx-gnss hidden"><span>SERIEPORT</span><input type="text" data-rx="device" spellcheck="false" placeholder="COM3 eller /dev/ttyACM0 – tomt = TCP värd/port" /></label>
+            <label class="home-row rx-gnss hidden"><span>BAUD</span><input type="text" data-rx="baud" inputmode="numeric" placeholder="115200" /></label>
+            <div class="rx-gnss-now hidden"></div>
+            <label class="home-row rx-url"><span>ADRESS</span><input type="text" data-rx="url" spellcheck="false" placeholder="http://127.0.0.1:8080/data/aircraft.json" /></label>
+            <label class="home-row rx-on"><span data-t="sensorPlace">SENSORPLATS</span><select data-rx="position">
+              <option value="hem" selected>SAMMA SOM PEJLPLATS (följer pejlplatsen)</option><option value="egen">EGEN SENSORPLATS</option>
+            </select></label>
+            <div class="rx-pos-now"></div>
+            <label class="home-row rx-own"><span>PLATSNAMN</span><input type="text" data-rx="place_name" maxlength="40" spellcheck="false" placeholder="t.ex. Taket" /></label>
+            <label class="home-row rx-own"><span>LATITUD</span><input type="text" data-rx="lat" inputmode="decimal" placeholder="57.70000" /></label>
+            <label class="home-row rx-own"><span>LONGITUD</span><input type="text" data-rx="lon" inputmode="decimal" placeholder="12.40000" /></label>
+            <label class="home-row rx-on"><span>ANTENNHÖJD</span><input type="text" data-rx="alt_m" inputmode="decimal" placeholder="m ö.h. (valfritt)" /></label>
+            <div class="set-btns sn-btns"><button type="button" data-ract="center">KARTANS MITT</button><button type="button" data-ract="test">TESTA ANSLUTNING</button><button type="button" data-ract="remove" class="sn-remove">TA BORT</button></div>
+            <div class="set-btns sn-confirm hidden" role="group" aria-label="Bekräfta borttagning"><span class="sn-confirm-q">Ta bort sensorn?</span><button type="button" data-ract="remove-yes" class="sn-remove">JA, TA BORT</button><button type="button" data-ract="remove-no">AVBRYT</button></div>
+            <div class="set-res" role="status" aria-live="polite"></div>
+          </section>
+        </template>
+        <div class="home-err" id="sn-err" role="status" aria-live="polite"></div>
+      </div>
+      <div class="home-actions">
+        <button type="button" id="sn-cancel">STÄNG</button>
+        <button type="submit" id="set-save-rx" class="primary"><span data-t="SPARA {sensors}">SPARA SENSORER</span> <kbd>Enter</kbd></button>
+      </div>
+      <div class="home-path" id="sn-path"></div>
+    </form>
+  </div>
+  <div id="debug-dlg" class="home-dlg hidden" role="dialog" aria-modal="true" aria-labelledby="debug-title" aria-hidden="true">
+    <div class="home-card">
+      <div class="home-head"><h1 id="debug-title">DEBUG</h1>
+        <button type="button" class="dlg-x" data-close="debug" aria-label="Stäng" title="Stäng (Esc)">✕</button></div>
+      <pre class="debug-pre" id="debug-body">Hämtar …</pre>
+      <div class="home-actions">
+        <button type="button" id="debug-copy" class="primary">KOPIERA DEBUGINFO</button>
+        <button type="button" data-close="debug">STÄNG</button>
+      </div>
+    </div>
+  </div>
+  <div id="rep-dlg" class="home-dlg hidden" role="dialog" aria-modal="true" aria-labelledby="rep-title" aria-hidden="true">
+    <div class="home-card">
+      <div class="home-head"><h1 id="rep-title">DYGNSRAPPORT</h1>
+        <button type="button" class="dlg-x" data-close="report" aria-label="Stäng" title="Stäng (Esc)">✕</button></div>
+      <div class="set-note" id="rep-legend">Färgskala som LARM på C2: <span class="rep-row P1">P1 allvarlig</span> · <span class="rep-row P2">P2 tydlig</span> · <span class="rep-row P3">P3 enstaka</span> · <span class="rep-row ok">ingen störning</span>. P1 = röd cell eller P1-spoof, P2 = gul cell eller spoofing, P3 = enstaka låg NIC.</div>
+      <div id="rep-archive" class="hidden"></div>
+      <pre class="debug-pre" id="rep-body" tabindex="0">Ingen rapport.</pre>
+      <div class="home-actions">
+        <button type="button" id="rep-copy" class="primary">KOPIERA</button>
+        <button type="button" id="rep-txt">EXPORTERA TXT</button>
+        <button type="button" id="rep-pdf">EXPORTERA PDF</button>
+        <button type="button" data-close="report">STÄNG</button>
+      </div>
+    </div>
+  </div>
+  <div id="wiz-dlg" class="home-dlg hidden" role="dialog" aria-modal="true" aria-labelledby="wiz-title" aria-hidden="true">
+    <div class="home-card wiz-card">
+      <div class="home-head"><h1 id="wiz-title">FÖRSTA START – NYCKLAR OCH KÄLLOR</h1>
+        <button type="button" class="dlg-x" data-close="wizard" aria-label="Stäng" title="Stäng (Esc)">✕</button></div>
+      <div id="wiz-body"></div>
+      <div class="home-actions">
+        <button type="button" id="wiz-skip">HOPPA ÖVER</button>
+        <button type="button" data-close="wizard">STÄNG</button>
+      </div>
+    </div>
+  </div>
+  <div id="atc-box" class="follow-card hidden atc-box" role="dialog" aria-label="ATC-sektor">
+    <button type="button" class="dlg-x" id="atc-box-close" aria-label="Stäng" title="Stäng (Esc)">✕</button>
+    <div id="atc-box-body"></div>
+  </div>
+  <div id="radio-win" class="radio-win hidden" role="dialog" tabindex="-1" aria-labelledby="radio-win-title" aria-hidden="true">
+    <div class="radio-win-head" id="radio-win-head">
+      <span id="radio-win-title">FLYGRADIO · MOTTAGARE</span>
+      <button type="button" class="dlg-x" id="radio-win-close" aria-label="Stäng" title="Stäng och stoppa (Esc)">✕</button>
+    </div>
+    <div class="radio-win-body">
+      <div class="rw-row"><span class="rw-k">STATION</span><span class="rw-v" id="radio-name">–</span></div>
+      <div class="rw-row"><span class="rw-k">ICAO</span><span class="rw-v" id="radio-icao">–</span></div>
+      <div class="rw-freq"><span id="radio-freq">–––.–––</span><em>MHz</em></div>
+      <div class="rw-row"><span class="rw-k">LÄGE</span><span class="rw-v rw-state" id="radio-state" role="status" aria-live="polite">AV</span></div>
+      <div class="rw-row"><span class="rw-k">SIGNAL</span><div class="rw-led" id="radio-signal" aria-label="Strömmens kvalitet"></div></div>
+      <div class="rw-row"><span class="rw-k">NIVÅ</span><div class="rw-led" id="radio-level" aria-label="Ljudnivå"></div><span class="rw-db" id="radio-db">–</span></div>
+      <div class="rw-row"><span class="rw-k">VOLYM</span><input type="range" id="radio-volume" min="0" max="100" value="70" aria-label="Volym" /></div>
+      <div class="rw-btns">
+        <button type="button" id="radio-play">LYSSNA <kbd>L</kbd></button>
+        <button type="button" id="radio-stop">STOPPA <kbd>S</kbd></button>
+        <a id="radio-src" href="https://flygradiolive.se/" target="_blank" rel="noopener">källa: flygradio live ↗</a>
+      </div>
+    </div>
+  </div>
+  <div id="rad-box" class="follow-card hidden atc-box rad-box" role="dialog" aria-label="Flygplats med radio">
+    <button type="button" class="dlg-x" id="rad-box-close" aria-label="Stäng" title="Stäng (Esc)">✕</button>
+    <div id="rad-box-body"></div>
+    <!-- Plats för en framtida inbyggd spelare (väntar på beslut); tom och dold tills dess. -->
+    <div id="rad-player" class="rad-player hidden" aria-live="polite"></div>
+  </div>
+
+  <div id="osint-dlg" class="home-dlg hidden" role="dialog" aria-modal="true" aria-labelledby="osint-title" aria-hidden="true">
+    <div class="home-card">
+      <div class="home-head"><h1 id="osint-title">OSINT — TIPS, INTE FAKTUM</h1>
+        <button type="button" class="dlg-x" data-close="osint" aria-label="Stäng" title="Stäng (Esc)">✕</button></div>
+      <p class="set-note">Alla poster är tips med källänk. De korreleras i tid och yta med LARM, men bevisar inte en störsändare.</p>
+      <div id="osint-body" class="osint-list">Hämtar …</div>
+      <div class="home-actions">
+        <button type="button" data-close="osint">STÄNG</button>
+      </div>
+    </div>
+  </div>
+  <div id="cases-dlg" class="home-dlg hidden" role="dialog" aria-modal="true" aria-labelledby="cases-title" aria-hidden="true">
+    <div class="home-card">
+      <div class="home-head"><h1 id="cases-title">HÄNDELSEARKIV</h1>
+        <button type="button" class="dlg-x" data-close="cases" aria-label="Stäng" title="Stäng (Esc)">✕</button></div>
+      <p class="set-note">Varje störning som ett fall: start, slut, berörda luftfartyg och fartyg. Exporteras som text.</p>
+      <div id="cases-body" class="osint-list">Hämtar …</div>
+      <pre class="debug-pre hidden" id="cases-detail" tabindex="0"></pre>
+      <div class="home-actions">
+        <button type="button" id="cases-export">EXPORTERA TXT</button>
+        <button type="button" data-close="cases">STÄNG</button>
+      </div>
+    </div>
+  </div>
+  <div id="qual-dlg" class="home-dlg hidden" role="dialog" aria-modal="true" aria-labelledby="qual-title" aria-hidden="true">
+    <div class="home-card">
+      <div class="home-head"><h1 id="qual-title">LOKALISERING</h1>
+        <button type="button" class="dlg-x" data-close="quality" aria-label="Stäng" title="Stäng (Esc)">✕</button></div>
+      <div id="qual-warn" class="set-note"></div>
+      <div id="qual-body" class="osint-list">Hämtar …</div>
+      <div class="home-actions">
+        <button type="button" data-close="quality">STÄNG</button>
+      </div>
+    </div>
+  </div>
+  <div id="geo-quality" class="geo-quality hidden" role="status"></div>
+
+<script src="/static/app.js"></script>
+<script src="/static/ui40.js"></script>
+<script src="/static/alt-view.js"></script>
 </body>
 </html>

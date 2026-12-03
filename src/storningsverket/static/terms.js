@@ -6,6 +6,9 @@ window.STV_TERMS = {
   place: "PEJLPLATS", placeLc: "pejlplats", placeDef: "pejlplatsen",
   sensor: "SENSOR", sensorLc: "sensor", sensors: "SENSORER", sensorsLc: "sensorer",
   sensorPlace: "SENSORPLATS", sensorPlaceLc: "sensorplats",
+  closeAllCards: "STÄNG MÅLRUTOR",
+  statsPanel: "LÄGESSTATISTIK",
+  mapViews: "KARTLÄGE", // rubrik över C2 / RUTNÄT / DELAD i topplisten
 };
 (function applyTerms() {
   const T = window.STV_TERMS;

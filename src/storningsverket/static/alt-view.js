@@ -55,12 +55,13 @@
     if (!snLayer) return;
     const stv = window.STV;
     const seen = new Set();
-    for (const x of list || []) {
+    const on = (list || []).filter((x) => x.enabled !== false);
+    const lbl = stv && stv.sensorLabels ? stv.sensorLabels(on) : {};
+    for (const x of on) {
       const k = String(x.id);
       seen.add(k);
-      const T = window.STV_TERMS || { sensor: "SENSOR" };
-      const label = x.follows_home ? (x.family === "ais" ? "AIS-" : "ADS-B-") + T.sensor : (x.name || (x.family === "ais" ? "AIS-" : "ADS-B-") + T.sensor);
-      const icon = L.divIcon({ className: "sensor-icon", iconSize: [22, 22], iconAnchor: [11, 13], html: SENSOR_SVG + `<span class="sn-lbl">${esc(label)}</span>` });
+      const label = lbl[x.id] != null ? lbl[x.id] : x.name;
+      const icon = L.divIcon({ className: "sensor-icon", iconSize: [22, 22], iconAnchor: [11, 13], html: SENSOR_SVG + (label ? `<span class="sn-lbl">${esc(label)}</span>` : "") });
       const html = stv && stv.hoverHtml ? `<div class="hover-card alt">${stv.hoverHtml({ kind: "sn" }, x)}</div>` : esc(label);
       if (snMarkers[k]) snMarkers[k].setLatLng([x.lat, x.lon]).setIcon(icon).setTooltipContent(html).setPopupContent(html);
       else snMarkers[k] = L.marker([x.lat, x.lon], { icon, zIndexOffset: 2000 }).bindTooltip(html, { className: "stv-tip", direction: "auto", offset: [12, 0] }).bindPopup(html, { className: "stv-popup" }).addTo(snLayer);

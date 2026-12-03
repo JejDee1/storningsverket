@@ -39,11 +39,74 @@
     const el = typeof id === "string" ? document.getElementById(id) : id;
     if (!el) return;
     const next = text == null ? "" : String(text);
+    if (el.parentElement && el.parentElement.id === "status-bar" && el.id !== "st-hint") return setStatusCell(el, next);
     if (el.textContent !== next) el.textContent = next;
   }
+  /* Bottenlisten: "ETIKETT värde" -> etikettrad + värderad. Långa värden kortas vid hela ord
+     (aldrig mitt i ett ord); hela texten finns i title och i DEBUG. */
+  const SB_LABEL2 = { "st-owner": 1 };
+  function shortStatus(id, value) {
+    if (id === "st-feed") {
+      const parts = value.split("+");
+      const own = parts.slice(1).join("+");
+      const n = own ? (own.split(":")[1] || own).split("/").filter(Boolean).length : 0;
+      return parts[0] + (n ? " +" + n + " EGNA" : "");
+    }
+    if (id === "st-heat") return value.split("·")[0].replace(/KM²/g, "km²").trim();
+    if (id === "st-alert") return value.replace(/\s+P1/, " · P1");
+    if (id === "st-layers") {
+      const w = value.split(/\s+/).filter(Boolean);
+      return w.length > 3 ? w.slice(0, 3).join(" ") + " +" + (w.length - 3) : value;
+    }
+    const max = 18;
+    if (value.length <= max) return value;
+    const w = value.split(/\s+/);
+    let out = "";
+    for (const x of w) { if ((out + " " + x).trim().length > max - 2) break; out = (out + " " + x).trim(); }
+    return (out || w[0]) + " …";
+  }
+  const statusFull = {};
+  function setStatusCell(el, text) {
+    if (el.dataset.raw === text) return;
+    el.dataset.raw = text;
+    statusFull[el.id] = text;
+    if (!el.dataset.baseTitle) el.dataset.baseTitle = el.getAttribute("title") || "";
+    if (!text) { el.textContent = ""; el.classList.remove("sb-cell"); return; }
+    const words = text.split(/\s+/);
+    const nl = SB_LABEL2[el.id] || 1;
+    const label = words.slice(0, nl).join(" ");
+    const value = words.slice(nl).join(" ") || "–";
+    const short = shortStatus(el.id, value);
+    el.classList.add("sb-cell");
+    el.innerHTML = "";
+    const l = document.createElement("span"); l.className = "sb-l"; l.textContent = label;
+    const v = document.createElement("span"); v.className = "sb-v"; v.textContent = short;
+    el.append(l, v);
+    el.title = (el.dataset.baseTitle ? el.dataset.baseTitle + "\n" : "") + text;
+    fitStatusSoon();
+  }
+  // Lowest priority first: hidden one by one while the bar does not fit.
+  const SB_DROP = ["st-hint", "st-layers", "st-ring", "st-owner", "st-xs", "st-upd", "st-vs", "st-view", "st-deg"];
+  let sbRaf = 0;
+  function fitStatusSoon() { if (!sbRaf) sbRaf = requestAnimationFrame(() => { sbRaf = 0; fitStatus(); }); }
+  function fitStatus() {
+    const bar = document.getElementById("status-bar");
+    if (!bar) return;
+    SB_DROP.forEach((id) => { const e = document.getElementById(id); if (e) e.classList.remove("sb-hidden"); });
+    for (const id of SB_DROP) {
+      if (bar.scrollWidth <= bar.clientWidth + 1) break;
+      const e = document.getElementById(id);
+      if (e) e.classList.add("sb-hidden");
+    }
+  }
+  window.addEventListener("resize", fitStatusSoon);
   function setClass(id, cls) {
     const el = typeof id === "string" ? document.getElementById(id) : id;
-    if (el && el.className !== cls) el.className = cls;
+    if (!el) return;
+    // keep the status-bar layout classes (sb-cell, sb-hidden, st-click, pb)
+    const keep = [...el.classList].filter((c) => c.startsWith("sb-") || c === "st-click" || c === "pb");
+    const next = [cls || ""].concat(keep).join(" ").trim();
+    if (el.className !== next) el.className = next;
   }
 
   const darkStyle = {
@@ -180,7 +243,7 @@
     document.getElementById("sweep").style.display = state.layers.grid ? "block" : "none";
     document.querySelector(".crosshair").style.display = state.layers.grid ? "block" : "none";
     const on = Object.entries(state.layers).filter(([, v]) => v).map(([k]) => k.toUpperCase());
-    document.getElementById("st-layers").textContent = "LAGER " + on.join(" ");
+    setText("st-layers", "LAGER " + on.join(" "));
   }
 
   /* ---- Aircraft silhouettes per type class (vector shapes in acicons.js).
@@ -245,11 +308,22 @@
     g.stroke(new Path2D(sensorSvgPath()));
     if (!map.hasImage("sensor")) map.addImage("sensor", { width: c.width, height: c.height, data: g.getImageData(0, 0, c.width, c.height).data }, { pixelRatio: dpr });
   }
+  // All sensors (also AV) for the map menu; markers for those that are on. Sensors at the same
+  // place share one label ("Taket · Masten").
+  function sensorLabels(list) {
+    const groups = {};
+    for (const x of list) { const k = `${Number(x.lat).toFixed(4)},${Number(x.lon).toFixed(4)}`; (groups[k] = groups[k] || []).push(x); }
+    const lbl = {};
+    for (const g of Object.values(groups)) g.forEach((x, i) => { lbl[x.id] = i === 0 ? g.map((y) => y.name || sensorTitle(y)).join(" · ") : ""; });
+    return lbl;
+  }
   function setSensors(list) {
-    state.sensors = list;
-    const fc = { type: "FeatureCollection", features: list.map((x) => ({
+    state.sensorList = list || [];
+    state.sensors = state.sensorList.filter((x) => x.enabled !== false);
+    const lbl = sensorLabels(state.sensors);
+    const fc = { type: "FeatureCollection", features: state.sensors.map((x) => ({
       type: "Feature",
-      properties: { id: x.id, label: x.follows_home ? sensorTitle(x) : (x.name || sensorTitle(x)) },
+      properties: { id: x.id, label: lbl[x.id] },
       geometry: { type: "Point", coordinates: [x.lon, x.lat] },
     })) };
     if (map.getSource("sensors")) map.getSource("sensors").setData(fc);
@@ -424,8 +498,14 @@
   }
 
   function paintClock(now) {
-    setText("clock-utc", utcFmt.format(now));
-    setText("clock-loc", locFmt.format(now));
+    const pb = state.playback;
+    const t = (pb && pb.active && pb.clock) ? new Date(pb.clock) : now;
+    const box = document.getElementById("clock-box");
+    if (box) box.classList.toggle("playback", !!(pb && pb.active));
+    const tag = document.getElementById("clock-pb-tag");
+    if (tag) tag.classList.toggle("hidden", !(pb && pb.active));
+    setText("clock-utc", utcFmt.format(t));
+    setText("clock-loc", locFmt.format(t));
   }
 
   function paintCursor() {
@@ -729,14 +809,66 @@
     document.getElementById("trend-panel").classList.toggle("hidden", !state.trend);
     if (state.trend) loadTrends();
   }
+  const LAGE_COLORS = ["#3dffc8", "#f5a623", "#ff4d6d", "#6aa9ff", "#c084fc", "#9aa59f", "#7ee081", "#ffd166", "#ef8fb4", "#4dd0e1", "#b39ddb", "#ffab76", "#a5d6a7", "#90a4ae", "#e6ee9c"];
+  state.lageSeries = state.lageSeries || "g1";
+  state.lageWeek = state.lageWeek !== false;
+  state.lageHours = state.lageHours || 24;
+  function renderLagePicks() {
+    const box = document.getElementById("trend-series");
+    if (!box) return;
+    const picks = [["g1", "G1 NIC-ANDEL"], ["g2", "G2 STÖRNINGSOMRÅDEN"], ["g3", "G3 MILITÄRT FLYG"]];
+    let html = picks.map(([id, lbl]) => '<button type="button" class="lage-pick' + (state.lageSeries === id ? " active" : "") + '" data-lage="' + id + '" aria-pressed="' + (state.lageSeries === id) + '">' + lbl + "</button>").join("");
+    html += '<button type="button" class="lage-pick' + (state.lageWeek ? " active" : "") + '" data-lage="g5" aria-pressed="' + state.lageWeek + '">G5 FÖRRA VECKAN</button>';
+    [6, 24, 72].forEach((h) => { html += '<button type="button" class="lage-pick lage-h' + (state.lageHours === h ? " active" : "") + '" data-lage-h="' + h + '" aria-pressed="' + (state.lageHours === h) + '">' + h + " H</button>"; });
+    box.innerHTML = html;
+    box.querySelectorAll("[data-lage]").forEach((btn) => btn.addEventListener("click", () => {
+      const id = btn.getAttribute("data-lage");
+      if (id === "g5") state.lageWeek = !state.lageWeek; else state.lageSeries = id;
+      renderLagePicks(); drawTrends();
+    }));
+    box.querySelectorAll("[data-lage-h]").forEach((btn) => btn.addEventListener("click", () => {
+      state.lageHours = Number(btn.getAttribute("data-lage-h")); renderLagePicks(); loadTrends();
+    }));
+  }
   async function loadTrends() {
+    renderLagePicks();
     try {
-      const data = await (await fetch("/api/trends?hours=24")).json();
+      const data = await (await fetch("/api/lage-stats?hours=" + state.lageHours)).json();
       state.trendData = data;
       drawTrends();
     } catch (err) {
-      setText("trend-legend", "Kunde inte hämta trend: " + err);
+      setText("trend-legend", "Kunde inte hämta lägesstatistik: " + err);
     }
+  }
+  function lageLines(data) {
+    const id = state.lageSeries;
+    const lines = [];
+    if (id === "g1") {
+      const rows = data.g1_nic_share || [];
+      (data.regions || []).forEach((reg, i) => {
+        const pts = rows.map((r) => { const c = (r.regions || {})[reg] || {}; return (c.share == null || !c.n) ? null : 100 * c.share; });
+        if (pts.some((v) => v != null)) lines.push({ label: reg, color: LAGE_COLORS[i % LAGE_COLORS.length], pts });
+        if (state.lageWeek && data.has_week_ago) {
+          const w = rows.map((r) => { const v = (r.week_ago || {})[reg]; return v == null ? null : 100 * v; });
+          if (w.some((v) => v != null)) lines.push({ label: reg + " (förra veckan)", color: LAGE_COLORS[i % LAGE_COLORS.length], pts: w, dashed: true });
+        }
+      });
+      return { lines, unit: "% NIC < 7", minMax: 10 };
+    }
+    if (id === "g2") {
+      const rows = data.g2_disturbance_areas || [];
+      lines.push({ label: "Yta röd+gul (km²)", color: "#f5a623", pts: rows.map((r) => Number(r.area_km2) || 0) });
+      if (state.lageWeek && data.has_week_ago) lines.push({ label: "Förra veckan", color: "#f5a623", dashed: true, pts: rows.map((r) => r.week_ago_area_km2 == null ? null : Number(r.week_ago_area_km2)) });
+      return { lines, unit: "km²", minMax: 100, extra: rows.length ? ("Aktiva områden nu: " + (rows[rows.length - 1].n_areas || 0)) : "" };
+    }
+    const rows = data.g3_military || [];
+    const labels = data.military_labels || {};
+    Object.keys(labels).forEach((cat, i) => {
+      const pts = rows.map((r) => (r.categories || {})[cat] || 0);
+      lines.push({ label: labels[cat], color: LAGE_COLORS[i % LAGE_COLORS.length], pts });
+      if (state.lageWeek && data.has_week_ago) lines.push({ label: labels[cat] + " (förra veckan)", color: LAGE_COLORS[i % LAGE_COLORS.length], dashed: true, pts: rows.map((r) => (r.week_ago || {})[cat] || 0) });
+    });
+    return { lines, unit: "antal luftfartyg", minMax: 4 };
   }
   function drawTrends() {
     const data = state.trendData;
@@ -745,31 +877,67 @@
     const ctx = canvas.getContext("2d");
     const w = canvas.width, h = canvas.height;
     ctx.clearRect(0, 0, w, h);
-    const series = data.hex_series || [];
-    setText("trend-meta", "Hex-historik " + data.hours + " h, " + series.length + " buckor. T stänger.");
-    if (series.length < 2) {
-      setText("trend-legend", "För få buckor i fönstret. Kör ingest över tid for att fylla serien.");
-      return;
-    }
-    const ys = series.map((s) => Number(s.pct_bad) || 0);
-    const maxY = Math.max(10, ...ys);
-    ctx.strokeStyle = "#3a4a40";
+    const ts = (data.g1_nic_share || []).map((r) => r.ts);
+    const spec = lageLines(data);
+    const label = { g1: "G1 Andel NIC < 7 per område", g2: "G2 Störningsområden och yta", g3: "G3 Militärt flyg per kategori" }[state.lageSeries];
+    setText("trend-meta", label + " · " + data.hours + " h · " + data.bucket_minutes + " min-buckor · tid i UTC · T stänger");
+    const L = 44, R = 10, T = 10, B = 26;
+    const allV = [];
+    spec.lines.forEach((ln) => ln.pts.forEach((v) => { if (v != null) allV.push(v); }));
+    const maxY = Math.max(spec.minMax, ...allV) * 1.1;
+    ctx.font = "10px 'JetBrains Mono', monospace";
+    ctx.fillStyle = "#7f8f86";
+    ctx.strokeStyle = "#22302a";
     ctx.lineWidth = 1;
-    [2, 10].forEach((th) => {
-      const y = h - 16 - ((th / maxY) * (h - 32));
-      ctx.beginPath(); ctx.moveTo(24, y); ctx.lineTo(w - 8, y); ctx.stroke();
+    for (let k = 0; k <= 4; k++) {
+      const v = (maxY * k) / 4;
+      const y = h - B - (v / maxY) * (h - T - B);
+      ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(w - R, y); ctx.stroke();
+      ctx.fillText(v >= 100 ? v.toFixed(0) : v.toFixed(1), 2, y + 3);
+    }
+    const n = ts.length;
+    const xAt = (i) => L + (n > 1 ? (i / (n - 1)) : 0) * (w - L - R);
+    // time axis: tick each full hour, label every few hours
+    const step = data.hours <= 6 ? 1 : (data.hours <= 24 ? 3 : 12);
+    ts.forEach((t, i) => {
+      if (!t || t.slice(14, 16) !== "00") return;
+      const hr = Number(t.slice(11, 13));
+      const x = xAt(i);
+      ctx.strokeStyle = "#1a2520";
+      ctx.beginPath(); ctx.moveTo(x, T); ctx.lineTo(x, h - B); ctx.stroke();
+      if (hr % step === 0) {
+        ctx.fillStyle = "#7f8f86";
+        ctx.fillText((hr === 0 ? t.slice(5, 10) + " " : "") + t.slice(11, 16), x - 14, h - 8);
+      }
     });
-    ctx.strokeStyle = "#f5a623";
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ys.forEach((v, i) => {
-      const x = 24 + (i / (ys.length - 1)) * (w - 36);
-      const y = h - 16 - ((v / maxY) * (h - 32));
-      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    ctx.strokeStyle = "#3a4a40";
+    ctx.beginPath(); ctx.moveTo(L, h - B); ctx.lineTo(w - R, h - B); ctx.stroke();
+    let any = false;
+    spec.lines.forEach((ln) => {
+      ctx.strokeStyle = ln.color;
+      ctx.globalAlpha = ln.dashed ? 0.55 : 1;
+      ctx.setLineDash(ln.dashed ? [4, 4] : []);
+      ctx.lineWidth = ln.dashed ? 1 : 1.6;
+      ctx.beginPath();
+      let pen = false;
+      ln.pts.forEach((v, i) => {
+        if (v == null) { pen = false; return; }
+        const x = xAt(i), y = h - B - (v / maxY) * (h - T - B);
+        if (!pen) { ctx.moveTo(x, y); pen = true; } else ctx.lineTo(x, y);
+        any = true;
+      });
+      ctx.stroke();
     });
-    ctx.stroke();
-    const last = series[series.length - 1];
-    setText("trend-legend", "Senaste pct_bad " + Number(last.pct_bad).toFixed(1) + " %; röda hex " + (last.n_red || 0) + ", gula " + (last.n_yellow || 0));
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
+    const leg = document.getElementById("trend-legend");
+    if (leg) {
+      const items = spec.lines.filter((l) => !l.dashed).map((l) => '<span class="lage-key"><i style="background:' + l.color + '"></i>' + escapeHtml(l.label) + "</span>").join(" ");
+      let note = any ? "" : "Ingen data i fönstret ännu — serien fylls när insamlingen har kört en stund.";
+      if (state.lageWeek && !data.has_week_ago) note += (note ? " " : "") + (data.week_note || "");
+      else if (state.lageWeek) note += (note ? " " : "") + "Streckat = samma tid förra veckan (G5).";
+      leg.innerHTML = '<div class="lage-keys">' + items + "</div>" + (spec.extra ? "<div>" + escapeHtml(spec.extra) + "</div>" : "") + '<div class="note">' + escapeHtml(spec.unit + ". " + note) + "</div>";
+    }
   }
 
   function helpFocusables() {
@@ -846,13 +1014,24 @@
     return v == null || v === "" ? "" : `<span>${k}</span><span>${escapeHtml(String(v))}</span>`;
   }
   function sensorTitle(r) { return (r.family === "ais" ? "AIS-" : "ADS-B-") + TERMS.sensor; }
+  // "egen:beast@s1+egen:sbs@s2+adsb.fi" -> "SENSOR Taket (BEAST) + SENSOR Masten (SBS) + adsb.fi"
+  function fmtSource(src) {
+    if (!src) return null;
+    const all = state.sensorList || state.sensors || [];
+    return String(src).split("+").map((p) => {
+      const m = /^egen:([a-z-]+)@(.+)$/.exec(p);
+      if (!m) return p;
+      const x = all.find((y) => String(y.id) === m[2]);
+      return `${TERMS.sensor} ${x ? x.name : m[2]} (${m[1].toUpperCase()})`;
+    }).join(" + ");
+  }
   function hoverHtml(h, r) {
     if (h.kind === "sn") {
       const st = r.receiving ? `TAR EMOT · ${r.targets} MÅL` : r.connected ? "ANSLUTEN, VÄNTAR PÅ DATA" : r.error ? "FEL: " + r.error : "ANSLUTER …";
-      const plats = r.follows_home ? `samma som ${TERMS.placeLc}` : (r.name || "egen");
-      return `<div class="hc-head"><span class="hc-tag sn">${TERMS.sensor}</span><span class="hc-title">${escapeHtml(r.follows_home ? sensorTitle(r) : (r.name || sensorTitle(r)))}</span></div>
-        <div class="hc-type">${escapeHtml(sensorTitle(r) + " · " + r.kind_label)}</div>
-        <div class="kv">${row("STATUS", st)}${row(TERMS.sensorPlace, plats)}${row("POSITION", `${fmtDeg(r.lat)} N ${fmtDeg(r.lon)} E`)}${row("ANTENNHÖJD", r.alt_m == null ? null : r.alt_m + " m")}${row("KÄLLA", r.target)}${row("MEDDELANDEN", r.messages)}</div>`;
+      const plats = r.follows_home ? `samma som ${TERMS.placeLc}` : (r.place_name || "egen");
+      return `<div class="hc-head"><span class="hc-tag sn">${TERMS.sensor} ${escapeHtml(String(r.index || ""))}</span><span class="hc-title">${escapeHtml(r.name || sensorTitle(r))}</span></div>
+        <div class="hc-type">${escapeHtml(r.kind_label)}</div>
+        <div class="kv">${row("STATUS", st)}${row(TERMS.sensorPlace, plats)}${row("POSITION", `${fmtDeg(r.lat)} N ${fmtDeg(r.lon)} E`)}${row("ANTENNHÖJD", r.alt_m == null ? null : r.alt_m + " m")}${row("KÄLLA", r.target)}${row("MEDDELANDEN", r.messages)}${row("FELAKTIGA", r.bad ? r.bad : null)}${row("MÅL", r.receiving ? r.targets : null)}</div>`;
     }
     if (h.kind === "ac") {
       const title = r.flight || r.reg || (r.icao || "").toUpperCase();
@@ -860,12 +1039,12 @@
       const integ = r.nic == null && r.nac_p == null ? null : `${r.nic ?? "—"} / ${r.nac_p ?? "—"}`;
       return `<div class="hc-head"><span class="hc-tag ${r.owner && r.owner !== "civ" ? "own-" + r.owner : ""}">${r.owner === "mil" ? "MIL" : r.owner === "gov" ? "STAT" : "FLYG"}</span><span class="hc-title">${escapeHtml(title)}</span>${r.degraded ? '<span class="hc-warn">GNSS-STÖRD</span>' : ""}</div>
         <div class="hc-type">${escapeHtml(r.type_label || "Okänd typ")}</div>
-        <div class="kv">${row("KATEGORI", r.owner_label)}${row("REG", r.reg)}${row("ANROP", r.flight)}${row("OPERATÖR", r.operator)}${row("ICAO", (r.icao || "").toUpperCase())}${row("HÖJD", alt)}${row("FART", fmtNum(r.gs) && fmtNum(r.gs) + " kt")}${row("KURS", fmtNum(r.track) && fmtNum(r.track).padStart(3, "0") + "°")}${row("SQUAWK", r.squawk)}${row("NIC/NACP", integ)}${row("KÄLLA", r.source)}</div>`;
+        <div class="kv">${row("KATEGORI", r.owner_label)}${row("REG", r.reg)}${row("ANROP", r.flight)}${row("OPERATÖR", r.operator)}${row("ICAO", (r.icao || "").toUpperCase())}${row("HÖJD", alt)}${row("FART", fmtNum(r.gs) && fmtNum(r.gs) + " kt")}${row("KURS", fmtNum(r.track) && fmtNum(r.track).padStart(3, "0") + "°")}${row("SQUAWK", r.squawk)}${row("NIC/NACP", integ)}${row("KÄLLA", fmtSource(r.source))}</div>`;
     }
     const title = r.name || r.mmsi;
     return `<div class="hc-head"><span class="hc-tag vs">FARTYG</span><span class="hc-title">${escapeHtml(String(title))}</span></div>
       <div class="hc-type">${escapeHtml(r.ship_type_label || "Okänd fartygstyp")}</div>
-      <div class="kv">${row("MMSI", r.mmsi)}${row("FLAGGA", r.flag)}${row("ANROP", r.callsign)}${row("IMO", r.imo)}${row("FART", fmtNum(r.sog, 1) && fmtNum(r.sog, 1) + " kn")}${row("KURS", fmtNum(r.cog) && fmtNum(r.cog).padStart(3, "0") + "°")}${row("DESTINATION", r.destination)}${row("KÄLLA", r.source)}</div>`;
+      <div class="kv">${row("MMSI", r.mmsi)}${row("FLAGGA", r.flag)}${row("ANROP", r.callsign)}${row("IMO", r.imo)}${row("FART", fmtNum(r.sog, 1) && fmtNum(r.sog, 1) + " kn")}${row("KURS", fmtNum(r.cog) && fmtNum(r.cog).padStart(3, "0") + "°")}${row("DESTINATION", r.destination)}${row("KÄLLA", fmtSource(r.source))}</div>`;
   }
   const hoverEl = document.getElementById("hover-card");
   let hoverLastHtml = "", hoverLastPos = "";
@@ -1033,7 +1212,8 @@
   const setDlg = document.getElementById("set-dlg");
   state.setDlg = false;
   const ORIGIN_TXT = { app: "SPARAD I APPEN", env: "FRÅN MILJÖVARIABEL", config: "FRÅN CONFIG.YAML", "": "SAKNAS" };
-  const RX_PORT = { beast: 30005, sbs: 30003, udp: 10110, tcp: 10110 };
+  const RX_PORT = { beast: 30005, sbs: 30003, "nmea-udp": 10110, "nmea-tcp": 10110, gnss: 2947 };
+  const KIND_LABEL = { av: "AV", beast: "ADS-B BEAST", sbs: "ADS-B SBS", json: "ADS-B JSON", "nmea-tcp": "AIS NMEA TCP", "nmea-udp": "AIS NMEA UDP", "ais-http": "AIS JSON/HTTP", "ais-ws": "AIS WebSocket", gnss: "GNSS u-blox" };
   function setSection(sel) { return setDlg ? setDlg.querySelector(sel) : null; }
   function paintSettings(info) {
     if (!setDlg || !info) return;
@@ -1050,24 +1230,61 @@
       const rm = setSection(`[data-src="${src}"] [data-kact="remove"]`);
       if (rm) rm.disabled = !(set && origin === "app");
     }
-    for (const fam of ["adsb", "ais"]) {
-      const cfg = (info.receivers || {})[fam] || {};
-      const sec = setSection(`[data-fam="${fam}"]`);
-      if (!sec) continue;
-      sec.querySelector('[data-rx="kind"]').value = cfg.kind || "av";
-      sec.querySelector('[data-rx="host"]').value = cfg.host || "127.0.0.1";
-      sec.querySelector('[data-rx="port"]').value = cfg.port || RX_PORT[cfg.kind] || "";
-      const u = sec.querySelector('[data-rx="url"]');
-      if (u) u.value = cfg.url || "";
-      sec.querySelector('[data-rx="position"]').value = cfg.position === "egen" ? "egen" : "hem";
-      const h = info.home || home();
-      sec.querySelector('[data-rx="name"]').value = cfg.position === "egen" ? (cfg.name || "") : "";
-      sec.querySelector('[data-rx="lat"]').value = cfg.position === "egen" ? fmtDeg(cfg.lat) : fmtDeg(h.lat);
-      sec.querySelector('[data-rx="lon"]').value = cfg.position === "egen" ? fmtDeg(cfg.lon) : fmtDeg(h.lon);
-      sec.querySelector('[data-rx="alt_m"]').value = cfg.alt_m == null ? "" : String(cfg.alt_m);
-      rxFields(sec);
+    paintSensorRows(info);
+    paintRx(info.sensor_summary ? { ...info.sensor_summary, sensors: info.sensors } : null);
+  }
+  /* SENSORER: one row per sensor, any number. Rows not yet saved have no data-sid. */
+  const snList = document.getElementById("sn-list");
+  const snTpl = document.getElementById("sn-row-tpl");
+  function snRows() { return snList ? [...snList.querySelectorAll(".sn-row")] : []; }
+  function addSensorRow(cfg, opts = {}) {
+    if (!snList || !snTpl) return null;
+    const sec = snTpl.content.firstElementChild.cloneNode(true);
+    const pos = sec.querySelector('[data-rx="position"]');
+    pos.options[0].textContent = `SAMMA SOM ${TERMS.place} (följer ${TERMS.placeDef})`;
+    pos.options[1].textContent = `EGEN ${TERMS.sensorPlace}`;
+    sec.querySelector(".sn-confirm-q").textContent = `Ta bort ${TERMS.sensorLc}n?`;
+    const c = cfg || {};
+    const h = (state.settingsInfo && state.settingsInfo.home) || home();
+    const own = c.position === "egen";
+    sec.dataset.sid = c.id || "";
+    const v = (k, val) => { const el = sec.querySelector(`[data-rx="${k}"]`); if (el) el.value = val; };
+    v("name", c.name || "");
+    v("kind", c.kind || "av");
+    v("host", c.host || "127.0.0.1");
+    v("port", c.port || RX_PORT[c.kind] || "");
+    v("url", c.url || "");
+    v("position", own ? "egen" : "hem");
+    v("place_name", own ? (c.place_name || "") : "");
+    v("lat", fmtDeg(own ? c.lat : h.lat));
+    v("lon", fmtDeg(own ? c.lon : h.lon));
+    v("alt_m", c.alt_m == null ? "" : String(c.alt_m));
+    v("device", c.device || "");
+    v("baud", c.baud ? String(c.baud) : "115200");
+    snList.appendChild(sec);
+    renumberRows();
+    rxFields(sec);
+    if (opts.focus) {
+      sec.scrollIntoView({ block: "nearest" });
+      const f = sec.querySelector(opts.focus === "kind" ? '[data-rx="kind"]' : '[data-rx="name"]');
+      if (f) f.focus({ preventScroll: true });
     }
-    paintRx(info.receiver_status);
+    return sec;
+  }
+  function renumberRows() {
+    snRows().forEach((sec, i) => {
+      const nm = sec.querySelector('[data-rx="name"]').value.trim();
+      sec.querySelector(".sn-no").textContent = `${TERMS.sensor} ${i + 1}` + (nm ? " · " + nm.toUpperCase() : "");
+      sec.setAttribute("aria-label", `${TERMS.sensor} ${i + 1}`);
+    });
+  }
+  function paintSensorRows(info) {
+    if (!snList) return;
+    snList.textContent = "";
+    const list = info.sensor_config || [];
+    for (const c of list) addSensorRow(c);
+    if (!list.length) addSensorRow(null); // always one row to start with (AV)
+    paintRowStates(info.sensors || []);
   }
   function rxFields(sec) {
     const kind = sec.querySelector('[data-rx="kind"]').value;
@@ -1079,45 +1296,72 @@
       const h = (state.settingsInfo && state.settingsInfo.home) || home();
       pn.textContent = kind === "av" ? "" : own ? `Egen ${TERMS.sensorPlaceLc} – referens för positionsavkodning och räckvidd.` : `Följer ${TERMS.placeDef}: ${(h.name || "").toUpperCase()} ${fmtDeg(h.lat)} N ${fmtDeg(h.lon)} E`;
     }
-    sec.querySelectorAll(".rx-net").forEach((el) => el.classList.toggle("hidden", kind === "av" || kind === "json"));
-    sec.querySelectorAll(".rx-url").forEach((el) => el.classList.toggle("hidden", kind !== "json"));
+    const useUrl = kind === "json" || kind === "ais-http" || kind === "ais-ws";
+    sec.querySelectorAll(".rx-net").forEach((el) => el.classList.toggle("hidden", kind === "av" || useUrl));
+    sec.querySelectorAll(".rx-url").forEach((el) => el.classList.toggle("hidden", !useUrl));
+    sec.querySelectorAll(".rx-gnss").forEach((el) => el.classList.toggle("hidden", kind !== "gnss"));
+    const url = sec.querySelector('[data-rx="url"]');
+    if (url) url.placeholder = kind === "ais-ws" ? "ws://127.0.0.1:8100/ais" : kind === "ais-http" ? "http://127.0.0.1:8100/api/ships.json" : "http://127.0.0.1:8080/data/aircraft.json";
     const port = sec.querySelector('[data-rx="port"]');
     if (port && RX_PORT[kind] && (!port.value || Object.values(RX_PORT).includes(Number(port.value)))) port.value = RX_PORT[kind];
+    const kl = sec.querySelector(".sn-kindlbl");
+    if (kl) kl.textContent = kind === "av" ? "" : KIND_LABEL[kind] || kind;
   }
   function rxText(s) {
     if (!s || !s.enabled) return "AV";
-    if (s.receiving) return `${s.label} · ${s.targets} MÅL`;
-    if (s.connected) return `${s.label} · ANSLUTEN, VÄNTAR`;
-    return `${s.label} · ${s.error ? "FEL" : "ANSLUTER"}`;
+    if (s.kind === "gnss" && s.gnss && s.receiving) return s.gnss.fix ? "FIX · C/N0 " + (s.gnss.mean_cno == null ? "–" : s.gnss.mean_cno) : "INGEN FIX";
+    if (s.receiving) return `LEVERERAR · ${s.targets} MÅL`;
+    if (s.connected) return "ANSLUTEN, VÄNTAR";
+    return s.error ? "FEL" : "ANSLUTER";
   }
-  function paintRx(rs) {
-    const a = rs && rs.adsb, v = rs && rs.ais;
-    const on = (a && a.enabled) || (v && v.enabled);
+  function rxState(s) { return !s || !s.enabled ? "" : s.receiving ? "ok" : s.connected ? "warn" : s.error ? "bad" : "warn"; }
+  function paintRowStates(list) {
+    const by = Object.fromEntries((list || []).map((x) => [x.id, x]));
+    for (const sec of snRows()) {
+      const s = by[sec.dataset.sid];
+      const el = sec.querySelector("[data-rxstate]");
+      const kindNow = sec.querySelector('[data-rx="kind"]').value;
+      const dirty = !sec.dataset.sid || (s && s.kind !== kindNow);
+      if (el) { el.textContent = dirty ? (kindNow === "av" ? "AV" : "EJ SPARAD") : rxText(s); el.className = "set-state " + (dirty ? "" : rxState(s)); }
+      const gn = sec.querySelector(".rx-gnss-now");
+      if (gn) {
+        const g = s && s.gnss;
+        gn.classList.toggle("hidden", !g || kindNow !== "gnss");
+        if (g) {
+          const cons = Object.entries(g.cno || {}).map(([k, v]) => k + " " + v).join(" · ");
+          gn.textContent = (g.fix ? "FIX" : "INGEN FIX") + (g.num_sv != null ? " · " + g.num_sv + " sat" : "") +
+            (g.mean_cno != null ? " · C/N0 " + g.mean_cno + " dB-Hz" : "") + (cons ? " (" + cons + ")" : "") +
+            (g.jam_ind != null ? " · jamInd " + g.jam_ind : "") + (g.jam_state_text ? " · störläge " + g.jam_state_text : "");
+          gn.className = "rx-gnss-now " + (!g.fix || g.jam_state >= 2 ? "bad" : "ok");
+        }
+      }
+      const r = sec.querySelector(".set-res");
+      if (s && s.enabled && s.error && !s.receiving && r && !r.dataset.busy) r.textContent = "Senaste fel: " + s.error;
+      else if (s && s.receiving && r && !r.dataset.busy && /^Senaste fel/.test(r.textContent)) r.textContent = "";
+    }
+  }
+  // Status bar SENSOR: summary of all sensors; hover lists each one.
+  function paintRx(sum) {
+    const list = (sum && sum.sensors) || [];
+    const on = list.filter((x) => x.enabled);
     let txt = TERMS.sensor + " AV", cls = "";
-    if (on) {
-      const part = (s, lbl) => (s && s.enabled ? `${lbl} ${s.receiving ? s.targets : s.connected ? "…" : "FEL"}` : null);
-      txt = TERMS.sensor + " " + [part(a, "ADS-B"), part(v, "AIS")].filter(Boolean).join(" · ");
-      const bad = [a, v].some((s) => s && s.enabled && !s.receiving && !s.connected);
-      const good = [a, v].some((s) => s && s.enabled && s.receiving);
-      cls = bad ? "bad" : good ? "ok" : "warn";
+    if (on.length) {
+      const ok = on.filter((x) => x.receiving).length, bad = on.filter((x) => !x.receiving && !x.connected && x.error).length;
+      const targets = on.reduce((a, x) => a + (x.receiving ? x.targets || 0 : 0), 0);
+      txt = (on.length === 1 ? TERMS.sensor : TERMS.sensors) + ` ${ok}/${on.length}` + (ok ? ` · ${targets} MÅL` : "") + (bad ? ` · ${bad} FEL` : "");
+      cls = bad && !ok ? "bad" : bad || ok < on.length ? "warn" : "ok";
     }
     setText("st-rx", txt);
     setClass("st-rx", cls);
-    for (const [fam, s] of [["adsb", a], ["ais", v]]) {
-      const el = setSection(`[data-rxstate="${fam}"]`);
-      if (el) { el.textContent = rxText(s); el.className = "set-state " + (s && s.receiving ? "ok" : s && s.enabled && s.error ? "bad" : ""); }
-      if (s && s.enabled && s.error && !s.receiving) {
-        const r = setSection(`[data-rxres="${fam}"]`);
-        if (r && !r.dataset.busy) r.textContent = "Senaste fel: " + s.error;
-      }
-    }
+    const el = document.getElementById("st-rx");
+    if (el) el.title = (list.length ? list.map((x) => `${x.name} (${x.kind_label}): ${rxText(x)}${x.error && !x.receiving ? " – " + x.error : ""}${x.target ? " · " + x.target : ""}`).join("\n") : `Inga ${TERMS.sensorsLc}.`) + "\n\nKlicka för INSTÄLLNINGAR (O).";
+    paintRowStates(list);
   }
   async function loadSettings() {
     try { paintSettings(await (await fetch("/api/settings")).json()); } catch (err) { setText("set-err", "Kunde inte läsa inställningar: " + err); }
   }
-  // Put a sensor's sensorplats in the dialog (from the map menu or KARTANS MITT); saved with SPARA.
-  function prefillSensor(fam, lat, lon) {
-    const sec = setSection(`[data-fam="${fam}"]`);
+  // Put a sensorplats in a row (from the map menu "NY SENSOR HÄR" or KARTANS MITT); saved with SPARA.
+  function prefillSensor(sec, lat, lon) {
     if (!sec) return;
     sec.querySelector('[data-rx="position"]').value = "egen";
     sec.querySelector('[data-rx="lat"]').value = fmtDeg(lat);
@@ -1125,8 +1369,16 @@
     rxFields(sec);
     sec.scrollIntoView({ block: "nearest" });
     const res = sec.querySelector(".set-res");
-    if (sec.querySelector('[data-rx="kind"]').value === "av") resLine(res, null, `Välj typ av ${TERMS.sensorLc} och tryck SPARA ${TERMS.sensors}.`);
-    else resLine(res, null, `Ny ${TERMS.sensorPlaceLc} ifylld – tryck SPARA ${TERMS.sensors}.`);
+    if (sec.querySelector('[data-rx="kind"]').value === "av") resLine(res, null, `Välj typ och tryck SPARA ${TERMS.sensors} (Enter).`);
+    else resLine(res, null, `Ny ${TERMS.sensorPlaceLc} ifylld – tryck SPARA ${TERMS.sensors} (Enter).`);
+  }
+  // A blank AV row (the first one shown) is reused instead of adding another.
+  function blankRow() {
+    return snRows().find((sec) => !sec.dataset.sid && sec.querySelector('[data-rx="kind"]').value === "av" && !sec.querySelector('[data-rx="name"]').value.trim()) || null;
+  }
+  function newSensorRow(focus = "name") {
+    const sec = addSensorRow(null, { focus });
+    return sec;
   }
   // Per-source AIS state: status bar (AIS …) and the list at the top of INSTÄLLNINGAR.
   const AIS_ABBR = { digitraffic: "DT", kystverket: "KV", aisstream: "AS", barentswatch: "BW", aishub: "AH", egen: "EGEN" };
@@ -1148,12 +1400,21 @@
     setText("ais-hint", ais.hint || "");
   }
   (() => {
+    const el = document.getElementById("st-rx");
+    if (!el) return;
+    el.addEventListener("click", () => openSensors());
+    el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); openSensors(); } });
+  })();
+  (() => {
     const el = document.getElementById("st-ais");
     if (!el) return;
     el.addEventListener("click", () => openSettings());
     el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); openSettings(); } });
   })();
+  const snDlg = document.getElementById("sn-dlg");
+  state.snDlg = false;
   async function openSettings(focus, prefill) {
+    if (focus === "sensors" || prefill) { await openSensors(prefill); return; }
     if (!setDlg) return;
     closeCtxMenu();
     if (state.help) setHelpOpen(false);
@@ -1164,24 +1425,48 @@
     setDlg.classList.remove("hidden");
     setDlg.setAttribute("aria-hidden", "false");
     await loadSettings();
-    if (prefill) prefillSensor(prefill.family, prefill.lat, prefill.lon);
-    else if (focus === "sensors") { const h = setSection('[data-fam="adsb"]'); if (h) { h.scrollIntoView({ block: "start" }); const k = h.querySelector('[data-rx="kind"]'); if (k) k.focus({ preventScroll: true }); } }
-    if (!prefill && focus !== "sensors") requestAnimationFrame(() => { const el = setDlg.querySelector("input"); if (el) el.focus(); });
+    requestAnimationFrame(() => { const el = setDlg.querySelector("input"); if (el) el.focus(); });
   }
-  // Right-click "ANGE SENSORPLATS HÄR": an active sensor moves at once (saved to config.yaml);
-  // a sensor that is off opens INSTÄLLNINGAR with the place filled in (choose type, save = new sensor).
-  async function sensorHere(fam, lat, lon) {
+  async function openSensors(prefill) {
+    if (!snDlg) { return openSettings(); }
     closeCtxMenu();
-    const active = (state.sensors || []).some((x) => x.family === fam);
-    if (!active) { openSettings("sensors", { family: fam, lat, lon }); return; }
+    if (state.help) setHelpOpen(false);
+    if (state.setDlg) closeSettings();
+    state.snDlg = true;
+    snDlg.classList.remove("hidden");
+    snDlg.setAttribute("aria-hidden", "false");
+    await loadSettings();
+    if (prefill) {
+      const sec = blankRow() || newSensorRow("kind");
+      prefillSensor(sec, prefill.lat, prefill.lon);
+      const k = sec && sec.querySelector('[data-rx="kind"]');
+      if (k) k.focus({ preventScroll: true });
+    } else {
+      const first = snRows()[0];
+      const k = first && first.querySelector('[data-rx="name"]');
+      if (k) k.focus({ preventScroll: true });
+    }
+  }
+  function closeSensors() {
+    if (!snDlg) return;
+    state.snDlg = false;
+    snDlg.classList.add("hidden");
+    snDlg.setAttribute("aria-hidden", "true");
+  }
+  // Map menu "ANGE SENSORPLATS HÄR" -> a sensor in the list moves at once (saved to config.yaml);
+  // "NY SENSOR HÄR" opens INSTÄLLNINGAR with a new row and the place filled in.
+  async function sensorHere(id, lat, lon) {
+    closeCtxMenu();
+    if (!id) { openSensors({ lat, lon }); return; }
     try {
-      const cur = ((state.settingsInfo || {}).receivers || {})[fam] || {};
-      const j = await postJson("/api/settings/sensor-position", { family: fam, lat, lon, name: cur.position === "egen" ? cur.name : "" });
+      const j = await postJson("/api/settings/sensor-position", { id, lat, lon });
       if (!j.ok) { toast(j.error || "Kunde inte spara " + TERMS.sensorPlaceLc); return; }
       state.settingsInfo = j;
       setSensors(j.sensors || []);
+      paintRx(j.sensor_summary ? { ...j.sensor_summary, sensors: j.sensors } : null);
       window.dispatchEvent(new Event("stv:data"));
-      toast(`${TERMS.sensorPlace} för ${fam === "ais" ? "AIS" : "ADS-B"}-${TERMS.sensorLc} satt: ${fmtDeg(lat)} N ${fmtDeg(lon)} E`);
+      const x = (j.sensors || []).find((y) => y.id === id) || {};
+      toast(`${TERMS.sensorPlace} för ${x.name || TERMS.sensorLc} satt: ${fmtDeg(lat)} N ${fmtDeg(lon)} E`);
     } catch (err) { toast("Kunde inte nå servern: " + err); }
   }
   function toast(msg) {
@@ -1239,64 +1524,154 @@
   function rxInput(sec) {
     const g = (k) => { const el = sec.querySelector(`[data-rx="${k}"]`); return el ? el.value.trim() : ""; };
     const own = g("position") === "egen";
+    const kind = g("kind");
     return {
-      kind: g("kind"), host: g("host") || "127.0.0.1", port: Number(g("port")) || 0, url: g("url"),
-      position: own ? "egen" : "hem", name: own ? g("name") : "",
+      id: sec.dataset.sid || "", name: g("name"), kind, host: g("host") || "127.0.0.1", port: Number(g("port")) || 0, url: (kind === "json" || kind === "ais-http" || kind === "ais-ws") ? g("url") : "",
+      position: own ? "egen" : "hem", place_name: own ? g("place_name") : "",
       lat: own ? g("lat").replace(",", ".") : null, lon: own ? g("lon").replace(",", ".") : null,
       alt_m: g("alt_m").replace(",", ".") || null,
+      device: kind === "gnss" ? g("device") : "", baud: kind === "gnss" ? (Number(g("baud")) || 115200) : 115200,
     };
   }
   async function testRx(sec) {
-    const fam = sec.dataset.fam;
     const res = sec.querySelector(".set-res");
     res.dataset.busy = "1";
     resLine(res, null, "TESTAR ANSLUTNING (upp till 6 s) …");
     try {
-      const j = await postJson("/api/settings/test-receiver", { family: fam, input: rxInput(sec) });
+      const j = await postJson("/api/settings/test-receiver", { list: true, input: rxInput(sec) });
       resLine(res, !!j.ok, j.detail || (j.ok ? "OK" : "Misslyckades"));
     } catch (err) { resLine(res, false, "Kunde inte nå servern: " + err); }
     delete res.dataset.busy;
+  }
+  // Rows that are AV, unnamed and never saved are just the empty starter row: not stored.
+  function rowsToSave() {
+    return snRows().map(rxInput).filter((x) => x.id || x.kind !== "av" || x.name);
   }
   async function saveRx(e) {
     if (e) e.preventDefault();
     setText("set-err", "SPARAR …");
     try {
-      const j = await postJson("/api/settings/receivers", { adsb: rxInput(setSection('[data-fam="adsb"]')), ais: rxInput(setSection('[data-fam="ais"]')) });
+      const j = await postJson("/api/settings/sensors", { sensors: rowsToSave() });
       if (!j.ok) { setText("set-err", j.error || "Kunde inte spara."); return; }
       paintSettings(j);
-      setText("set-err", TERMS.sensors + " sparade och startade – ingen omstart behövs.");
+      setSensors(j.sensors || []);
+      window.dispatchEvent(new Event("stv:data"));
+      const n = (j.sensor_config || []).length;
+      setText("set-err", `${n} ${n === 1 ? TERMS.sensorLc : TERMS.sensorsLc} sparade och startade – ingen omstart behövs.`);
     } catch (err) { setText("set-err", "Kunde inte nå servern: " + err); }
   }
+  function askRemove(sec, ask) {
+    sec.querySelector(".sn-btns").classList.toggle("hidden", ask);
+    sec.querySelector(".sn-confirm").classList.toggle("hidden", !ask);
+    const f = sec.querySelector(ask ? '[data-ract="remove-no"]' : '[data-ract="remove"]');
+    if (f) f.focus();
+  }
+  async function removeRow(sec) {
+    const sid = sec.dataset.sid;
+    const res = sec.querySelector(".set-res");
+    if (sid) {
+      resLine(res, null, "TAR BORT …");
+      try {
+        const j = await postJson("/api/settings/sensor-remove", { id: sid });
+        if (!j.ok) { resLine(res, false, j.error || "Kunde inte ta bort."); askRemove(sec, false); return; }
+        state.settingsInfo = j;
+        setSensors(j.sensors || []);
+        window.dispatchEvent(new Event("stv:data"));
+      } catch (err) { resLine(res, false, "Kunde inte nå servern: " + err); return; }
+    }
+    const rows = snRows();
+    const i = rows.indexOf(sec);
+    sec.remove();
+    if (!snRows().length) addSensorRow(null);
+    renumberRows();
+    const next = snRows()[Math.min(i, snRows().length - 1)];
+    const f = next && next.querySelector('[data-ract="remove"]');
+    if (f) f.focus();
+    setText("set-err", `${TERMS.sensor} borttagen.`);
+  }
   if (setDlg) {
-    document.getElementById("set-form").addEventListener("submit", saveRx);
     document.getElementById("set-close").addEventListener("click", closeSettings);
     document.getElementById("set-cancel").addEventListener("click", closeSettings);
     const sb = document.getElementById("settings-btn");
-    if (sb) sb.addEventListener("click", openSettings);
+    if (sb) sb.addEventListener("click", () => openSettings());
     setDlg.querySelectorAll("[data-kact]").forEach((b) => b.addEventListener("click", () => keySourceAction(b.closest(".set-src"), b.dataset.kact)));
-    setDlg.querySelectorAll('[data-ract="test"]').forEach((b) => b.addEventListener("click", () => testRx(b.closest(".set-src"))));
-    setDlg.querySelectorAll('[data-ract="center"]').forEach((b) => b.addEventListener("click", () => {
-      const c = state.view === "alt" && window.STVAlt && window.STVAlt.getMap() ? window.STVAlt.getMap().getCenter() : map.getCenter();
-      prefillSensor(b.closest(".set-src").dataset.fam, c.lat, c.lng);
-    }));
-    setDlg.querySelectorAll('[data-rx="kind"], [data-rx="position"]').forEach((s) => s.addEventListener("change", () => rxFields(s.closest(".set-src"))));
     setDlg.addEventListener("keydown", (e) => {
       if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeSettings(); }
     });
     setDlg.addEventListener("mousedown", (e) => { if (e.target === setDlg) closeSettings(); });
+    const wr = document.getElementById("wiz-reopen");
+    if (wr) wr.addEventListener("click", () => { closeSettings(); if (window.STV40) window.STV40.openWizard(true); });
+  }
+  if (snDlg) {
+    const snForm = document.getElementById("sn-form");
+    if (snForm) snForm.addEventListener("submit", saveRx);
+    const snClose = document.getElementById("sn-close");
+    const snCancel = document.getElementById("sn-cancel");
+    if (snClose) snClose.addEventListener("click", closeSensors);
+    if (snCancel) snCancel.addEventListener("click", closeSensors);
+    const nbtn = document.getElementById("sensors-btn");
+    if (nbtn) nbtn.addEventListener("click", () => openSensors());
+    snDlg.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-ract]");
+      if (!b) return;
+      const sec = b.closest(".sn-row");
+      if (!sec) return;
+      const act = b.dataset.ract;
+      if (act === "test") testRx(sec);
+      else if (act === "center") {
+        const c = state.view === "alt" && window.STVAlt && window.STVAlt.getMap() ? window.STVAlt.getMap().getCenter() : map.getCenter();
+        prefillSensor(sec, c.lat, c.lng);
+      } else if (act === "remove") askRemove(sec, true);
+      else if (act === "remove-no") askRemove(sec, false);
+      else if (act === "remove-yes") removeRow(sec);
+    });
+    snDlg.addEventListener("change", (e) => {
+      const el = e.target;
+      if (el.matches && el.matches('[data-rx="kind"], [data-rx="position"]')) { rxFields(el.closest(".sn-row")); paintRowStates((state.settingsInfo || {}).sensors || []); }
+    });
+    snDlg.addEventListener("input", (e) => { if (e.target.matches && e.target.matches('[data-rx="name"]')) renumberRows(); });
+    const addBtn = document.getElementById("sn-add");
+    if (addBtn) addBtn.addEventListener("click", () => newSensorRow("name"));
+    snDlg.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault(); e.stopPropagation();
+        const conf = e.target.closest && e.target.closest(".sn-confirm:not(.hidden)");
+        if (conf) { askRemove(conf.closest(".sn-row"), false); return; }
+        closeSensors();
+        return;
+      }
+      if (e.altKey && (e.key === "n" || e.key === "N")) { e.preventDefault(); newSensorRow("name"); return; }
+      if (e.key === "Enter" && e.target && e.target.tagName === "BUTTON") e.stopPropagation();
+    });
+    snDlg.addEventListener("mousedown", (e) => { if (e.target === snDlg) closeSensors(); });
   }
 
   // Right-click (mouse) or long-press (touch) on a map: small menu "ANGE PEJLPLATS HÄR" + "ANGE SENSORPLATS HÄR".
   let ctxAt = null;
+  const ctxSub = document.getElementById("ctx-sub");
+  const ctxSensorBtn = document.getElementById("ctx-sensor-btn");
+  function ctxItems() { return [...ctxMenu.querySelectorAll("button")].filter((b) => b.offsetParent !== null); }
+  function setCtxSub(open, focusFirst) {
+    if (!ctxSub) return;
+    if (open) {
+      const list = state.sensorList || state.sensors || [];
+      ctxSub.innerHTML = list.map((x) => `<button type="button" role="menuitem" data-ctx-sid="${escapeHtml(x.id)}">${escapeHtml(x.name)} <em>${escapeHtml(x.kind_label)}</em></button>`).join("")
+        + `<button type="button" role="menuitem" data-ctx-sid="" class="ctx-new">+ NY ${TERMS.sensor} HÄR</button>`;
+    }
+    ctxSub.classList.toggle("hidden", !open);
+    if (ctxSensorBtn) ctxSensorBtn.setAttribute("aria-expanded", open ? "true" : "false");
+    const w = ctxMenu.offsetWidth || 200, h = ctxMenu.offsetHeight || 60;
+    const r = ctxMenu.getBoundingClientRect();
+    if (r.bottom > window.innerHeight - 4 || r.right > window.innerWidth - 4) {
+      ctxMenu.style.transform = `translate(${Math.max(4, Math.min(r.left, window.innerWidth - w - 6))}px, ${Math.max(4, Math.min(r.top, window.innerHeight - h - 6))}px)`;
+    }
+    if (open && focusFirst) { const b = ctxSub.querySelector("button"); if (b) b.focus(); }
+  }
   function openCtxMenu(clientX, clientY, lat, lon) {
     if (!ctxMenu) return;
     ctxAt = { lat, lon };
     setText("ctx-coord", `${fmtDeg(lat)} N  ${fmtDeg(lon)} E`);
-    ctxMenu.querySelectorAll("[data-ctx-sensor]").forEach((b) => {
-      const fam = b.dataset.ctxSensor;
-      const on = (state.sensors || []).some((x) => x.family === fam);
-      b.textContent = `ANGE ${TERMS.sensorPlace} HÄR: ${fam === "ais" ? "AIS" : "ADS-B"}` + (on ? "" : " (NY)");
-    });
+    setCtxSub(false);
     ctxMenu.classList.remove("hidden");
     const w = ctxMenu.offsetWidth || 200, h = ctxMenu.offsetHeight || 60;
     const x = Math.min(clientX, window.innerWidth - w - 6), y = Math.min(clientY, window.innerHeight - h - 6);
@@ -1304,11 +1679,36 @@
     const btn = ctxMenu.querySelector("button");
     if (btn) btn.focus();
   }
-  function closeCtxMenu() { if (ctxMenu) ctxMenu.classList.add("hidden"); }
+  // Keyboard: M opens the menu at the map centre (the crosshair).
+  function openCtxAtCenter() {
+    const m = state.view === "alt" && window.STVAlt && window.STVAlt.getMap() ? window.STVAlt.getMap() : map;
+    const el = state.view === "alt" ? document.getElementById("alt-map") : map.getContainer();
+    const r = el.getBoundingClientRect();
+    const c = m.getCenter();
+    openCtxMenu(r.left + r.width / 2, r.top + r.height / 2, c.lat, c.lng);
+  }
+  function closeCtxMenu() { if (ctxMenu) { ctxMenu.classList.add("hidden"); if (ctxSub) ctxSub.classList.add("hidden"); } }
   if (ctxMenu) {
     ctxMenu.querySelector('[data-ctx="home-here"]').addEventListener("click", () => { if (ctxAt) openHomeDialog({ name: "", lat: ctxAt.lat, lon: ctxAt.lon }); });
-    ctxMenu.querySelectorAll("[data-ctx-sensor]").forEach((b) => b.addEventListener("click", () => { if (ctxAt) sensorHere(b.dataset.ctxSensor, ctxAt.lat, ctxAt.lon); }));
-    ctxMenu.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); closeCtxMenu(); } });
+    // Click / Enter opens the list (hover opens it too); keyboard users land on the first sensor.
+    if (ctxSensorBtn) ctxSensorBtn.addEventListener("click", (e) => setCtxSub(true, e.detail === 0));
+    if (ctxSensorBtn) ctxSensorBtn.addEventListener("mouseenter", () => { if (ctxSub.classList.contains("hidden")) setCtxSub(true, false); });
+    if (ctxSub) ctxSub.addEventListener("click", (e) => { const b = e.target.closest("[data-ctx-sid]"); if (b && ctxAt) sensorHere(b.dataset.ctxSid, ctxAt.lat, ctxAt.lon); });
+    ctxMenu.addEventListener("keydown", (e) => {
+      const k = e.key;
+      if (k === "Escape") {
+        e.stopPropagation(); e.preventDefault();
+        if (ctxSub && !ctxSub.classList.contains("hidden") && ctxSub.contains(document.activeElement)) { setCtxSub(false); ctxSensorBtn.focus(); } else closeCtxMenu();
+        return;
+      }
+      if (["ArrowDown", "ArrowUp", "ArrowRight", "ArrowLeft", "Home", "End", "Enter", " "].includes(k)) e.stopPropagation();
+      const items = ctxItems();
+      const i = items.indexOf(document.activeElement);
+      if (k === "ArrowDown" || k === "ArrowUp") { e.preventDefault(); const n = items.length; items[(i + (k === "ArrowDown" ? 1 : -1) + n) % n].focus(); }
+      else if (k === "Home" || k === "End") { e.preventDefault(); items[k === "Home" ? 0 : items.length - 1].focus(); }
+      else if (k === "ArrowRight" && document.activeElement === ctxSensorBtn) { e.preventDefault(); setCtxSub(true, true); }
+      else if (k === "ArrowLeft" && ctxSub && ctxSub.contains(document.activeElement)) { e.preventDefault(); setCtxSub(false); ctxSensorBtn.focus(); }
+    });
     window.addEventListener("mousedown", (e) => { if (!ctxMenu.contains(e.target)) closeCtxMenu(); }, true);
   }
   map.on("contextmenu", (e) => {
@@ -1425,8 +1825,31 @@
     "help": () => toggleHelp(),
     "controls": () => setControlsOpen(!state.controls),
     "settings": () => (state.setDlg ? closeSettings() : openSettings()),
-    "sensors": () => openSettings("sensors"),
+    "sensors": () => (state.snDlg ? closeSensors() : openSensors()),
+    "debug": () => window.STV40 && window.STV40.toggleDebug(),
+    "atc": () => window.STV40 && window.STV40.toggleAtc(),
+    "report-archive": () => window.STV40 && window.STV40.openArchive(),
+    "osint": () => window.STV40 && window.STV40.toggleOsint(),
+    "cases": () => window.STV40 && window.STV40.toggleCases(),
+    "quality": () => window.STV40 && window.STV40.toggleQuality(),
+    "close-cards": () => window.STV40 && window.STV40.closeAllCards(),
+    "wizard": () => window.STV40 && window.STV40.openWizard(true),
+    "map-menu": () => openCtxAtCenter(),
     "owner-filter": () => cycleOwnerFilter(),
+    "layer-pairwise": () => window.STV40 && window.STV40.togglePairwise(),
+    "sound": () => window.STV40 && window.STV40.toggleSound(),
+    "feed-adsb": () => window.STV40 && window.STV40.toggleFeed("adsb"),
+    "feed-digitraffic": () => window.STV40 && window.STV40.toggleFeed("digitraffic"),
+    "feed-kystverket": () => window.STV40 && window.STV40.toggleFeed("kystverket"),
+    "feed-aisstream": () => window.STV40 && window.STV40.toggleFeed("aisstream"),
+    "feed-aishub": () => window.STV40 && window.STV40.toggleFeed("aishub"),
+    "feed-barentswatch": () => window.STV40 && window.STV40.toggleFeed("barentswatch"),
+    "feed-egna": () => window.STV40 && window.STV40.toggleFeed("egna"),
+    "feed-osint": () => window.STV40 && window.STV40.toggleFeed("osint"),
+    "feed-rinex": () => window.STV40 && window.STV40.toggleFeed("rinex"),
+    "feed-notam": () => window.STV40 && window.STV40.toggleFeed("notam"),
+    "layer-rinex": () => window.STV40 && window.STV40.toggleRinexLayer(),
+    "layer-radio": () => window.STV40 && window.STV40.toggleRadioLayer(),
   };
   const PB_ONLY = new Set(["pb-play", "pb-back1", "pb-fwd1", "pb-back10", "pb-fwd10", "pb-first", "pb-last", "pb-speed"]);
   function runAction(id) {
@@ -1441,14 +1864,14 @@
   const KEYMAP = {
     "1": "zoom-1", "2": "zoom-2", "3": "zoom-3", "4": "zoom-4", "5": "zoom-5", "6": "zoom-6", "7": "zoom-region", "c": "ring-mode",
     "+": "zoom-in", "=": "zoom-in", "-": "zoom-out", "_": "zoom-out",
-    "h": "home",
+    "h": "home", "å": "osint", "ä": "layer-pairwise", "ö": "sound",
     "ArrowLeft": "pan-left", "a": "pan-left", "ArrowRight": "pan-right", "d": "pan-right",
     "ArrowUp": "pan-up", "w": "pan-up", "ArrowDown": "pan-down", "s": "pan-down",
     "v": "view-cycle",
     "q": "layer-aircraft", "f": "layer-vessels", "x": "layer-hex", "r": "layer-rings",
     "g": "layer-grid", "l": "layer-alerts", "p": "layer-spoof", "k": "layer-heat",
     "Enter": "alert-detail", "Escape": "alert-close", "Tab": "alert-next",
-    "y": "pb-toggle", "t": "trend", "e": "export-geojson", "i": "ingest", "b": "controls", "o": "settings", "j": "owner-filter", "?": "help",
+    "y": "pb-toggle", "t": "trend", "e": "export-geojson", "i": "ingest", "b": "controls", "o": "settings", "n": "sensors", "u": "debug", "z": "atc", "j": "owner-filter", "m": "map-menu", "?": "help",
   };
   const PB_KEYMAP = {
     " ": "pb-play", "Spacebar": "pb-play", ",": "pb-back1", ".": "pb-fwd1", "[": "pb-back10", "]": "pb-fwd10",
@@ -1461,6 +1884,12 @@
     if (k === "k" && e.shiftKey) return "heat-recompute";
     if (k === "e" && e.shiftKey) return "export-kml";
     if (k === "h" && e.shiftKey) return "home-set";
+    if (k === "r" && e.shiftKey) return "report-archive";
+    if (k === "c" && e.shiftKey) return "cases";
+    if (k === "l" && e.shiftKey) return "quality";
+    if (k === "g" && e.shiftKey) return "wizard";
+    if (k === "s" && e.shiftKey) return "layer-rinex";
+    if (k === "f" && e.shiftKey) return "layer-radio";
     if (k === "Tab" && e.shiftKey) return "alert-prev";
     if (state.playback.active) {
       if (PB_KEYMAP[k]) return PB_KEYMAP[k];
@@ -1471,10 +1900,18 @@
   const NO_PREVENT = new Set(["zoom-1", "zoom-2", "zoom-3", "zoom-4", "zoom-5", "zoom-6", "zoom-region", "zoom-in", "zoom-out", "home", "alert-detail", "alert-close"]);
 
   window.addEventListener("keydown", (e) => {
-    if (state.homeDlg || state.setDlg) {
-      // the ANGE PEJLPLATS / INSTÄLLNINGAR dialogs handle their own keys; Esc closes them even
-      // when focus is outside the card (e.g. opened via SENSORER, which scrolls instead of focusing)
-      if (e.key === "Escape" && !e.defaultPrevented) { e.preventDefault(); if (state.setDlg) closeSettings(); else closeHomeDialog(); }
+    if (state.homeDlg || state.setDlg || state.snDlg) {
+      if (e.key === "Escape" && !e.defaultPrevented) {
+        e.preventDefault();
+        if (state.snDlg) closeSensors();
+        else if (state.setDlg) closeSettings();
+        else closeHomeDialog();
+      }
+      return;
+    }
+    if (e.key === "Escape" && e.shiftKey) {
+      e.preventDefault();
+      if (window.STV40) window.STV40.closeAllCards();
       return;
     }
     if (e.target && ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName) && e.target.type !== "range" && !state.help) return;
@@ -1575,7 +2012,12 @@
       case "trend": return state.trend;
       case "help": return state.help;
       case "alert-detail": return !!state.selectedId;
-      default: return null; // momentary button
+      default:
+        if (window.STV40 && window.STV40.pressed) {
+          const v = window.STV40.pressed(id);
+          if (v !== undefined) return v;
+        }
+        return null; // momentary button
     }
   }
   function controlDisabled(id) {
@@ -1655,16 +2097,28 @@
     const d = new Date(ts);
     return d.toISOString().slice(5, 16).replace("T", " ") + "Z";
   }
+  function pbFmtFull(ms) {
+    if (!ms) return "--";
+    const d = new Date(ms);
+    return d.toISOString().replace("T", " ").replace(".000Z", " UTC").replace("Z", " UTC");
+  }
   function paintPlayback() {
     const pb = state.playback;
     setText("pb-state", pb.playing ? "SPELAR" : "PAUS");
     setClass("pb-state", pb.playing ? "pb-state on" : "pb-state");
     setText("pb-speed", pb.speed + "×");
-    setText("pb-time", pbFmt(pb.frameTs));
+    setText("pb-time", pbFmtFull(pb.clock || (pb.frameTs && tsMs(pb.frameTs))));
     setText("pb-frame", `${pb.frames.length ? pb.idx + 1 : 0}/${pb.frames.length}`);
     const slider = document.getElementById("pb-slider");
-    if (slider && String(slider.max) !== String(Math.max(0, pb.frames.length - 1))) slider.max = String(Math.max(0, pb.frames.length - 1));
-    if (slider && document.activeElement !== slider && slider.value !== String(pb.idx)) slider.value = String(pb.idx);
+    if (slider && pb.frames.length) {
+      // smooth position between frames according to the playback clock
+      const i = pb.idx, t0 = tsMs(pb.frames[i]), t1 = tsMs(pb.frames[Math.min(pb.frames.length - 1, i + 1)]) || t0;
+      const frac = (t1 > t0) ? Math.min(1, Math.max(0, (pb.clock - t0) / (t1 - t0))) : 0;
+      const max = Math.max(0, pb.frames.length - 1);
+      if (String(slider.max) !== String(max)) slider.max = String(max);
+      const v = (i + frac).toFixed(3);
+      if (document.activeElement !== slider && slider.value !== v) slider.value = v;
+    }
   }
   async function loadFrame(idx) {
     const pb = state.playback;
@@ -1737,20 +2191,28 @@
     if (!pb.active || !pb.frames.length) return;
     if (!pb.playing && pb.idx >= pb.frames.length - 1) { pb.idx = 0; pb.clock = tsMs(pb.frames[0]); loadFrame(0); }
     pb.playing = !pb.playing;
+    pb.anchorWall = null;
   }
   function cycleSpeed() {
     const pb = state.playback;
     pb.speed = PB_SPEEDS[(PB_SPEEDS.indexOf(pb.speed) + 1) % PB_SPEEDS.length];
+    if (pb.playing) { pb.anchorClock = pb.clock; pb.anchorWall = performance.now(); }
   }
   function playbackTick() {
     const pb = state.playback;
     if (!pb.active) return;
     if (pb.playing && pb.frames.length) {
-      pb.clock += TICK_MS * pb.speed;
+      const wall = performance.now();
+      if (pb.anchorWall == null) { pb.anchorWall = wall; pb.anchorClock = pb.clock; }
+      pb.clock = pb.anchorClock + (wall - pb.anchorWall) * pb.speed;
+      const lastTs = tsMs(pb.frames[pb.frames.length - 1]);
+      if (pb.clock >= lastTs) { pb.clock = lastTs; pb.playing = false; pb.anchorWall = null; }
       let idx = pb.idx;
       while (idx + 1 < pb.frames.length && tsMs(pb.frames[idx + 1]) <= pb.clock) idx++;
+      while (idx > 0 && tsMs(pb.frames[idx]) > pb.clock) idx--;
       if (idx !== pb.idx) loadFrame(idx);
-      if (idx >= pb.frames.length - 1) pb.playing = false;
+    } else {
+      pb.anchorWall = null;
     }
     paintPlayback();
   }
@@ -1810,6 +2272,7 @@
     if (window.STVAlt) window.STVAlt.resize();
   });
 
-  window.STV = { VIEWS, VIEW_LABEL, map, state, home, setView, cycleView, setRange, ACTIONS, runAction, setControlsOpen, hoverHtml, setRingMode, regionView, openHomeDialog, openCtxMenu, openSettings, closeSettings, sensorHere, ownerPass, cycleOwnerFilter, setSensors };
+  document.querySelectorAll("#status-bar > span[id]").forEach((el) => { if (el.id !== "st-hint" && el.textContent) setText(el, el.textContent); });
+  window.STV = { statusFull, fitStatus, VIEWS, VIEW_LABEL, map, state, home, setView, cycleView, setRange, ACTIONS, runAction, setControlsOpen, hoverHtml, setRingMode, regionView, openHomeDialog, openCtxMenu, openSettings, closeSettings, openSensors, closeSensors, sensorHere, setPlayback, stepPlayback, togglePlay, cycleSpeed, loadFrame, playbackTick, paintClock, paintPlayback, tsMs, ownerPass, cycleOwnerFilter, setSensors, sensorLabels, fmtSource, openCtxAtCenter };
   window.dispatchEvent(new Event("stv:ready"));
 })();
