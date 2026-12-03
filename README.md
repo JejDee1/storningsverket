@@ -4,7 +4,9 @@
 
 Kortnamn: **STV**.
 
-Lokal, öppen plattform för att upptäcka GNSS-störning utifrån **gratis** ADS-B-data (och senare AIS). Inte ett officiellt system och inte knutet till Försvarsmakten.
+Störningsverket – Pejl m/26 är ett lednings- och pejlsystem för att upptäcka, lägesbestämma och dokumentera störning och vilseledning av GNSS över Sverige och närområdet, från Nordkalotten till Kaliningrad och hela Östersjön. Systemet väger samman egna sensorer för ADS-B, AIS och GNSS med öppna källor som flygtrafik, sjötrafik, referensstationer, rymdväder, NOTAM och NAVTEX till en samlad lägesbild i realtid. Störningar larmas direkt. Störkällan pejlas in genom att mätningar korsas till sannolika sändarområden, och varje händelse rapporteras och arkiveras. Systemet körs lokalt, är byggt på öppen källkod och manövreras från tangentbordet i ett mörkt C2-gränssnitt.
+
+Egna sensorer är valfria: utan dem bygger lägesbilden helt på de öppna källorna. Varje funktion finns både som tangent och som knapp. Inte ett officiellt system och inte knutet till Försvarsmakten.
 
 Allt är avsett att köras på **en vanlig Windows-PC** (t.ex. i Fotskäl), med SQLite på disk och en dashboard på [http://127.0.0.1:8000](http://127.0.0.1:8000). Ingen molntjänst, ingen Raspberry Pi, ingen radiohårdvara och inga betal-API:er krävs.
 
@@ -12,17 +14,40 @@ Allt är avsett att köras på **en vanlig Windows-PC** (t.ex. i Fotskäl), med 
 
 Du behöver **inte** installera Python eller Inno Setup. Hämta den färdiga Windows-versionen från [senaste utgåvan](https://github.com/JejDee1/storningsverket/releases/latest):
 
-1. Ladda ner **StorningsverketPejl-Setup-0.3.1.exe**.
+1. Ladda ner **StorningsverketPejl-Setup-0.4.0.exe**.
 2. Dubbelklicka på filen. Om Windows SmartScreen varnar: välj *Mer information* och sedan *Kör ändå*.
 3. Installera (ingen administratör behövs). Starta **Störningsverket – Pejl m/26** från Start-menyn.
 4. Instrumentpanelen öppnas på [http://127.0.0.1:8000](http://127.0.0.1:8000).
 5. Konfiguration, databas och loggar ligger i `%LOCALAPPDATA%\Storningsverket`.
 
-Som alternativ finns den portabla zip-filen **StorningsverketPejl-portable-0.3.1.zip**. Packa upp hela mappen och dubbelklicka på `StorningsverketPejl.exe` — exe-filen fungerar inte ensam utan katalogen `_internal`.
+Som alternativ finns den portabla zip-filen **StorningsverketPejl-portable-0.4.0.zip**. Packa upp hela mappen och dubbelklicka på `StorningsverketPejl.exe` — exe-filen fungerar inte ensam utan katalogen `_internal`.
 
 Utvecklare som vill bygga från källkod: se [docs/windows-installer.md](docs/windows-installer.md).
 
 The English description follows the Swedish sections below.
+
+## Uppgradera från 0.3.2
+
+Kör den nya installationsfilen ovanpå den gamla – avinstallera inte först. Inställningar, nycklar, sensorer, pejlplats och databas i `%LOCALAPPDATA%\Storningsverket` behålls. Det gamla blocket `receivers:` flyttas automatiskt till listan `sensors:` och en kopia av den gamla filen sparas som `config.yaml.fore-0.4.0.bak`. Startguiden visas inte automatiskt efter en uppgradering (den finns under `Shift+G`).
+
+## Skärmbilder (v0.4.0)
+
+| | |
+|---|---|
+| ![Hela området: GNSS-referensstationer som kartlager](docs/screenshots/omrade-referensstationer.png) | ![X4: referensstationer per land](docs/screenshots/omrade-x4-tabell.png) |
+| Hela Norden och Östersjön: 64 GNSS-referensstationer (`Shift+S`) | Referensstationer grupperade per land, sorterbara |
+| ![OSINT: NOTAM och sjövarningar](docs/screenshots/omrade-osint-notam-navtex.png) | ![LÄGESSTATISTIK](docs/screenshots/lagesstatistik-tidsaxel.png) |
+| OSINT som tips: NOTAM för alla FIR runt Östersjön och sjövarningar | LÄGESSTATISTIK per område med tidsaxel (`T`) |
+| ![ATC-sektor med LYSSNA](docs/screenshots/atc-lyssna.png) | ![Flygplatser med radio](docs/screenshots/flygplatser-radio.png) |
+| ATC-sektorer (`Z`) med frekvenser | FLYGPLATSER (RADIO) (`Shift+F`) |
+| ![Inbyggd flygradio](docs/screenshots/flygradio-spelare.png) | ![SENSORER med egen GNSS](docs/screenshots/sensorer-gnss-sim.png) |
+| Inbyggd flygradio (eget bruk, av som standard; bilden med simulerad ström) | SENSORER (`N`) med egen GNSS-mottagare |
+| ![REGLAGE och KÄLLOR](docs/screenshots/reglage-kallor.png) | ![HJÄLP](docs/screenshots/hjalp.png) |
+| REGLAGE (`B`) med KÄLLOR | HJÄLP (`?`) |
+| ![Topplisten](docs/screenshots/topplist-symmetri.png) | ![Bottenlisten](docs/screenshots/bottenlist.png) |
+| Topplisten med KARTLÄGE | Bottenlisten: etikett över värde |
+
+Mer om allt nytt: [docs/v040.md](docs/v040.md).
 
 ## Krav
 
@@ -82,7 +107,7 @@ Docker (`Dockerfile`, `docker-compose.yml`) finns som **valfritt** alternativ, i
 
 Mörk C2-/radar-yta, tangentbordsstyrd. `1`–`6` zoomar 5/20/50/100/200/500 km runt pejlplatsen, `7` visar hela bevakningsområdet (REGION) och `C` växlar ringcentrum mellan pejlplatsen (Fotskäl) och kartans mitt. Pilar och `W`/`A`/`S`/`D` panorerar, `H` pejlplats, `Tab` bladlar larm, `Enter` detalj, `Esc` tillbaka. `?` eller knappen `?` intill vyväxlaren öppnar hjälprutan. **Utan tangentbord:** knappen **REGLAGE** intill vyväxlaren (eller tangenten `B`) öppnar en flyttbar knappanel med *alla* tangentbordsfunktioner — se nedan. Statusraden visar feedhälsa, senaste uppdatering, luftfartyg (`AC`), fartyg (`VS`) och larmantal. Larmnivåer: **P1** (röd hex), **P2** (gul hex), **P3** (enskilt luftfartyg) — utan blink.
 
-**Vyväxling:** en segmenterad kontroll i mitten av topplisten (C2 / RUTNÄT / DELAD) och tangenten `V` stegar mellan lägena. C2 är den militärinspirerade radarytan (ringar, H3-hex, NIC-flaggade luftfartyg). RUTNÄT är den alternativa Leaflet-vyn (rutnätsvy med GPSJAM-liknande andel störda flygplan: rektangulärt rutnät, flygplanssilhuetter, tidsfönster). DELAD visar båda sida vid sida med synkad mitt och zoom. `F` växlar AIS-fartygslagret i C2-vyn.
+**Vyväxling:** en segmenterad kontroll under rubriken **KARTLÄGE** i topplisten (C2 / RUTNÄT / DELAD) och tangenten `V` stegar mellan lägena. C2 är den militärinspirerade radarytan (ringar, H3-hex, NIC-flaggade luftfartyg). RUTNÄT är den alternativa Leaflet-vyn (rutnätsvy med GPSJAM-liknande andel störda flygplan: rektangulärt rutnät, flygplanssilhuetter, tidsfönster). DELAD visar båda sida vid sida med synkad mitt och zoom. `F` växlar AIS-fartygslagret i C2-vyn.
 
 **REGLAGE (knappanel, v0.2.1):** ett eget flytande fönster med stora knappar för allt som annars görs med tangentbordet, så att mus eller pekskärm räcker:
 
@@ -92,9 +117,36 @@ Mörk C2-/radar-yta, tangentbordsstyrd. `1`–`6` zoomar 5/20/50/100/200/500 km 
 - **LAGER** — LUFTFARTYG (`Q`), FARTYG (AIS) (`F`), H3-HEX (`X`), RINGAR (`R`), SVEP / RUTNÄT (`G`), LARMMARKÖRER (`L`), SPOOFING (`P`), SANNOLIKHET (`K`), VISA: ALLA / MILITÄRA / STATLIGA / CIVILA (`J`), RÄKNA OM (`Shift+K`)
 - **LARM OCH MÅL** — FÖREGÅENDE (`Shift+Tab`), NÄSTA (`Tab`), DETALJ (`Enter`), STÄNG (`Esc`)
 - **UPPSPELNING** — HISTORIK (`Y`), SPELA/PAUSA (mellanslag), HAST 1×/10×/60× (`M`), FÖRSTA (`Home`), -10 STEG (`[`), -1 STEG (`,`), +1 STEG (`.`), +10 STEG (`]`), SISTA (`End`)
-- **DATA** — HÄMTA NU (`I`), TREND (`T`), GEOJSON (`E`), KML (`Shift+E`), HJÄLP (`?`), SENSORER, INSTÄLLNINGAR (`O`)
+- **DATA** — HÄMTA NU (`I`), LÄGESSTATISTIK (`T`), GEOJSON (`E`), KML (`Shift+E`), HJÄLP (`?`), SENSORER (`N`), DEBUG (`U`), ATC-SEKTORER (`Z`), RAPPORTARKIV (`Shift+R`), OSINT (`Å`), HÄNDELSEARKIV (`Shift+C`), LOKALISERING (`Shift+L`), LJUD (`Ö`), STARTGUIDE (`Shift+G`), STÄNG MÅLRUTOR (`Shift+Esc`), KARTMENY (`M`), INSTÄLLNINGAR (`O`)
+- **KÄLLOR** — pausa eller starta varje dataflöde: ADS-B NÄT, AIS DIGITRAFFIC, AIS KYSTVERKET, AIS AISSTREAM, AIS AISHUB, AIS BARENTSWATCH, EGNA SENSORER, OSINT, GNSS-REFERENS, NOTAM
 
 Knapparna och tangenterna anropar samma funktioner, så av/på-lägen (lager, vy, zoomförval, uppspelning, trend, hjälp) visas alltid lika oavsett väg. Uppspelningsknapparna är gråa tills HISTORIK är på. Dra i rubriken för att flytta panelen; den håller sig inom fönstret och kommer ihåg både läge och om den var öppen (webbläsarens `localStorage`).
+
+### Nytt i v0.4.0
+
+Hela listan med förklaringar finns i [docs/v040.md](docs/v040.md). I korthet:
+
+- **Egna sensorer på en egen sida.** Knappen **SENSORER** (`N`) i topplisten. Så många sensorer du vill: ADS-B (BEAST/SBS/JSON), AIS (NMEA TCP/UDP, valfri JSON över HTTP eller WebSocket) och **GNSS u-blox** (NMEA + UBX över serieport/USB eller TCP). GNSS-sensorn larmar när fixen tappas, när C/N0 faller och när mottagarens störindikator (jamInd) slår till.
+- **AIS efter 31 december 2026.** aisstream.io stängs; STV varnar och visar AISHub (gratis för den som delar data) och hur man bygger en egen AIS-station.
+- **AIS-spoofing (F1)** som eget larm: orimliga hopp, position på land, slingor och kluster. Hamnar, ankringar, förtöjda fartyg, basstationer/AtoN och skärgårdstrafik ger inga larm; ett larm per kluster, P2.
+- **Lokalisering:** F3-ellips (50 %/90 %) med MGRS, X1 parvisa horisontskärningar som kartlager (`Ä`), X9 egen GNSS-sensor som villkor, X8 varning när underlaget är tunt, och **X4 GNSS-referensstationer** (alla 64 EUREF/IGS-realtidsstationer i Norden och Östersjön via BKG, fri) med SNR per band, LOESS och Z-score, grupperade per land och som kartlager (`Shift+S`).
+- **Flygradio:** FLYGPLATSER (RADIO) (`Shift+F`) med ICAO-symboler och frekvenser; LYSSNA öppnar flygradiolive.se, eller – om du slår på *Inbyggd flygradio (eget bruk)* i INSTÄLLNINGAR – spelar den öppna strömmen i STV:s eget mottagarfönster (av som standard, inget spelas in eller vidarebefordras).
+- **Hela området:** NOTAM för ESAA, ENOR, EFIN, EKDK, EETT, EVRR, EYVL, EPWW och UMKK, sjövarningar för hela Östersjön och nyheter från Norden och Baltikum som OSINT-tips; LÄGESSTATISTIK och dagsrapporten per område (Finska viken, Baltikum, Gotland m.fl.).
+- **Dagsrapport 21:00 UTC** som popup, RAPPORTARKIV (`Shift+R`), PDF och TXT. **HÄNDELSEARKIV** (`Shift+C`).
+- **LÄGESSTATISTIK** (`T`): G1 NIC-andel, G2 störningsområden, G3 militärt flyg, G5 förra veckan, med tidsaxel.
+- **OSINT** (`Å`): tips med källa — valfri X-sökning (egen token), LFV:s restriktionsområden, navigationsvarningar, rymdväder och nyhetsflöden — aldrig som fakta.
+- **ATC** (`Z`): flygledningssektorer och knappen LYSSNA som öppnar flygradiolive.se (ingen direktlänk till ljudet).
+- **REGLAGE → KÄLLOR:** varje flöde kan pausas. **DEBUG** (`U`), **LJUD** (`Ö`), **STÄNG MÅLRUTOR** (`Shift+Esc`), ✕ på alla fönster, uppspelning 1×/10×/60× med klocka, källa per mål och "Ses av N källor".
+- Större logotyp, KARTLÄGE-gruppering av C2/RUTNÄT/DELAD, allt gränssnitt på svenska.
+- Uppgradering från 0.3.2 behåller inställningar, nycklar och sensorer; startguiden tvingas inte fram.
+
+#### Flera egna sensorer (också nytt i v0.4.0)
+
+- **Så många egna sensorer du vill.** INSTÄLLNINGAR → SENSORER visar först en rad; **LÄGG TILL SENSOR** (`Alt+N`) ger en till, och så vidare. Varje sensor har namn, typ (ADS-B BEAST/SBS/JSON, AIS NMEA TCP/UDP), adress, egen sensorplats eller pejlplatsen, TESTA ANSLUTNING och TA BORT. Alla körs samtidigt och målen märks med vilken sensor de kom från.
+- **Högerklick → ANGE SENSORPLATS HÄR ▸** listar alla sensorer och NY SENSOR HÄR. Tangenten **`M`** öppnar samma kartmeny från tangentbordet.
+- Statusraden **SENSORER** sammanfattar alla sensorer (håll muspekaren över för en rad per sensor, klicka för inställningarna). Alla sensorer syns på kartan i C2, RUTNÄT och DELAD.
+- Gamla inställningar (`receivers:` från v0.3.1/v0.3.2) flyttas automatiskt till den nya listan `sensors:`, med säkerhetskopia.
+- Ny simulator `scripts/sim_sensors.py` (BEAST, SBS, JSON, AIS NMEA TCP/UDP, felfall). Se [docs/sensorer.md](docs/sensorer.md).
 
 ### Nytt i v0.3.2
 
@@ -157,6 +209,38 @@ Se [docs/style.md](docs/style.md), [docs/forsvarsmakten-ui.md](docs/forsvarsmakt
 - [docs/architecture.md](docs/architecture.md) — runtime-val (ingen MuCore), Windows-drift, modulgränser
 
 Flaggning: NIC under den inlärda baslinjen (högst den fasta gränsen 7) eller NACp &lt; 8 räknas som degraderat när fältet finns; utan mogen baslinje gäller NIC &lt; 7. MLAT- och TIS-B-positioner exkluderas. Luftfartyg som aldrig rapporterar NIC räknas inte som vare sig bra eller dåliga. Hex-aggregering följer GPSJAM-formeln `100 * max(0, n_bad - 1) / (n_good + n_bad)`.
+
+## Datakällor, licenser och tack
+
+| Källa | Används till | Villkor |
+|---|---|---|
+| [adsb.fi](https://adsb.fi/) open data | ADS-B, primärkälla | Fri, personligt/icke-kommersiellt bruk, 1 anrop/s |
+| [airplanes.live](https://airplanes.live/), [adsb.lol](https://adsb.lol/) | ADS-B reserv och korsvalidering | Fri, med anropsgränser |
+| [Fintraffic Digitraffic](https://www.digitraffic.fi/) | AIS Östersjön, Bottniska och Finska viken | CC BY 4.0 |
+| [Kystverket](https://www.kystverket.no/), [BarentsWatch](https://www.barentswatch.no/) | AIS Norges kust | NLOD / egna villkor (BarentsWatch kräver eget konto) |
+| [aisstream.io](https://aisstream.io/) | AIS västkusten (till 31 dec 2026) | Egen nyckel |
+| [AISHub](https://www.aishub.net/) | AIS mot egen delad mottagare | Egen mottagare krävs |
+| [BKG / EUREF / IGS](https://igs.bkg.bund.de/) | GNSS-referensstationer (RINEX, SNR) | Öppna data, källa anges |
+| [FAA NOTAM Search](https://notams.aim.faa.gov/notamSearch/) | NOTAM för FIR runt Östersjön | Offentlig sökning, högst en gång per halvtimme |
+| [Sjöfartsverket](https://navvarn.sjofartsverket.se/) | Navigationsvarningar/NAVTEX | Offentliga varningar |
+| [NOAA SWPC](https://www.swpc.noaa.gov/) | Rymdväder (Kp) | Public domain |
+| [LFV](https://www.lfv.se/) | Luftrum, ATC-sektorer och restriktionsområden | CC BY 4.0 |
+| [Flygradio Live](https://flygradiolive.se/) | Stationslista (namn, frekvenser) och, om du slår på det, uppspelning av deras öppna strömmar | Ljudet kommer direkt från deras server; STV spelar inte in eller vidarebefordrar |
+| [OurAirports](https://ourairports.com/) | Flygplatspositioner | Public domain |
+| [OpenFreeMap](https://openfreemap.org/) / OpenStreetMap | Bakgrundskarta | ODbL (© OpenStreetMap-bidragsgivare) |
+| Nyhetsflöden: Sveriges Radio Ekot, DN, Yle, DR, ERR, LSM, Notes from Poland | OSINT-tips med länk | Rubrik och länk till källan |
+
+Programvara: FastAPI, SQLite, MapLibre GL JS, Leaflet, H3, PyInstaller och Inno Setup – alla fria/öppna.
+
+## Kända begränsningar
+
+- X4 behöver några timmars hämtningar innan avvikelser i SNR blir meningsfulla.
+- Lokaliseringen ger ett sökområde, inte en exakt position; med få horisontpassager visas en varning.
+- Landmodellen för AIS-spoofing är grov; alla AIS-spoofinglarm är tips.
+- NOTAM och navigationsvarningar läses från offentliga webbsidor och kan behöva justeras om sidorna ändras.
+- ATC-sektorer finns bara för Sverige (grannländerna saknar motsvarande fria data).
+- Flygradio Lives strömmar sänds bara när deras mottagare är igång.
+- aisstream.io stängs 31 december 2026.
 
 ## CI (GitHub Actions)
 

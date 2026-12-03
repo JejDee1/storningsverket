@@ -18,9 +18,9 @@ Per källa: skriv in värdena, tryck **TESTA** (kontrollerar mot tjänsten utan 
 - Miljövariabeln **`AISSTREAM_API_KEY`** fungerar som förut. Ordning: nyckel sparad i appen → `config.yaml` → miljövariabel. Tar du bort nyckeln i appen används miljövariabeln igen.
 - BarentsWatch: `BARENTSWATCH_CLIENT_ID` och `BARENTSWATCH_CLIENT_SECRET`; AISHub: `AISHUB_USERNAME`. AISHub frågas högst en gång per minut (tjänstens villkor).
 
-## Egna sensorer (valfritt)
+## Egna sensorer (valfritt) – så många du vill
 
-En **sensor** är en egen mottagare: en ADS-B-mottagare (t.ex. RTL-SDR med readsb eller dump1090) och/eller en AIS-mottagare (AIS-catcher, rtl-ais). Programmet fungerar lika bra utan.
+En **sensor** är en egen mottagare: en ADS-B-mottagare (t.ex. RTL-SDR med readsb eller dump1090) eller en AIS-mottagare (AIS-catcher, rtl-ais). Programmet fungerar lika bra utan. Från v0.3.3 kan du lägga in **hur många sensorer som helst**, blandat ADS-B och AIS.
 
 | Familj | Typ | Standardport/adress | Exempel |
 | --- | --- | --- | --- |
@@ -30,15 +30,24 @@ En **sensor** är en egen mottagare: en ADS-B-mottagare (t.ex. RTL-SDR med reads
 | AIS | NMEA TCP | TCP 10110 | AIS-catcher `-S <ip> 10110`, rtl-ais |
 | AIS | NMEA UDP | UDP 10110 (STV lyssnar) | AIS-catcher `-u 127.0.0.1 10110`, rtl-ais `-h 127.0.0.1 -P 10110` |
 
-1. Välj typ, värd och port (eller URL för JSON).
-2. **TESTA ANSLUTNING** lyssnar några sekunder och visar t.ex. ”OK: 214 meddelanden, 12 flygplan”, eller ett svenskt fel som ”anslutning nekad – kör readsb/AIS-catcher med nätverksutgång?”.
-3. **SPARA SENSORER**. Sensorn startar direkt och sparas i `config.yaml` (blocket `receivers:`).
+I **INSTÄLLNINGAR → SENSORER** visas först **en** rad. Tryck **LÄGG TILL SENSOR** (eller **`Alt+N`**) för att få ytterligare en rad, och så vidare. Varje rad har:
 
-Statusraden visar **SENSOR**: av, ansluten, tar emot (antal mål) eller fel.
+1. **Namn** (t.ex. ”Taket”), **typ**, **värd** och **port** (eller URL för JSON).
+2. **Sensorplats:** SAMMA SOM PEJLPLATS eller EGEN med platsnamn, latitud, longitud och antennhöjd, eller **KARTANS MITT**.
+3. **TESTA ANSLUTNING** lyssnar några sekunder och visar t.ex. ”OK: 214 meddelanden, 12 flygplan”, eller ett svenskt fel som ”anslutning nekad – kör readsb/AIS-catcher med nätverksutgång?”.
+4. **TA BORT** frågar ”Ta bort sensorn?” – JA tar bort den (Esc eller NEJ ångrar).
+
+**SPARA SENSORER** (eller **Enter** i ett fält) startar alla sensorer direkt och sparar dem i `config.yaml` (listan `sensors:`). Oförändrade sensorer behåller sin anslutning. Varje rad visar status: AV, ANSLUTER, ANSLUTEN, **LEVERERAR** (antal mål och meddelanden), FELAKTIGA rader eller FEL. Två sensorer kan inte lyssna på samma UDP-port.
+
+Statusraden visar **SENSORER ok/på · N MÅL**; håll muspekaren över fältet för en rad per sensor, klicka (eller Enter) för att öppna sensorinställningarna.
+
+### Uppgradering från v0.3.1/v0.3.2
+
+Det gamla blocket `receivers:` (en ADS-B- och en AIS-sensor) flyttas automatiskt till listan `sensors:` vid första start, med typ, adress och sensorplats oförändrade. En kopia av den gamla filen sparas som `config.yaml.fore-0.4.0.bak`.
 
 ### Sammanslagning med nätkällorna
 
-Flygplan från egen sensor och från adsb.fi/adsb.lol slås ihop på ICAO-adressen: egen sensors position, höjd, fart och NIC/NACp vinner, nätkällan fyller i typ, registrering och operatör. Fartyg slås ihop på MMSI. Källan syns i infokortet (”egen:beast”, ”egen:sbs”, ”egen:nmea-udp” …). Om nätet är nere används bara den egna sensorn.
+Flygplan från egna sensorer och från adsb.fi/adsb.lol slås ihop på ICAO-adressen: egen sensors position, höjd, fart och NIC/NACp vinner, nätkällan fyller i typ, registrering och operatör. Ser flera egna sensorer samma flygplan används den färskaste positionen. Fartyg slås ihop på MMSI. Källan syns i infokortet med sensorns namn, t.ex. ”egen BEAST (Taket) + adsb.fi” eller ”egen NMEA UDP (Hamnen) + egen NMEA TCP (Fyren)”. Om nätet är nere används bara de egna sensorerna. Rader med fel NMEA-kontrollsumma och BEAST-ramar med fel CRC kastas och räknas som FELAKTIGA.
 
 ## Sensorplats
 
@@ -46,32 +55,40 @@ Varje sensor har en **sensorplats** (namn, latitud, longitud, antennhöjd). Stan
 
 Sätt sensorplatsen på något av dessa sätt:
 
-- **Högerklick på kartan** (eller långt tryck) → **ANGE SENSORPLATS HÄR: ADS-B** eller **AIS**. En aktiv sensor flyttas direkt och sparas. Är sensorn avstängd (”(NY)”) öppnas INSTÄLLNINGAR med platsen ifylld – välj typ och tryck SPARA SENSORER.
+- **Högerklick på kartan** (eller långt tryck) → **ANGE SENSORPLATS HÄR ▸** → en undermeny med alla sensorer och **NY SENSOR HÄR**. En sparad sensor flyttas direkt. NY SENSOR HÄR öppnar INSTÄLLNINGAR med en ny rad där platsen är ifylld – välj typ och tryck SPARA SENSORER.
+- **Tangentbord:** **`M`** öppnar kartmenyn vid kartans mitt (REGLAGE → KARTMENY). Pil upp/ned väljer, **pil höger** öppnar undermenyn, pil vänster/Esc stänger, **Enter** väljer.
 - I INSTÄLLNINGAR: välj **EGEN SENSORPLATS**, skriv namn och koordinater, eller tryck **KARTANS MITT**.
 - Tillbaka: välj **SAMMA SOM PEJLPLATS**.
 
-Varje sensor visas på kartan i C2, RUTNÄT och DELAD som en gul triangel med namn. Håll muspekaren över den för ett infokort (status, sensorplats, antennhöjd, källa, antal meddelanden).
-
-Det finns en ADS-B-sensor och en AIS-sensor (en per familj).
+Varje sensor visas på kartan i C2, RUTNÄT och DELAD som en gul triangel med namn (sensorer på samma plats delar etikett). Håll muspekaren över den för ett infokort (nummer, namn, typ, status, sensorplats, antennhöjd, antal mål, meddelanden och felaktiga rader).
 
 ```yaml
-receivers:       # sensorer
-  adsb:
-    kind: beast          # av | beast | sbs | json
-    host: "127.0.0.1"
-    port: 30005
-    url: ""
-    position: egen       # hem = samma som pejlplats, egen = egen sensorplats nedan
+sensors:
+  - id: taket
     name: "Taket"
+    kind: beast          # av | beast | sbs | json | nmea-tcp | nmea-udp
+    host: "192.168.1.20"
+    port: 30005
+    position: egen       # hem = samma som pejlplats, egen = egen sensorplats nedan
+    place_name: "Taket"
     lat: 57.71
     lon: 12.45
     alt_m: 120
-  ais:
-    kind: udp            # av | tcp | udp
-    host: "127.0.0.1"
+  - id: hamnen
+    name: "Hamnen AIS"
+    kind: nmea-udp
+    host: "0.0.0.0"
     port: 10110
-    url: ""
     position: hem
+```
+
+### Testa utan egna mottagare: `scripts/sim_sensors.py`
+
+Simulatorn skickar riktiga protokoll: BEAST (binära Mode S-ramar med identitet, position, fart och status, även med lågt NIC), SBS på 30003, readsb-JSON över HTTP och AIS `!AIVDM` (typ 1/2/3/5/18/24) över TCP och UDP, med rörliga mål runt olika sensorplatser, skräpdata, en sensor som tappar anslutningen och kommer tillbaka, en stängd port, mål som också syns hos adsb.fi och ett stört område (NIC 0) som ska ge larm.
+
+```sh
+python scripts/sim_sensors.py serve --minutes 15          # starta simulerade mottagare
+python scripts/sim_sensors.py check http://127.0.0.1:8000/ --apply   # lägg in sensorerna och kontrollera
 ```
 
 ## Färger på flygplan
