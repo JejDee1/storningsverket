@@ -1,0 +1,64 @@
+"""Top bar: KARTLÄGE group aligned with the other buttons, and no empty bordered boxes (v0.4.0)."""
+
+
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+STATIC = ROOT / "src" / "storningsverket" / "static"
+CSS = (STATIC / "style.css").read_text(encoding="utf-8")
+LEAFLET_MAX = 1000  # .leaflet-top/.leaflet-bottom controls
+
+
+def _playwright_python():
+    for cand in (sys.executable, "/tmp/stv-snap/.v/bin/python"):
+        if Path(cand).exists() and subprocess.run([cand, "-c", "import playwright"], capture_output=True).returncode == 0:
+            return cand
+    return None
+
+
+@pytest.mark.skipif(not shutil.which("google-chrome") and not shutil.which("chromium"), reason="no browser")
+def test_browser_topbar_symmetry_and_no_empty_boxes(tmp_path, monkeypatch):
+    """Real browser: KARTLÄGE buttons share top/height/centre with the other top-bar buttons; no empty bordered boxes."""
+    py = _playwright_python()
+    if not py:
+        pytest.skip("playwright not installed")
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    cfg = tmp_path / "config.yaml"
+    cfg.write_text(
+        f"data_dir: {tmp_path}/data\ndatabase: {tmp_path}/data/stv.sqlite\nport: {port}\n"
+        f"adsb: {{sources: [adsb.fi], poll_seconds: 3600, readsb_url: {tmp_path}/none.json}}\n"
+        "ais: {enabled: false}\ncrosscheck: {enabled: false}\nreports: {auto: false}\nnotifications: {enabled: false}\n"
+        "coverage: {enabled: false}\n",
+        encoding="utf-8",
+    )
+    # No DISPLAY: headless Chrome's software WebGL fails if DISPLAY points at a dead X server.
+    env = {"STV_CONFIG": str(cfg), "PATH": "/usr/bin:/bin", "HOME": str(tmp_path)}
+    srv = subprocess.Popen([sys.executable, "-c", "from storningsverket.cli import main; main(['serve'])"], env={**env, "PYTHONPATH": str(ROOT / "src")},
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        import urllib.request
+
+        for _ in range(60):
+            try:
+                urllib.request.urlopen(f"http://127.0.0.1:{port}/api/health", timeout=1)
+                break
+            except OSError:
+                time.sleep(0.5)
+        chrome = shutil.which("google-chrome") or shutil.which("chromium")
+        r = subprocess.run([py, str(ROOT / "scripts" / "check_topbar.py"), f"http://127.0.0.1:{port}/"],
+                           env={**env, "STV_CHROME": chrome}, capture_output=True, text=True, timeout=300)
+        assert r.returncode == 0, r.stdout + r.stderr
+        assert ", 0 fel" in r.stdout
+    finally:
+        srv.terminate()
+        srv.wait(timeout=10)

@@ -67,6 +67,9 @@ ITEMS = [
     ("kartmeny (högerklick)", "#ctx-menu",
      f"(() => {{ const m = {MAP_EL}; STV.openCtxMenu(m.left + m.width / 2, m.top + m.height / 2, 57.7, 12.4); }})()",
      "document.getElementById('ctx-menu').classList.add('hidden')", True, None),
+    ("kartmeny: undermeny sensorplats", "#ctx-sub",
+     f"(() => {{ const m = {MAP_EL}; STV.openCtxMenu(m.left + m.width / 2, m.top + m.height / 2, 57.7, 12.4); document.getElementById('ctx-sensor-btn').click(); }})()",
+     "document.getElementById('ctx-menu').classList.add('hidden')", True, None),
     ("tidslinje (uppspelning)", "#playback-bar", "STV.runAction('pb-toggle')", "STV.runAction('pb-toggle')", True, None),
     ("infokort C2 (hovring)", "#hover-card",
      "(() => { const a = STV.state.aircraft.find(x => x._lat); if (!a) return; STV.map.jumpTo({center: [a._lng, a._lat]}); STV.state.hover = {kind: 'ac', key: String(a.icao), pinned: true}; })()",
@@ -107,7 +110,8 @@ async def run(url: str, out_dir: str | None, chrome: str | None, shots: dict[str
         vw, vh = (int(x) for x in os.environ.get("STV_VIEWPORT", "1600x900").split("x"))
         pg = await b.new_page(viewport={"width": vw, "height": vh})
         await pg.goto(url, wait_until="networkidle")
-        await pg.evaluate("localStorage.removeItem('stv.reglage.pos'); localStorage.removeItem('stv.reglage.open')")
+        await pg.evaluate("localStorage.removeItem('stv.reglage.pos'); localStorage.removeItem('stv.reglage.open'); localStorage.setItem('stv.test.noauto', '1')")
+        await pg.reload(wait_until="networkidle")
         inject = os.environ.get("STV_STACK_INJECT_CSS")  # self-test: re-create the old bug
         if inject:
             await pg.add_style_tag(content=inject)

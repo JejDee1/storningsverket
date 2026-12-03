@@ -90,7 +90,9 @@ def test_small_icon_sizes_use_simplified_symbol_and_brand_assets_exist():
     help_head = html.split('id="help"', 1)[1].split("</h1>", 1)[0]
     # vector logo in the UI (crisp at 100/200/300 %), PNG fallbacks rendered from the vector
     assert 'src="/static/brand/logo-dark.svg" width="152" height="40"' in help_head
-    assert html.count('src="/static/brand/logo-dark.svg" width="121" height="32"') == 2  # top bar + RUTNÄT/DELAD panel
+    # v0.4.0: larger logo so 'PEJL m/26' is readable
+    assert 'class="brand-logo" src="/static/brand/logo-dark.svg" width="201" height="53"' in html  # top bar
+    assert 'class="alt-logo" src="/static/brand/logo-dark.svg" width="144" height="38"' in html  # RUTNÄT/DELAD panel
     assert "STÖRNINGSVERKET</span>" not in html.split('class="brand"', 1)[1][:600]
     svg = (static / "brand" / "logo-dark.svg").read_text(encoding="utf-8")
     assert svg.startswith("<svg") and 'fill="#ffffff"' in svg and "#0e0e0e" in svg

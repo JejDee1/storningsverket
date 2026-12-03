@@ -147,6 +147,7 @@ def test_barentswatch_fetch_filters_area(tmp_path, monkeypatch):
 
 
 def test_receivers_saved_to_config_with_position_and_applied(tmp_path, monkeypatch):
+    """Old two-receiver API still works and lands in the sensors list (ids adsb/ais)."""
     c, s, cfg = _client(tmp_path, monkeypatch)
     try:
         body = {
@@ -155,31 +156,28 @@ def test_receivers_saved_to_config_with_position_and_applied(tmp_path, monkeypat
         }
         r = c.post("/api/settings/receivers", json=body)
         assert r.status_code == 200, r.text
-        j = r.json()
-        assert j["receiver_positions"]["adsb"] == {"follows_home": False, "name": "Taket", "lat": 57.71, "lon": 12.45, "alt_m": 120.0}
-        assert j["receiver_positions"]["ais"]["follows_home"] and j["receiver_positions"]["ais"]["lat"] == 57.7
+        by = {x["id"]: x for x in r.json()["sensors"]}
+        assert (by["adsb"]["follows_home"], by["adsb"]["place_name"], by["adsb"]["lat"], by["adsb"]["alt_m"]) == (False, "Taket", 57.71, 120.0)
+        assert by["ais"]["follows_home"] and by["ais"]["lat"] == 57.7 and by["ais"]["kind"] == "nmea-udp"
         text = cfg.read_text()
         assert "# egen kommentar" in text and "# Min konfiguration" in text
         d = yaml.safe_load(text)
-        assert d["receivers"]["adsb"]["kind"] == "beast" and d["receivers"]["adsb"]["position"] == "egen"
-        assert d["receivers"]["ais"]["position"] == "hem" and "lat" not in d["receivers"]["ais"]
+        assert [x["id"] for x in d["sensors"]] == ["adsb", "ais"] and d["sensors"][0]["position"] == "egen"
+        assert d["sensors"][1]["position"] == "hem" and "lat" not in d["sensors"][1]
         mgr = get_manager()
-        assert mgr is not None and mgr.adsb.kind == "beast" and mgr.adsb.ref == (57.71, 12.45)
-        assert mgr.ais.kind == "udp" and mgr.ais.ref == (57.7, 12.4)
-        # reload from disk gives the same
+        assert mgr.inputs["adsb"].kind == "beast" and mgr.inputs["adsb"].ref == (57.71, 12.45)
+        assert mgr.inputs["ais"].kind == "udp" and mgr.inputs["ais"].ref == (57.7, 12.4)
         s2 = load_settings()
-        assert s2.receivers.adsb.position == "egen" and s2.receivers.adsb.lat == 57.71 and s2.receivers.ais.position == "hem"
-        # home moves: the AIS receiver at "samma som hem" follows, the own-position one does not
+        assert s2.sensors[0].position == "egen" and s2.sensors[0].lat == 57.71 and s2.sensors[1].position == "hem"
+        # home moves: the sensor at "samma som pejlplats" follows, the own-position one does not
         assert c.post("/api/home", json={"name": "Visby", "lat": 57.63, "lon": 18.29}).json()["ok"]
-        assert mgr.ais.ref == (57.63, 18.29) and mgr.adsb.ref == (57.71, 12.45)
+        assert mgr.inputs["ais"].ref == (57.63, 18.29) and mgr.inputs["adsb"].ref == (57.71, 12.45)
         st = c.get("/api/status").json()["receivers"]
-        assert st["adsb"]["kind"] == "beast" and st["ais"]["position"]["name"] == "Visby"
-        # bad input
+        assert st["n"] == 2 and {x["id"]: x for x in st["sensors"]}["ais"]["lat"] == 57.63
         assert c.post("/api/settings/receivers", json={"adsb": {"kind": "beast", "position": "egen"}}).status_code == 400
         assert c.post("/api/settings/receivers", json={"adsb": {"kind": "nope"}}).status_code == 400
-        # turn off again; block is rewritten, not duplicated
         assert c.post("/api/settings/receivers", json={"adsb": {"kind": "av"}, "ais": {"kind": "av"}}).status_code == 200
-        assert cfg.read_text().count("receivers:") == 1
+        assert cfg.read_text().count("sensors:") == 1 and "receivers:" not in cfg.read_text()
     finally:
         stop_manager()
 
@@ -223,4 +221,4 @@ def test_settings_ui_wiring():
     # key inputs are masked and never prefilled from the server
     for field in ("aisstream_key", "barentswatch_client_id", "barentswatch_client_secret", "aishub_username"):
         assert f'type="password" data-field="{field}"' in html
-    assert html.count('data-rx="position"') == 2 and "SAMMA SOM PEJLPLATS" in html
+    assert html.count('data-rx="position"') == 1 and "SAMMA SOM PEJLPLATS" in html  # template row

@@ -72,7 +72,10 @@ def test_collect_and_write_files(tmp_path, monkeypatch):
     post = (out / f"bluesky-{DAY}.txt").read_text(encoding="utf-8")
     assert len(post) <= BLUESKY_LIMIT and meta["bluesky_chars"] == len(post)
     assert "#GNSS" in post and "Fotskäl" in post
-    assert list_reports(s) == [DAY]
+    assert [x["day"] for x in list_reports(s)] == [DAY] and list_reports(s)[0]["level"] == "P1"
+    assert (out / f"rapport-{DAY}.txt").is_file() and (out / f"rapport-{DAY}.pdf").is_file()
+    assert (out / f"rapport-{DAY}.pdf").stat().st_size > 200
+    assert "21:00" in (out / f"rapport-{DAY}.txt").read_text(encoding="utf-8") or "Fönster" in (out / f"rapport-{DAY}.txt").read_text(encoding="utf-8")
 
 
 def test_bluesky_text_never_exceeds_limit():
@@ -109,6 +112,6 @@ def test_report_api(tmp_path, monkeypatch):
     assert c.get(f"/api/reports/{DAY}").status_code == 404
     meta = c.post(f"/api/reports/{DAY}").json()
     assert meta["n_red_cells"] == 1 and "dir" not in meta
-    assert c.get("/api/reports").json()["reports"] == [DAY]
+    assert c.get("/api/reports").json()["reports"][0]["day"] == DAY
     assert c.get(f"/api/reports/{DAY}/stv-{DAY}.csv").text.startswith("typ,")
     assert c.get(f"/api/reports/{DAY}/..%2F..%2Fstv.sqlite").status_code == 404

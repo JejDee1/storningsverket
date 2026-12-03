@@ -32,34 +32,36 @@ def test_sensor_position_from_map_saved_and_listed(tmp_path, monkeypatch):
     c, s, cfg = _client(tmp_path, monkeypatch)
     try:
         assert c.get("/api/sensors").json() == {"sensors": []}
-        r = c.post("/api/settings/receivers", json={"adsb": {"kind": "sbs", "host": "127.0.0.1", "port": 1}, "ais": {"kind": "av"}})
-        assert r.status_code == 200
+        r = c.post("/api/settings/sensors", json={"sensors": [{"name": "Taket", "kind": "sbs", "host": "127.0.0.1", "port": 1}]})
+        assert r.status_code == 200, r.text
         sn = c.get("/api/sensors").json()["sensors"]
         assert len(sn) == 1 and sn[0]["family"] == "adsb" and sn[0]["follows_home"] and (sn[0]["lat"], sn[0]["lon"]) == (57.7, 12.4)
-        # right-click "Ange sensorplats här": saved to config.yaml, no restart
-        r = c.post("/api/settings/sensor-position", json={"family": "adsb", "lat": 57.8123, "lon": 12.6, "name": "Masten"})
+        sid = sn[0]["id"]
+        # map menu "Ange sensorplats här" -> that sensor: saved to config.yaml, no restart
+        r = c.post("/api/settings/sensor-position", json={"id": sid, "lat": 57.8123, "lon": 12.6, "place_name": "Masten"})
         assert r.status_code == 200 and r.json()["ok"], r.text
         sn = r.json()["sensors"]
-        assert sn[0]["name"] == "Masten" and not sn[0]["follows_home"] and sn[0]["lat"] == 57.8123
+        assert sn[0]["name"] == "Taket" and sn[0]["place_name"] == "Masten" and not sn[0]["follows_home"] and sn[0]["lat"] == 57.8123
         d = yaml.safe_load(cfg.read_text())
-        assert d["receivers"]["adsb"]["position"] == "egen" and d["receivers"]["adsb"]["lat"] == 57.8123
-        assert get_manager().adsb.ref == (57.8123, 12.6)
-        # without a name it gets a clear default
-        r = c.post("/api/settings/sensor-position", json={"family": "adsb", "lat": 57.5, "lon": 12.5})
-        assert r.json()["sensors"][0]["name"] in ("Masten", "ADS-B-sensor")
+        assert d["sensors"][0]["position"] == "egen" and d["sensors"][0]["lat"] == 57.8123 and "receivers" not in d
+        assert get_manager().inputs[sid].ref == (57.8123, 12.6)
         # back to "samma som pejlplats"
-        r = c.post("/api/settings/sensor-position", json={"family": "adsb", "follow": True})
+        r = c.post("/api/settings/sensor-position", json={"id": sid, "follow": True})
         assert r.json()["sensors"][0]["follows_home"]
-        assert yaml.safe_load(cfg.read_text())["receivers"]["adsb"]["position"] == "hem"
-        # new sensor directly from the map (choose type)
-        r = c.post("/api/settings/sensor-position", json={"family": "ais", "kind": "udp", "host": "127.0.0.1", "lat": 57.6, "lon": 12.3})
-        assert r.status_code == 200
-        fams = {x["family"]: x for x in r.json()["sensors"]}
-        assert fams["ais"]["name"] == "AIS-sensor" and fams["ais"]["lat"] == 57.6
+        assert yaml.safe_load(cfg.read_text())["sensors"][0]["position"] == "hem"
+        # "Ny sensor här" straight from the map (type chosen)
+        r = c.post("/api/settings/sensor-position", json={"new": True, "kind": "nmea-udp", "lat": 57.6, "lon": 12.3})
+        assert r.status_code == 200, r.text
+        new_id = r.json()["id"]
+        x = {y["id"]: y for y in r.json()["sensors"]}[new_id]
+        assert x["family"] == "ais" and x["lat"] == 57.6 and x["name"] == "Sensor 2"
+        # old clients (family instead of id) still move the first sensor of that family
+        r = c.post("/api/settings/sensor-position", json={"family": "adsb", "lat": 57.5, "lon": 12.5})
+        assert r.status_code == 200 and r.json()["sensors"][0]["lat"] == 57.5
         # errors
-        assert c.post("/api/settings/sensor-position", json={"family": "x", "lat": 1, "lon": 1}).status_code == 400
-        assert c.post("/api/settings/sensor-position", json={"family": "adsb", "lat": 99, "lon": 1}).status_code == 400
-        assert c.post("/api/settings/sensor-position", json={"family": "adsb", "lat": 57, "lon": 12}, headers={"Origin": "http://evil.example"}).status_code == 403
+        assert c.post("/api/settings/sensor-position", json={"id": "nope", "lat": 1, "lon": 1}).status_code == 400
+        assert c.post("/api/settings/sensor-position", json={"id": sid, "lat": 99, "lon": 1}).status_code == 400
+        assert c.post("/api/settings/sensor-position", json={"id": sid, "lat": 57, "lon": 12}, headers={"Origin": "http://evil.example"}).status_code == 403
     finally:
         stop_manager()
 
@@ -67,10 +69,12 @@ def test_sensor_position_from_map_saved_and_listed(tmp_path, monkeypatch):
 def test_position_aliases(tmp_path, monkeypatch):
     c, s, cfg = _client(tmp_path, monkeypatch)
     try:
-        r = c.post("/api/settings/receivers", json={"adsb": {"kind": "sbs", "port": 1, "position": "sensorplats", "lat": 57.1, "lon": 12.1}, "ais": {"kind": "udp", "port": 1, "position": "pejlplats"}})
+        r = c.post("/api/settings/sensors", json={"sensors": [
+            {"kind": "sbs", "port": 1, "position": "sensorplats", "lat": 57.1, "lon": 12.1},
+            {"kind": "udp", "port": 1, "position": "pejlplats"}]})
         assert r.status_code == 200, r.text
-        p = r.json()["receiver_positions"]
-        assert not p["adsb"]["follows_home"] and p["ais"]["follows_home"]
+        p = r.json()["sensors"]
+        assert not p[0]["follows_home"] and p[1]["follows_home"] and p[1]["kind"] == "nmea-udp"
     finally:
         stop_manager()
 
@@ -88,9 +92,8 @@ def test_sensor_and_owner_ui_wiring():
     js = (STATIC / "app.js").read_text(encoding="utf-8")
     alt = (STATIC / "alt-view.js").read_text(encoding="utf-8")
     terms = (STATIC / "terms.js").read_text(encoding="utf-8")
-    for fam in ("adsb", "ais"):
-        assert f'data-ctx-sensor="{fam}"' in html
-    assert html.count('data-ract="center"') == 2 and "KARTANS MITT" in html
+    assert 'id="ctx-sensor-btn"' in html and 'id="ctx-sub"' in html and "NY ${TERMS.sensor} HÄR" in js
+    assert html.count('data-ract="center"') == 1 and "KARTANS MITT" in html  # one template row, cloned per sensor
     assert 'data-act="sensors"' in html and 'data-act="owner-filter"' in html and 'id="st-owner"' in html
     assert '"j": "owner-filter"' in js and '"o": "settings"' in js
     assert "/api/settings/sensor-position" in js and "/api/sensors" in js and "sensor-pt" in js

@@ -143,7 +143,7 @@ def test_connection_test_reports_refused_port_in_swedish() -> None:
 def test_nmea_tcp_and_udp_inputs_feed_vessels() -> None:
     lines = (
         "!AIVDM,1,1,,A,15MgK45P3@G?fl0E`JbR0OwT0@MS,0*4E\r\n"
-        "!AIVDM,1,1,,B,13u?etPv2;0n:dDPwUM1U1Cb069D,0*24\r\n"
+        "!AIVDM,1,1,,A,13u?etPv2;0n:dDPwUM1U1Cb069D,0*24\r\n"
     ).encode()
     srv = _Server(lines)
     try:
@@ -156,8 +156,10 @@ def test_nmea_tcp_and_udp_inputs_feed_vessels() -> None:
     probe.bind(("127.0.0.1", 0))
     uport = probe.getsockname()[1]
     probe.close()
+    from storningsverket.config import SensorConfig
+
     st = Settings()
-    st.receivers.ais.kind, st.receivers.ais.port = "udp", uport
+    st.sensors = [SensorConfig(id="ais1", name="Taket AIS", kind="nmea-udp", port=uport)]
     mgr = Receivers(st)
     mgr.apply()
     try:
@@ -170,8 +172,9 @@ def test_nmea_tcp_and_udp_inputs_feed_vessels() -> None:
                 break
             time.sleep(0.1)
         vs = mgr.vessels()
-        assert len(vs) == 2 and all(v["source"] == "egen:nmea-udp" for v in vs)
-        assert mgr.status()["ais"]["receiving"]
+        assert len(vs) == 2 and all(v["source"] == "egen:nmea-udp@ais1" for v in vs)
+        st_ = mgr.status()
+        assert st_["n_receiving"] == 1 and st_["sensors"][0]["receiving"] and st_["sensors"][0]["name"] == "Taket AIS"
     finally:
         mgr.stop()
 
@@ -190,6 +193,7 @@ def test_merge_local_dedupes_by_hex_and_marks_source() -> None:
     assert m["lat"] == 57.71 and m["t"] == "A320" and m["r"] == "SE-ROM" and "nic" not in m  # SBS: no integrity mixed in
     res = process_payload(out, Settings(), "adsb.fi")
     src = {r["icao"]: r["source"] for r in res["observations"]}
-    assert src["4ac9e5"] == "egen:sbs" and src["111111"] == "egen:beast" and src["abcdef"] == "adsb.fi"
+    # seen by the network too: own sensor stays first, the network is named after it
+    assert src["4ac9e5"] == "egen:sbs+nät" and src["111111"] == "egen:beast" and src["abcdef"] == "adsb.fi"
     alone = merge_local(None, local)
     assert len(alone["ac"]) == 2
