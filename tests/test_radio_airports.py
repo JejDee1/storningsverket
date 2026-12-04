@@ -1,4 +1,5 @@
 """FLYGPLATSER (RADIO): station metadata from Flygradio Live, positions from OurAirports."""
+import re
 from pathlib import Path
 
 from storningsverket.radio.airports import geojson, parse_streams
@@ -94,6 +95,13 @@ def test_prefs_on_by_default_and_resolve_gated(tmp_path, monkeypatch):
 
 
 def test_no_stream_urls_shipped():
+    """No list of stream URLs is shipped. Since round 4 (owner-approved local pass-through) the only
+    stream URL patterns are Flygradio Live's public mount scheme, built from a station key at click time."""
     root = Path(__file__).resolve().parents[1] / "src/storningsverket"
     for f in list((root / "static").glob("*.js")) + [root / "radio/airports.py"]:
-        assert "/live/" not in f.read_text(encoding="utf-8").replace('url.startswith("/")', ""), f
+        txt = f.read_text(encoding="utf-8").replace('url.startswith("/")', "")
+        allowed = ['"https://flygradiolive.se/live/" + st.key + ".mp3"', 'relayBase + "/live/" + key + ".mp3"', r"/flygradiolive\.se\/live\/([a-z0-9_]+)\.mp3/", '" + RADIO_MAX + "']
+        for a in allowed:
+            txt = txt.replace(a, "")
+        assert "/live/" not in txt, f
+        assert not re.search(r"flygradiolive\.se/live/[a-z0-9_]+\.mp3", txt), f

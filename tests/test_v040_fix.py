@@ -50,8 +50,9 @@ def test_hexes_finer_resolution_same_bucket(tmp_path, monkeypatch):
 def test_hex_style_calm():
     i = APP.index('id: "hex-fill"')
     block = APP[i:APP.index('id: "hex-line"') + 600]
-    assert '["red", "yellow", "green"], true, false' in block  # insufficient cells not drawn
-    assert '["red", "yellow"], true, false' in block  # outlines only for jamming cells
+    # round 4: only disturbed cells are drawn at all (fill and outline), healthy ones never
+    assert block.count('filter: ["match", ["get", "band"], ["red", "yellow"], true, false]') == 2
+    assert '"green"' not in block.split('"fill-color"')[0]
     assert '"line-width": 0.8' not in block
     assert "function hexRes()" in APP and '"?res=" + hexRes()' in APP
 

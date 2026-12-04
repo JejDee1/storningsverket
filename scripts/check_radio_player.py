@@ -16,6 +16,7 @@ import struct
 import sys
 import wave
 
+import json
 from playwright.sync_api import sync_playwright
 
 URL = os.environ.get("STV_URL", "http://127.0.0.1:8770/")
@@ -40,6 +41,22 @@ def mock_wav(seconds: int = 30, rate: int = 8000) -> bytes:
     return buf.getvalue()
 
 
+FAKE = "http://127.0.0.1:59997"
+
+
+def mock_mp3() -> bytes:
+    import os
+    import shutil
+    import subprocess
+    import tempfile
+
+    out = os.path.join(tempfile.mkdtemp(), "t.mp3")
+    # a tone with pauses, so NIVÅ moves and the state switches MOTTAGNING / TYST
+    subprocess.run([shutil.which("ffmpeg") or "ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i",
+                    "sine=frequency=700:duration=30,volume='if(lt(mod(t,2),1),1,0)':eval=frame", "-ac", "1", "-ar", "16000", "-b:a", "8k", out], check=True)
+    return open(out, "rb").read()
+
+
 def main() -> int:
     ok = fail = 0
     stream_hits: list[str] = []
@@ -52,7 +69,8 @@ def main() -> int:
             fail += 1
         print(("OK   " if cond else "FEL  ") + name + (f"  ({info})" if info else ""), flush=True)
 
-    wav = mock_wav()
+    wav = mock_wav()  # noqa: F841 (kept for the direct fallback)
+    mp3 = mock_mp3()
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=[
             "--use-gl=swiftshader", "--enable-webgl", "--ignore-gpu-blocklist", "--no-sandbox", "--autoplay-policy=no-user-gesture-required"])
@@ -60,9 +78,12 @@ def main() -> int:
 
         def live(route):
             stream_hits.append(route.request.url)
-            route.fulfill(status=200, body=wav, headers={"Content-Type": "audio/wav", "Access-Control-Allow-Origin": "*"})
+            route.fulfill(status=200, body=mp3, headers={"Content-Type": "audio/mpeg", "Access-Control-Allow-Origin": "*"})
 
+        # the local pass-through (127.0.0.1) is mocked: same URL scheme, a generated MP3 tone
+        ctx.route(FAKE + "/live/**", live)
         ctx.route("https://flygradiolive.se/live/**", live)
+        ctx.route("**/api/radio/relay", lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps({"ok": True, "base": FAKE, "port": 59997, "max": 6})))
         ctx.route("https://flygradiolive.se/", lambda r: r.fulfill(status=200, body="<html><title>Flygradio Live (test)</title></html>", headers={"Content-Type": "text/html"}))
         page = ctx.new_page()
         page.goto(URL, wait_until="domcontentloaded")
@@ -94,7 +115,7 @@ def main() -> int:
         check(vis, "PÅ: STV-mottagarfönstret öppnas")
         check(page.inner_text("#radio-freq") == "118.600", "PÅ: frekvens som stor avläsning", page.inner_text("#radio-freq"))
         check("ESGG" in page.inner_text("#radio-icao"), "PÅ: ICAO visas")
-        check(any(u.endswith("/live/landvetter_twr.mp3") for u in stream_hits), "PÅ: strömmen spelas direkt från flygradiolive.se (adress löst vid klick)", ", ".join(stream_hits)[:120])
+        check(any(u.endswith("/live/landvetter_twr.mp3") for u in stream_hits), "PÅ: strömmen spelas via den lokala genomkopplingen (127.0.0.1/live/<station>.mp3)", ", ".join(stream_hits)[:120])
         lit = page.evaluate("() => document.querySelectorAll('#radio-level i.on').length")
         sig = page.evaluate("() => document.querySelectorAll('#radio-signal i.on').length")
         check(sig > 0, "PÅ: signalmätare", str(sig))

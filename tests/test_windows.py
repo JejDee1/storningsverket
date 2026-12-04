@@ -96,6 +96,11 @@ def test_browser_windows_no_overflow(tmp_path, monkeypatch):
                            env={**env, "STV_CHROME": chrome}, capture_output=True, text=True, timeout=600)
         assert r.returncode == 0, r.stdout + r.stderr
         assert ", 0 fel" in r.stdout
+        if shutil.which("ffmpeg"):  # several MOTTAGARE + dock (mocked relay/stream)
+            r = subprocess.run([py, str(ROOT / "scripts" / "check_radio_multi.py"), f"http://127.0.0.1:{port}/"],
+                               env={**env, "STV_CHROME": chrome}, capture_output=True, text=True, timeout=300)
+            assert r.returncode == 0, r.stdout + r.stderr
+            assert ", 0 fel" in r.stdout
     finally:
         srv.terminate()
         srv.wait(timeout=10)

@@ -47,6 +47,9 @@ TRUTH = {
     "sensors": ("!!window.STV.state.snDlg", None),
     "pb-toggle": ("window.STV.state.playback.active", None),
     "radio-player": ("window.STV40.radioPrefs().radio_player", "Shift+M"),
+    "layer-tracks": (f"({VIS})('tracks-line')", "Shift+T"),
+    "close-cards": ("window.STV40.cardsOpen() > 0", None),
+    "radio-min-all": ("window.STV40.radioStates().some((s) => s.min)", "Shift+A"),
 }
 FEEDS = ["adsb", "digitraffic", "kystverket", "aisstream", "aishub", "barentswatch", "egna", "osint", "rinex", "notam"]
 
@@ -128,6 +131,12 @@ def main() -> int:
                     settle()
                     check(act, truth_js, f"tangent {key} ({i + 1})")
                 close_windows()
+        # REGLAGE: no label may overflow or be clipped (labels wrap; FLYGRADIO, MÅLRUTA AV/PÅ, HÄNDELSER ...)
+        over = page.evaluate("""() => [...document.querySelectorAll('#reglage button')].filter((b) => b.offsetParent).filter((b) => {
+            const l = b.querySelector('.lbl') || b; return b.scrollWidth > b.clientWidth + 1 || b.scrollHeight > b.clientHeight + 1 || l.scrollWidth > l.clientWidth + 1; }).map((b) => b.innerText.replace(/\\n/g, ' '))""")
+        n += 1
+        if over:
+            fails.append(f"REGLAGE-knappar flödar över: {over}")
         # KÄLLOR: truth from the server
         for f in FEEDS:
             for i in range(2):

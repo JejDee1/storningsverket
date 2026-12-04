@@ -85,7 +85,7 @@ AUDIT_JS = r"""
 """
 
 CLOSE_JS = """() => { try { window.STV40 && window.STV40.stopRadio && window.STV40.stopRadio(true); } catch (_) {}
-  document.querySelectorAll('.home-dlg, .help, #reglage, #radio-win, #dr-win, .atc-box, #ctx-menu').forEach((e) => { e.classList.add('hidden'); e.setAttribute('aria-hidden','true'); });
+  document.querySelectorAll('.home-dlg, .help, #reglage, .radio-win, #radio-dock, #dr-win, .atc-box, #ctx-menu').forEach((e) => { e.classList.add('hidden'); e.setAttribute('aria-hidden','true'); });
   try { window.STV40.closeAllCards(); } catch (_) {} }"""
 
 
@@ -204,6 +204,7 @@ def main() -> int:
                  "url": "https://flygradiolive.se/live/test.mp3", "source": "https://flygradiolive.se/"})))
             ctx.route("https://flygradiolive.se/live/**", lambda r: r.fulfill(status=200, body=wav, headers={"Content-Type": "audio/wav", "Access-Control-Allow-Origin": "*"}))
             ctx.route("**/api/prefs", lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps({"radio_player": True})))
+            ctx.route("**/api/radio/relay", lambda r: r.fulfill(status=503, content_type="application/json", body=json.dumps({"ok": False})))  # direct (mocked) stream
             pg = ctx.new_page()
             pg.add_init_script("localStorage.setItem('stv.test.noauto','1')")
             pg.goto(a.url, wait_until="domcontentloaded")

@@ -163,5 +163,6 @@ def test_photo_ui_attribution_and_hotlink():
     fn = UI40[i:UI40.index("function closeCard")]
     assert "Planespotters.net</a>" in fn and "© " in fn and "INGET FOTO" in fn
     assert "nofollow" not in fn and "ph.link" in fn and "ph.thumbnail_large || ph.thumbnail" in fn
-    assert re.search(r"\.ac-photo-link \{[^}]*max-height: 160px", (STATIC / "style.css").read_text(encoding="utf-8"))
+    # round 4: compact målruta, photo ~166 px wide (55-60 % of the old ~287 px), aspect kept
+    assert re.search(r"\.ac-photo-link \{[^}]*width: 166px; height: 111px", (STATIC / "style.css").read_text(encoding="utf-8"))
     assert 'id="set-photos"' in HTML and "FLYGPLANSFOTON (PLANESPOTTERS)" in HTML
