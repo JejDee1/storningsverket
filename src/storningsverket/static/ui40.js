@@ -439,6 +439,17 @@
         "icon-opacity": ["case", ["get", "stream"], 1, 0.85],
       },
     });
+    // small amber mark at the upper right of airports that carry KONTROLL channels
+    map.addLayer({
+      id: "radio-ctl", type: "circle", source: "radio",
+      filter: [">", ["coalesce", ["get", "n_control"], 0], 0],
+      layout: { visibility: radioOn ? "visible" : "none" },
+      paint: {
+        "circle-radius": ["interpolate", ["linear"], ["zoom"], 3, 2.6, 8, 3.6],
+        "circle-color": "#ffb000", "circle-stroke-color": "#0b0f0d", "circle-stroke-width": 1.2,
+        "circle-translate": [8, -8],
+      },
+    });
     map.on("click", "radio-pt", (e) => {
       if (window.STV && window.STV.pickFeature && window.STV.pickFeature(e.point, 6)) return;  // a target right on top wins
       const f = e.features && e.features[0]; if (f) openRadioBox(f.properties, e.lngLat);
@@ -463,6 +474,7 @@
     radioOn = !radioOn;
     const map = window.STV && window.STV.map;
     if (map && map.getLayer("radio-pt")) map.setLayoutProperty("radio-pt", "visibility", radioOn ? "visible" : "none");
+    if (map && map.getLayer("radio-ctl")) map.setLayoutProperty("radio-ctl", "visibility", radioOn ? "visible" : "none");
     if (radioOn) {
       paintRadioLayer().then(() => {
         const n = (radioData && radioData.features) || [];
@@ -476,14 +488,24 @@
     if (!box || !body) return;
     const freqs = typeof p.freqs === "string" ? JSON.parse(p.freqs || "[]") : (p.freqs || []);
     const KIND = { civil: "CIVIL", "militär": "MILITÄR", gemensam: "CIVIL/MIL" };
-    let html = "<div class='hc-head atc-head'><span class='hc-tag'>" + escapeHtml(p.icao || "") + "</span><span class='hc-title'>" + escapeHtml(p.name || "") + "</span></div>";
+    const nCtl = Number(p.n_control || 0);
+    let html = "<div class='hc-head atc-head'><span class='hc-tag'>" + escapeHtml(p.icao || "") + "</span><span class='hc-title'>" + escapeHtml(p.name || "") + "</span>"
+      + (nCtl ? "<span class='rad-ctl-badge' title='Har " + nCtl + " kontrollkanal" + (nCtl > 1 ? "er" : "") + " (större område)'>K</span>" : "") + "</div>";
     const stream = !(p.stream === false || p.stream === "false");
     html += "<div class='kv'><span>Typ</span><span>" + escapeHtml(KIND[p.kind] || p.kind || "") + " flygplats</span>";
     if (p.country) html += "<span>Land</span><span>" + escapeHtml(p.country) + "</span>";
-    freqs.forEach((f, i) => {
-      html += "<span>" + escapeHtml(f.role_sv || f.role) + "</span><span>" + escapeHtml(f.freq) + " MHz <span class='muted'>" + escapeHtml(f.name || "") + "</span>"
-        + (stream && radioPrefs.radio_player ? " <button type='button' class='rad-play' data-i='" + i + "' title='Spela i STV'>▶</button>" : "") + "</span>";
-    });
+    const row = (f, i, ctl) => {
+      const tip = ctl ? " title='" + escapeHtml(f.title || "Täcker ett större område än flygplatsen.") + "'" : "";
+      return "<span" + tip + (ctl ? " class='rad-ctl-role'" : "") + ">" + escapeHtml(f.role_sv || f.role) + "</span><span" + tip + (ctl ? " class='rad-ctl'" : "") + ">"
+        + escapeHtml(f.freq) + " MHz <span class='muted'>" + escapeHtml(f.name || "") + "</span>"
+        + (stream && f.key && radioPrefs.radio_player ? " <button type='button' class='rad-play' data-i='" + i + "' title='Spela i STV'>▶</button>" : "") + "</span>";
+    };
+    freqs.forEach((f, i) => { if (f.group !== "kontroll") html += row(f, i, false); });
+    if (freqs.some((f) => f.group === "kontroll")) {
+      const ht = " title='Kontrollkanaler täcker ett större område än flygplatsen (en-route/terminalområde); flygplatsen är den som ansvarar för området.'";
+      html += "<span class='rad-ctl-head'" + ht + ">KONTROLL</span><span class='rad-ctl-head rad-ctl-sub'" + ht + ">större område än flygplatsen</span>";
+      freqs.forEach((f, i) => { if (f.group === "kontroll") html += row(f, i, true); });
+    }
     if (!freqs.length) html += "<span>Frekvens</span><span class='muted'>saknas i öppna data</span>";
     html += "</div>";
     html += "<div class='atc-actions'><button type='button' class='atc-copy rad-copy'>KOPIERA</button>"
@@ -504,7 +526,7 @@
       setTimeout(() => { cb.textContent = "KOPIERA"; }, 1500);
     });
     if (body.querySelector(".rad-listen")) body.querySelector(".rad-listen").addEventListener("click", () => {
-      const f = freqs[0] || {};
+      const f = freqs.find((x) => x.key) || freqs[0] || {};
       listen({ icao: p.icao, name: f.name || p.name, freq: f.freq, key: f.key || "" });
     });
     body.querySelectorAll(".rad-play").forEach((b) => b.addEventListener("click", () => {

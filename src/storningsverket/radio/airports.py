@@ -19,6 +19,7 @@ from typing import Any
 
 import httpx
 
+from storningsverket.radio import control as _control
 from storningsverket.radio.major import MAJOR
 
 SITE = "https://flygradiolive.se/"
@@ -68,7 +69,16 @@ SNAPSHOT = [
     ("skovde_120_35", "Norrköping TWR", "TWR", "ESSP", "120.350"),
     ("ska_edeby_twr", "Skå-Edeby TWR", "TWR", "ESKS", "123.200"),
     ("alingsas_118_75", "Sindal AFIS", "AFIS", "EKSN", "118.750"),
+    ("stockholm_ctl", "Stockholm Control", "ACC", "ESSA", "123.750"),
 ]
+# Control channels without an aerodrome in the built-in snapshot (key, name, tag, freq).
+SNAPSHOT_CONTROL = [
+    ("gbg_kontroll", "Göteborg Control", "South Sector", "124.675"),
+    ("sweden_control_acc", "Sweden Control ACC", "ACC / EN-ROUTE", "124.405"),
+    ("sweden_control", "Sweden Control", "ACC Sector", "128.625"),
+    ("sweden_control_s9", "Sweden Control S9", "ACC Sector 9", "135.985"),
+]
+CONTROL_ROLES = ("ACC", "CTL")
 
 _STREAM_URL = re.compile(r'mountKey:\s*"(?P<key>[^"]*)".*?name:\s*"(?P<name>[^"]*)".*?icao:\s*"(?P<icao>[^"]*)".*?freq:\s*"(?P<freq>[^"]*)".*?url:\s*"(?P<url>[^"]*)"', re.S)
 _STREAM = re.compile(
@@ -194,6 +204,50 @@ def stations(settings: Any, *, http: httpx.Client | None = None, force: bool = F
             return {"stations": _snapshot(), "source": "inbyggd lista", "fetched": 0}
 
 
+def _freq(s: dict[str, str]) -> dict[str, str]:
+    return {"role": s["role"], "role_sv": ROLE_SV.get(s["role"], s["role"]), "name": s["name"], "freq": s["freq"], "key": s.get("key", "")}
+
+
+def control_channels(st: dict[str, Any], pos: dict[str, dict[str, Any]] | None = None) -> list[dict[str, Any]]:
+    """All control channels on Flygradio Live, each with the responsible airport (see radio/control.py).
+
+    Channels without an aerodrome come from the full list ("all"); channels tagged with an aerodrome
+    and the role ACC/CTL (e.g. "Stockholm Control ACC / ESSA", "Såtenäs F7 CTL") stay at that aerodrome
+    unless the table names another one.
+    """
+    pos = pos if pos is not None else positions()
+    big = {k: v for k, v in pos.items() if k in MAJOR or k in {s["icao"] for s in st.get("stations", [])}}
+    allst = st.get("all")
+    if allst is None:
+        allst = [{"key": s["key"], "name": s["name"], "tag": s["role"] + " / " + s["icao"], "freq": s["freq"]} for s in st.get("stations", [])]
+        if st.get("source") == "inbyggd lista":  # built-in snapshot: add its control channels
+            allst += [{"key": k, "name": n, "tag": t, "freq": f} for k, n, t, f in SNAPSHOT_CONTROL]
+    out: list[dict[str, Any]] = []
+    seen: set[tuple[str, str]] = set()
+    for x in allst:
+        m = _ICAO.search(str(x.get("tag", "")).upper())
+        if m and m.group(1) not in CONTROL_ROLES:
+            continue
+        if not _control.is_control(x):
+            continue
+        a = _control.assign(x, big) if not m else None
+        if m and a is None:
+            row = _control.assign(x)
+            a = {"icao": CORRECT.get(x["key"], m.group(2)), "area": (row or {}).get("area") or f"{x['name']}: kontrollområdet runt flygplatsen",
+                 "basis": "märkt med flygplatsen på Flygradio Live", "rule": "icao"}
+            if row and row.get("rule") in ("0", "1"):
+                a = row
+        if not a or (x["name"].lower(), x["freq"]) in seen:
+            continue
+        seen.add((x["name"].lower(), x["freq"]))
+        role = m.group(1) if m else "ACC"
+        out.append({"role": role, "role_sv": "Kontroll", "name": x["name"], "freq": x["freq"], "key": x.get("key", ""),
+                    "group": "kontroll", "icao": a["icao"], "area": a["area"], "basis": a["basis"],
+                    "title": "Täcker ett större område än flygplatsen: " + a["area"] + "."})
+    out.sort(key=lambda c: (c["icao"], c["freq"]))
+    return out
+
+
 def geojson(settings: Any, **kw: Any) -> dict[str, Any]:
     st = stations(settings, **kw)
     pos = positions()
@@ -211,6 +265,7 @@ def geojson(settings: Any, **kw: Any) -> dict[str, Any]:
     by: dict[str, list[dict[str, str]]] = {}
     for s in keep:
         by.setdefault(s["icao"], []).append(s)
+    ctl = control_channels(st, pos)
     feats = []
     missing = []
     for icao, lst in sorted(by.items()):
@@ -219,17 +274,19 @@ def geojson(settings: Any, **kw: Any) -> dict[str, Any]:
             missing.append(icao)
             continue
         kind = MILITARY.get(icao) or ("militär" if p["military"] else "civil")
-        freqs = [{"role": s["role"], "role_sv": ROLE_SV.get(s["role"], s["role"]), "name": s["name"], "freq": s["freq"], "key": s.get("key", "")}
-                 for s in sorted(lst, key=lambda s: (s["role"] != "TWR", s["freq"]))]
+        freqs = [_freq(s) for s in sorted(lst, key=lambda s: (s["role"] != "TWR", s["freq"])) if s["role"] not in CONTROL_ROLES]
+        freqs += [c for c in ctl if c["icao"] == icao]
         kind = MAJOR.get(icao) or kind
         feats.append({
             "type": "Feature",
             "geometry": {"type": "Point", "coordinates": [p["lon"], p["lat"]]},
             "properties": {"icao": icao, "name": p["name"], "kind": kind, "country": p["country"],
                            "freqs": freqs, "stream": True, "listen_url": SITE, "label": icao,
-                           "freq_source": "Flygradio Live", "rank": 0},
+                           "freq_source": "Flygradio Live", "rank": 0,
+                           "n_control": sum(1 for f in freqs if f.get("group") == "kontroll")},
         })
-    # The largest airports without a Flygradio Live stream: same symbols, no LYSSNA.
+    # The largest airports without a Flygradio Live stream: same symbols, no LYSSNA,
+    # unless a control channel belongs to them (then only that channel is playable).
     have = {f["properties"]["icao"] for f in feats}
     oa = ourairports_freqs()
     for icao, kind in sorted(MAJOR.items()):
@@ -238,16 +295,21 @@ def geojson(settings: Any, **kw: Any) -> dict[str, Any]:
             if not p:
                 missing.append(icao)
             continue
+        mine = [c for c in ctl if c["icao"] == icao]
         feats.append({
             "type": "Feature",
             "geometry": {"type": "Point", "coordinates": [p["lon"], p["lat"]]},
             "properties": {"icao": icao, "name": p["name"], "kind": kind, "country": p["country"],
-                           "freqs": oa.get(icao, []), "stream": False, "listen_url": "", "label": icao,
-                           "freq_source": "OurAirports", "rank": 1},
+                           "freqs": oa.get(icao, []) + mine, "stream": bool(mine), "listen_url": SITE if mine else "",
+                           "label": icao, "freq_source": "OurAirports" + (" + Flygradio Live (kontroll)" if mine else ""),
+                           "rank": 0 if mine else 1, "n_control": len(mine)},
         })
+    have = {f["properties"]["icao"] for f in feats}
+    missing += sorted({c["icao"] for c in ctl if c["icao"] not in have})
     return {"type": "FeatureCollection", "features": feats, "source": st.get("source"),
             "fetched": st.get("fetched"), "missing": missing,
             "n_stream": sum(1 for f in feats if f["properties"]["stream"]), "n_total": len(feats),
+            "control": [{k: c[k] for k in ("key", "name", "freq", "icao", "area", "basis")} for c in ctl],
             "note": "Flygplatser med ström: stationslista från Flygradio Live (bara namn och frekvenser). Övriga "
                     "flygplatser: frekvenser från OurAirports (public domain), kan vara inaktuella. Positioner från "
                     "OurAirports. Inte för navigering."}

@@ -780,3 +780,10 @@ a.ext-link { font-size: 10.5px; text-transform: uppercase; white-space: nowrap; 
 .ais-banner .ab-x { color: var(--text); border-color: var(--line, #2b3b36); }
 .vs-key { white-space: nowrap; font-size: 10px; letter-spacing: 0.04em; }
 .vs-key::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--c); margin-right: 4px; vertical-align: 0; border: 1px solid #050807; }
+
+/* v0.4.0 r6: KONTROLL channels in the airport radio list */
+#rad-box .rad-ctl-head { margin-top: 6px; padding-top: 4px; border-top: 1px solid rgba(255, 176, 0, 0.35); color: #ffb000; font-weight: 700; letter-spacing: 0.06em; }
+#rad-box .rad-ctl-head.rad-ctl-sub { font-weight: 400; letter-spacing: 0; color: #c9a25a; font-size: 0.92em; }
+#rad-box .rad-ctl-role { color: #ffb000; }
+#rad-box .rad-ctl, #rad-box .rad-ctl-role { cursor: help; }
+.rad-ctl-badge { margin-left: auto; padding: 0 5px; border: 1px solid #ffb000; color: #ffb000; font-size: 10px; font-weight: 700; line-height: 14px; border-radius: 2px; cursor: help; }
