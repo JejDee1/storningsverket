@@ -353,7 +353,8 @@ canvas { image-rendering: auto; }
 .reglage-grid button.wide { grid-column: span 2; }
 @media (max-width: 600px) { .reglage-grid, .reglage-grid.grid-4 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .reglage button { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; min-height: 40px; padding: 5px 7px; background: var(--bg); border: 1px solid var(--panel-edge); color: var(--text); font-family: inherit; font-size: 11px; letter-spacing: 0.06em; text-align: left; cursor: default; touch-action: manipulation; -webkit-tap-highlight-color: transparent; font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
-.reglage button .lbl { white-space: normal; overflow-wrap: anywhere; line-height: 1.15; max-width: 100%; }
+.reglage button .lbl { white-space: normal; overflow-wrap: normal; word-break: normal; line-height: 1.15; max-width: 100%; }
+/* a label whose longest word does not fit gets two columns (fitReglage), never a mid-word break */
 .reglage kbd { font-family: inherit; font-size: 9px; color: var(--text-dim); letter-spacing: 0.04em; border: 0; padding: 0; background: none; }
 .reglage button:hover:not(:disabled), .reglage button:focus-visible { border-color: var(--cyan); outline: none; }
 .reglage button:active:not(:disabled) { background: #162019; }
@@ -733,19 +734,19 @@ a.ext-link { font-size: 10.5px; text-transform: uppercase; white-space: nowrap; 
 .follow-card .hc-copy, .follow-card .copy-btn { margin-top: 4px; }
 
 /* HÄNDELSEARKIV rows (round 4): dark m/26 rows, level bar on the left, light grey text, level-coloured tag */
-#cases-body .case-row { display: grid; grid-template-columns: 30px 150px 1fr; grid-template-rows: auto auto; gap: 1px 8px; width: 100%; text-align: left; margin: 0 0 4px; padding: 6px 8px 6px 10px; background: #0c1210; color: #c9d4ce; border: 1px solid var(--panel-edge); box-shadow: inset 3px 0 0 var(--cyan); font-family: inherit; font-size: 11px; line-height: 1.3; cursor: pointer; }
+#cases-body .case-row { display: grid; grid-template-columns: 34px max-content minmax(0, 1fr); grid-template-rows: auto auto auto; gap: 1px 8px; width: 100%; text-align: left; margin: 0 0 4px; padding: 6px 8px 6px 10px; background: #0c1210; color: #c9d4ce; border: 1px solid var(--panel-edge); box-shadow: inset 3px 0 0 var(--cyan); font-family: inherit; font-size: 11px; line-height: 1.3; cursor: pointer; }
 #cases-body .case-row:hover, #cases-body .case-row:focus-visible { border-color: var(--cyan); background: #101a16; outline: none; }
 #cases-body .case-row.lvl-P1 { box-shadow: inset 3px 0 0 var(--p1); }
 #cases-body .case-row.lvl-P2 { box-shadow: inset 3px 0 0 var(--p2); }
 #cases-body .case-row.lvl-P3 { box-shadow: inset 3px 0 0 var(--p3); }
-#cases-body .cr-tag { grid-row: 1 / span 2; align-self: start; font-size: 10px; font-weight: 600; letter-spacing: 0.08em; padding: 0 3px; border: 1px solid currentColor; text-align: center; color: var(--cyan); }
+#cases-body .cr-tag { grid-row: 1 / span 3; align-self: start; font-size: 10px; font-weight: 600; letter-spacing: 0.08em; padding: 0 3px; border: 1px solid currentColor; text-align: center; color: var(--cyan); }
 #cases-body .lvl-P1 .cr-tag { color: var(--p1); }
 #cases-body .lvl-P2 .cr-tag { color: var(--p2); }
 #cases-body .lvl-P3 .cr-tag { color: var(--p3); }
 #cases-body .cr-time { color: #e4ece8; white-space: nowrap; }
 #cases-body .cr-place { color: #c9d4ce; overflow-wrap: anywhere; }
-#cases-body .cr-meta { grid-column: 2; color: #9fb0a7; white-space: nowrap; }
-#cases-body .cr-mgrs { grid-column: 3; color: #9fb0a7; white-space: nowrap; }
+#cases-body .cr-meta { grid-column: 2 / 4; color: #9fb0a7; white-space: normal; overflow-wrap: anywhere; }
+#cases-body .cr-mgrs { grid-column: 2 / 4; color: #9fb0a7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .radio-win .rw-dbg { font-size: 9px; color: #8fa197; letter-spacing: 0.04em; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 

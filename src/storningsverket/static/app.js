@@ -2064,6 +2064,17 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
     state.controlsPos = p;
     if (save) lsSet(CTL_POS_KEY, JSON.stringify(p));
   }
+  /* REGLAGE: a button whose longest word does not fit its column spans two columns instead of
+     breaking the word (REFERENSSTATIONER, LÄGESSTATISTIK, ...); re-checked on open and resize. */
+  function fitReglage() {
+    if (!ctlEl || ctlEl.classList.contains("hidden")) return;
+    ctlEl.querySelectorAll(".reglage-grid button.autowide").forEach((b) => b.classList.remove("wide", "autowide"));
+    ctlEl.querySelectorAll(".reglage-grid button").forEach((b) => {
+      const l = b.querySelector(".lbl");
+      if (l && !b.classList.contains("wide") && l.scrollWidth > l.clientWidth + 1) b.classList.add("wide", "autowide");
+    });
+  }
+  window.addEventListener("resize", () => requestAnimationFrame(fitReglage));
   function setControlsOpen(open) {
     state.controls = !!open;
     if (ctlEl) {
@@ -2075,6 +2086,7 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
       ctlBtn.classList.toggle("active", state.controls);
     }
     lsSet(CTL_OPEN_KEY, state.controls ? "1" : "0");
+    if (state.controls) requestAnimationFrame(fitReglage);
     if (state.controls) {
       let p = state.controlsPos;
       if (!p) {
