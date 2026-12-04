@@ -22,7 +22,8 @@ class _S:
 
 def test_parse_streams_only_icao_entries_no_audio_urls():
     st = parse_streams(PAGE)
-    assert {s["icao"] for s in st} == {"ESGG", "ESIB", "ESPE", "ESOK"}
+    # "Karlstad TWR" tagged ESPE (Vidsel) on the site is corrected to ESOK
+    assert {s["icao"] for s in st} == {"ESGG", "ESIB", "ESOK"}
     assert all("url" not in s and "mp3" not in str(s) for s in st)
 
 
@@ -31,8 +32,9 @@ def test_geojson_positions_kind_and_dedupe(tmp_path, monkeypatch):
 
     monkeypatch.setattr(ra, "stations", lambda settings, **kw: {"stations": parse_streams(PAGE), "source": "test", "fetched": 1})
     g = geojson(_S(tmp_path))
-    by = {f["properties"]["icao"]: f for f in g["features"]}
-    assert set(by) == {"ESGG", "ESIB", "ESOK"}  # Karlstad listed under ESPE (Vidsel) is dropped
+    by = {f["properties"]["icao"]: f for f in g["features"] if f["properties"]["stream"]}
+    assert set(by) == {"ESGG", "ESIB", "ESOK"}  # Karlstad listed under ESPE (Vidsel) is not placed at Vidsel
+    assert by["ESIB"]["properties"]["freqs"][0]["key"] == "satenas_twr"
     assert by["ESIB"]["properties"]["kind"] == "militär" and by["ESGG"]["properties"]["kind"] == "civil"
     lon, lat = by["ESGG"]["geometry"]["coordinates"]
     assert abs(lat - 57.66) < 0.05 and abs(lon - 12.28) < 0.05
@@ -45,12 +47,12 @@ def test_offline_snapshot_and_ui_toggle(tmp_path):
     assert len(g["features"]) >= 10
     root = Path(__file__).resolve().parents[1] / "src/storningsverket/static"
     html = (root / "index.html").read_text(encoding="utf-8")
-    assert 'data-act="layer-radio"' in html and "FLYGPLATSER (RADIO)" in html and 'id="rad-player"' in html
+    assert 'data-act="layer-radio"' in html and ">FLYGPLATSER<" in html and 'id="rad-player"' in html
     js = (root / "app.js").read_text(encoding="utf-8")
     assert '"layer-radio"' in js and 'k === "f" && e.shiftKey' in js
 
 
-def test_prefs_off_by_default_and_resolve_gated(tmp_path, monkeypatch):
+def test_prefs_on_by_default_and_resolve_gated(tmp_path, monkeypatch):
     from fastapi.testclient import TestClient
 
     import storningsverket.radio.airports as ra
@@ -61,8 +63,9 @@ def test_prefs_off_by_default_and_resolve_gated(tmp_path, monkeypatch):
     s.data_dir = tmp_path
     s.database = tmp_path / "stv.sqlite"
     c = TestClient(create_app(s))
-    assert c.get("/api/prefs").json()["radio_player"] is False
-    # off: no stream address is handed out
+    assert c.get("/api/prefs").json()["radio_player"] is True  # in-app MOTTAGARE is the default from v0.4.0
+    c.post("/api/prefs", json={"radio_player": False}, headers={"Origin": "http://testserver"})
+    # off (explicit choice): no stream address is handed out
     r = c.get("/api/radio/resolve", params={"icao": "ESGG", "freq": "118.600"})
     assert r.status_code == 403
     # on: resolved from the (mocked) Flygradio Live page at click time

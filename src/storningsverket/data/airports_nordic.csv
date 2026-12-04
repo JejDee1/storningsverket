@@ -355,19 +355,29 @@ EPJA,Jastarnia Airfield,54.71028,18.64528,PL,small,0
 EPKE,Kȩtrzyn-Wilamowo Airfield,54.04714,21.42612,PL,small,0
 EPKG,Kołobrzeg-Bagicz Airfield,54.20008,15.68375,PL,small,0
 EPKI,Kikity,53.98290,20.87722,PL,small,0
+EPKK,Kraków John Paul II International Airport,50.07770,19.78480,PL,large,0
 EPKO,Korne Airfield,54.12977,17.84535,PL,small,0
+EPKS,Krzesiny Military Air Base,52.33170,16.96640,PL,medium,1
+EPKT,Katowice Wojciech Korfanty International Airport,50.47601,19.08070,PL,large,0
+EPLB,Lublin Airport,51.24016,22.71346,PL,large,0
 EPLI,Linowiec Airfield,54.00790,18.49998,PL,small,0
+EPLK,Łask Air Base,51.55170,19.17910,PL,medium,1
+EPLL,Łódź Władysław Reymont Airport,51.72190,19.39810,PL,large,0
 EPMB,Malbork Królewo Air Base,54.02660,19.13572,PL,medium,1
 EPMG,Lotnisko Mrągowo,53.82528,21.31898,PL,small,0
 EPMI,Miroslawiec Military Air Base,53.39510,16.08280,PL,medium,1
+EPMM,Minsk Mazowiecki Military Air Base,52.19550,21.65590,PL,medium,1
+EPMO,Warsaw Modlin Airport,52.45110,20.65180,PL,large,0
 EPNA,Nadarzyce Air Base,53.45488,16.48946,PL,small,1
 EPOD,Olsztyn-Dajtki Airfield,53.77389,20.41347,PL,small,0
 EPOK,Oksywie Air Base / Gdynia-Kosakowo Airfield,54.57970,18.51720,PL,small,1
 EPPI,Piła Airfield,53.17010,16.71109,PL,small,0
+EPPO,Poznań-Ławica Airport,52.42160,16.82336,PL,large,0
 EPPR,Pruszcz Gdański Air Base,54.24800,18.67160,PL,small,1
 EPPS,Śmiłowo Henryk Stokłosa Airfield,53.14496,16.88268,PL,small,0
 EPPZ,Przasnysz-Sierakowo Airfield,53.00835,20.93157,PL,small,0
 EPRD,Mazury Air Camp Airfield,54.13437,21.59875,PL,small,0
+EPRZ,Rzeszów-Jasionka Airport,50.10979,22.02416,PL,large,0
 EPSC,Solidarity Szczecin–Goleniów Airport,53.58470,14.90220,PL,large,0
 EPSD,Szczecin-Dąbie Airfield,53.39066,14.63277,PL,small,0
 EPSK,Słupsk-Krȩpa Airfield,54.41004,17.09057,PL,small,0
@@ -376,6 +386,8 @@ EPSU,Suwałki Airfield,54.07280,22.89920,PL,small,0
 EPSY,Olsztyn-Mazury Airport,53.48190,20.93770,PL,medium,0
 EPTO,Toruń Airfield,53.02920,18.54590,PL,small,0
 EPVK,Karlino Airfield,54.06462,15.81256,PL,small,0
+EPWA,Warsaw Chopin Airport,52.16570,20.96710,PL,large,0
+EPWR,Copernicus Wrocław Airport,51.10372,16.88210,PL,large,0
 EPWT,Watorowo Airfield,53.29852,18.41407,PL,small,0
 EPZI,Zieleń Airfield,53.18850,18.96170,PL,small,0
 EPZW,Zawiszyn Airfield,54.27794,22.53794,PL,small,0
@@ -576,3 +588,4 @@ EYVI,Vilnius International Airport,54.63410,25.28580,LT,large,0
 EYVK,Kyviškes Airfield,54.66830,25.51580,LT,small,0
 EYVP,Paluknys Airfield,54.47975,24.98980,LT,small,0
 EYZA,Zarasai Airfield,55.75197,26.26196,LT,small,0
+UMKK,Khrabrovo Airport,54.89161,20.59856,RU,large,0

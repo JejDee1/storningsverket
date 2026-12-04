@@ -128,6 +128,7 @@ def _normalize(layer: str, feat: dict[str, Any]) -> dict[str, Any]:
             "operator": p.get("NAMEOFOPERATOR") or "",
             "radio": [
                 {
+                    "icao": r["icao"],
                     "role": r["role"],
                     "call": r["call"],
                     "freqs": r["freqs"],
