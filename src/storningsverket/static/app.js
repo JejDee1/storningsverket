@@ -2075,6 +2075,11 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
     });
   }
   window.addEventListener("resize", () => requestAnimationFrame(fitReglage));
+  if (ctlEl && typeof ResizeObserver === "function") new ResizeObserver(() => fitReglage()).observe(ctlEl);  // also when shown by other code
+  if (document.fonts) {  // label widths change when the web font arrives
+    document.fonts.ready.then(() => fitReglage());
+    document.fonts.addEventListener && document.fonts.addEventListener("loadingdone", () => fitReglage());
+  }
   function setControlsOpen(open) {
     state.controls = !!open;
     if (ctlEl) {
@@ -2086,7 +2091,7 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
       ctlBtn.classList.toggle("active", state.controls);
     }
     lsSet(CTL_OPEN_KEY, state.controls ? "1" : "0");
-    if (state.controls) requestAnimationFrame(fitReglage);
+    if (state.controls) { fitReglage(); requestAnimationFrame(fitReglage); }
     if (state.controls) {
       let p = state.controlsPos;
       if (!p) {
