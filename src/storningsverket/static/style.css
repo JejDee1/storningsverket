@@ -719,3 +719,4 @@ a.ext-link { font-size: 10.5px; text-transform: uppercase; white-space: nowrap; 
 .radio-win .rw-err span { color: var(--text); letter-spacing: 0.02em; overflow-wrap: anywhere; }
 .radio-win .rw-err a { color: var(--cyan); text-decoration: none; align-self: flex-start; }
 .radio-win .rw-err a:hover, .radio-win .rw-err a:focus-visible { text-decoration: underline; }
+.atc-box .hc-sub { margin: 8px 0 4px; font-size: 10px; letter-spacing: 0.08em; }

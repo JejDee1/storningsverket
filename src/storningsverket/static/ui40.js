@@ -278,7 +278,7 @@
       // an aircraft/vessel/alarm symbol under the pointer opens its own target box, not the sector too
       if (window.STV && window.STV.pickFeature && window.STV.pickFeature(e.point, 14)) return;
       const f = e.features && e.features[0];
-      if (f) openAtcBox(f, e.lngLat);
+      if (f) openAtcBox(f, e.lngLat, (e.features || []).slice(1));
     });
     map.on("mouseenter", "atc-fill", () => { map.getCanvas().style.cursor = "pointer"; });
     map.on("mouseleave", "atc-fill", () => { map.getCanvas().style.cursor = ""; });
@@ -306,7 +306,7 @@
   function toggleAtc() {
     setAtcVisible(!atcOn);
   }
-  function openAtcBox(f, lngLat) {
+  function openAtcBox(f, lngLat, others) {
     const p = f.properties || {};
     const radio = typeof p.radio === "string" ? JSON.parse(p.radio || "[]") : (p.radio || []);
     const box = $("atc-box"), body = $("atc-box-body");
@@ -323,10 +323,30 @@
       (r.streams || []).forEach((x) => {
         atcStreams.push({ icao: r.icao || p.icao || "", name: x.name, freq: x.freq, key: x.key });
         html += "<span class='muted'>Flygradio Live</span><span>" + escapeHtml(x.freq) + " <span class='muted'>" + escapeHtml(x.name) + "</span>"
-          + " <button type='button' class='atc-listen' data-i='" + (atcStreams.length - 1) + "' title='" + (radioPrefs.radio_player ? "Spela i STV:s mottagare" : "Öppnar flygradiolive.se i webbläsaren") + "'>LYSSNA</button></span>";
+          + " <button type='button' class='atc-listen' data-key='" + escapeHtml(x.key || "") + "' data-i='" + (atcStreams.length - 1) + "' title='" + (radioPrefs.radio_player ? "Spela i STV:s mottagare" : "Öppnar flygradiolive.se i webbläsaren") + "'>LYSSNA</button></span>";
       });
     });
     html += "</div>";
+    /* Sectors stacked at the same point (an ACC above a TMA, a TMA above a CTR): the top one is
+       drawn over the others, so their channels are listed here and stay one click away. */
+    const seen = new Set([p.name]), keys = new Set(atcStreams.map((x) => x.key));
+    let more = "";
+    (others || []).forEach((g) => {
+      const q = g.properties || {};
+      if (seen.has(q.name)) return;
+      seen.add(q.name);
+      const rr = typeof q.radio === "string" ? JSON.parse(q.radio || "[]") : (q.radio || []);
+      let row = "";
+      rr.forEach((r) => (r.streams || []).forEach((x) => {
+        if (keys.has(x.key)) return;
+        keys.add(x.key);
+        atcStreams.push({ icao: r.icao || q.icao || "", name: x.name, freq: x.freq, key: x.key });
+        row += "<span class='muted'>" + escapeHtml(r.call || r.role || "") + "</span><span>" + escapeHtml(x.freq) + " <span class='muted'>" + escapeHtml(x.name) + "</span>"
+          + " <button type='button' class='atc-listen' data-key='" + escapeHtml(x.key || "") + "' data-i='" + (atcStreams.length - 1) + "' title='" + (radioPrefs.radio_player ? "Spela i STV:s mottagare" : "Öppnar flygradiolive.se i webbläsaren") + "'>LYSSNA</button></span>";
+      }));
+      if (row) more += "<span>" + escapeHtml((TYP[q.typ] || q.typ || "") + " " + (q.name || "")) + "</span><span class='muted'>" + escapeHtml((q.lower || "—") + " – " + (q.upper || "—")) + "</span>" + row;
+    });
+    if (more) html += "<div class='hc-sub muted'>ÄVEN HÄR (andra sektorer på samma plats)</div><div class='kv'>" + more + "</div>";
     html += "<div class='atc-actions'><button type='button' class='atc-copy' title='Kopiera sektor och frekvenser'>KOPIERA</button></div>";
     html += "<p class='note'>" + (atcStreams.length ? (radioPrefs.radio_player ? "LYSSNA spelar kanalen från Flygradio Live i STV:s mottagarfönster." : "LYSSNA öppnar Flygradio Live (flygradiolive.se) i webbläsaren.") : "Flygradio Live sänder inte den här sektorns kanaler.")
       + " Luftrumsdata: LFV (CC BY 4.0). Inte för navigering; kartläggning ungefärlig.</p>";

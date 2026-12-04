@@ -188,10 +188,16 @@ def main() -> int:
                 listen_all("#atc-box .atc-listen", label, exp)
             else:
                 covered += 1
-                same = set(exp) <= {x["key"] for g in atc if g["properties"]["name"] == hit["top"] for r in g["properties"]["radio"] for x in r.get("streams", [])}
-                rows.append(f"{label:<34} {'täckt av ' + hit['top']:<22} {'OK' if same else 'FEL':<4} samma kanaler i övre sektorn")
+                # the covering sector's box lists this sector's channels under ÄVEN HÄR
+                have = set(page.evaluate("() => [...document.querySelectorAll('#atc-box .atc-listen')].map((b) => b.dataset.key)"))
+                same = set(exp) <= have
+                rows.append(f"{label:<34} {'täckt av ' + hit['top']:<22} {'OK' if same else 'FEL':<4} kanalerna finns under ÄVEN HÄR")
                 if not same:
-                    fails.append(f"{label}: helt täckt av {hit['top']} som saknar dess kanaler")
+                    fails.append(f"{label}: helt täckt av {hit['top']}, saknar LYSSNA för {sorted(set(exp) - have)}")
+                else:
+                    todo = [k for k in exp if k not in verified]
+                    for k in todo:
+                        listen_all(f"#atc-box .atc-listen[data-key='{k}']", label, [k])
         # real audio through the UI
         played = 0
         if a.play:
