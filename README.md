@@ -39,9 +39,9 @@ Kör den nya installationsfilen ovanpå den gamla – avinstallera inte först. 
 | ![OSINT: NOTAM och sjövarningar](docs/screenshots/omrade-osint-notam-navtex.png) | ![LÄGESSTATISTIK](docs/screenshots/lagesstatistik-tidsaxel.png) |
 | OSINT som tips: NOTAM för alla FIR runt Östersjön och sjövarningar | LÄGESSTATISTIK per område med tidsaxel (`T`) |
 | ![ATC-sektor med LYSSNA](docs/screenshots/atc-lyssna.png) | ![Flygplatser med radio](docs/screenshots/flygplatser-radio.png) |
-| ATC-sektorer (`Z`) med frekvenser | FLYGPLATSER (RADIO) (`Shift+F`) |
+| ATC-sektorer (`Z`) med frekvenser | FLYGPLATSER (alltid på, `Shift+F` döljer) |
 | ![Inbyggd flygradio](docs/screenshots/flygradio-spelare.png) | ![SENSORER med egen GNSS](docs/screenshots/sensorer-gnss-sim.png) |
-| Inbyggd flygradio (eget bruk, av som standard; bilden med simulerad ström) | SENSORER (`N`) med egen GNSS-mottagare |
+| Inbyggd flygradio (på som standard; bilden med simulerad ström) | SENSORER (`N`) med egen GNSS-mottagare |
 | ![REGLAGE och KÄLLOR](docs/screenshots/reglage-kallor.png) | ![HJÄLP](docs/screenshots/hjalp.png) |
 | REGLAGE (`B`) med KÄLLOR | HJÄLP (`?`) |
 | ![DYGNSRAPPORT](docs/screenshots/dygnsrapport.png) | ![Topplisten](docs/screenshots/topplist-symmetri.png) |
@@ -132,12 +132,14 @@ Hela listan med förklaringar finns i [docs/v040.md](docs/v040.md). I korthet:
 - **AIS efter 31 december 2026.** aisstream.io stängs; STV varnar och visar AISHub (gratis för den som delar data) och hur man bygger en egen AIS-station.
 - **AIS-spoofing (F1)** som eget larm: orimliga hopp, position på land, slingor och kluster. Hamnar, ankringar, förtöjda fartyg, basstationer/AtoN och skärgårdstrafik ger inga larm; ett larm per kluster, P2.
 - **Lokalisering:** F3-ellips (50 %/90 %) med MGRS, X1 parvisa horisontskärningar som kartlager (`Ä`), X9 egen GNSS-sensor som villkor, X8 varning när underlaget är tunt, och **X4 GNSS-referensstationer** (alla 64 EUREF/IGS-realtidsstationer i Norden och Östersjön via BKG, fri) med SNR per band, LOESS och Z-score, grupperade per land och som kartlager (`Shift+S`).
-- **Flygradio:** FLYGPLATSER (RADIO) (`Shift+F`) med ICAO-symboler och frekvenser; LYSSNA öppnar flygradiolive.se, eller – om du slår på *Inbyggd flygradio (eget bruk)* i INSTÄLLNINGAR – spelar den öppna strömmen i STV:s eget mottagarfönster (av som standard, inget spelas in eller vidarebefordras).
+- **Flygplatser och flygradio:** FLYGPLATSER i grundkartan, alltid på och oberoende av ATC: alla svenska linjeflygplatser och stora militära, de största i Norden, Baltikum och Polen samt Kaliningrad (122 st, OurAirports). LYSSNA spelar strömmen i STV:s fönster FLYGRADIO · MOTTAGARE (*Inbyggd flygradio*, på som standard, i REGLAGE och INSTÄLLNINGAR, `Shift+M`); flygplatser utan ström visar frekvenser och en grå LYSSNA. Om strömmen inte går att spela: STRÖM EJ TILLGÄNGLIG med länk till webbläsaren. Startfördröjning 30–40 s, se [docs/v040.md](docs/v040.md).
+- **Flygplansfoton:** litet foto från Planespotters.net i luftfartygets målruta (bara vid klick, med fotograf och länk; kan stängas av i INSTÄLLNINGAR).
+- **Lugnare H3-hex:** inga kantlinjer för friska celler, finare celler när du zoomar in.
 - **Hela området:** NOTAM för ESAA, ENOR, EFIN, EKDK, EETT, EVRR, EYVL, EPWW och UMKK, sjövarningar för hela Östersjön och nyheter från Norden och Baltikum som OSINT-tips; LÄGESSTATISTIK och dagsrapporten per område (Finska viken, Baltikum, Gotland m.fl.).
 - **Dagsrapport 21:00 UTC** som popup och via knappen **DYGNSRAPPORT** (`Shift+D`) i topplisten: eget flyttbart fönster med nivå, tabell per område och sammanfattning; bläddra med ◀ FÖREGÅENDE / NÄSTA ▶ eller ← / →, välj dygn och område. RAPPORTARKIV (`Shift+R`), PDF och TXT. **HÄNDELSEARKIV** (`Shift+C`).
 - **LÄGESSTATISTIK** (`T`): G1 NIC-andel, G2 störningsområden, G3 militärt flyg, G5 förra veckan, med tidsaxel.
 - **OSINT** (`Å`): tips med källa — valfri X-sökning (egen token), LFV:s restriktionsområden, navigationsvarningar, rymdväder och nyhetsflöden — aldrig som fakta.
-- **ATC** (`Z`): flygledningssektorer och knappen LYSSNA som öppnar flygradiolive.se (ingen direktlänk till ljudet).
+- **ATC** (`Z`): flygledningssektorer under flygplatssymbolerna; LYSSNA för de kanaler Flygradio Live sänder.
 - **REGLAGE → KÄLLOR:** varje flöde kan pausas. **DEBUG** (`U`), **LJUD** (`Ö`), **STÄNG MÅLRUTOR** (`Shift+Esc`), ✕ på alla fönster, uppspelning 1×/10×/60× med klocka, källa per mål och "Ses av N källor".
 - Större logotyp, KARTLÄGE-gruppering av C2/RUTNÄT/DELAD, allt gränssnitt på svenska.
 - Uppgradering från 0.3.2 behåller inställningar, nycklar och sensorer; startguiden tvingas inte fram.
@@ -227,8 +229,9 @@ Flaggning: NIC under den inlärda baslinjen (högst den fasta gränsen 7) eller 
 | [Sjöfartsverket](https://navvarn.sjofartsverket.se/) | Navigationsvarningar/NAVTEX | Offentliga varningar |
 | [NOAA SWPC](https://www.swpc.noaa.gov/) | Rymdväder (Kp) | Public domain |
 | [LFV](https://www.lfv.se/) | Luftrum, ATC-sektorer och restriktionsområden | CC BY 4.0 |
-| [Flygradio Live](https://flygradiolive.se/) | Stationslista (namn, frekvenser) och, om du slår på det, uppspelning av deras öppna strömmar | Ljudet kommer direkt från deras server; STV spelar inte in eller vidarebefordrar |
-| [OurAirports](https://ourairports.com/) | Flygplatspositioner | Public domain |
+| [Flygradio Live](https://flygradiolive.se/) | Stationslista (namn, frekvenser) och uppspelning av deras öppna strömmar | Ljudet kommer direkt från deras server; STV spelar inte in eller vidarebefordrar |
+| [OurAirports](https://ourairports.com/) | Flygplatser (namn, positioner) och frekvenser för flygplatser utan ström | Public domain |
+| [Planespotters.net](https://www.planespotters.net/) | Flygplansfoton i målrutan (foto-API) | Fotografen krediteras med länk; bilden visas direkt från Planespotters, svaret sparas högst 24 h |
 | [OpenFreeMap](https://openfreemap.org/) / OpenStreetMap | Bakgrundskarta | ODbL (© OpenStreetMap-bidragsgivare) |
 | Nyhetsflöden: Sveriges Radio Ekot, DN, Yle, DR, ERR, LSM, Notes from Poland | OSINT-tips med länk | Rubrik och länk till källan |
 
@@ -241,7 +244,7 @@ Programvara: FastAPI, SQLite, MapLibre GL JS, Leaflet, H3, PyInstaller och Inno 
 - Landmodellen för AIS-spoofing är grov; alla AIS-spoofinglarm är tips.
 - NOTAM och navigationsvarningar läses från offentliga webbsidor och kan behöva justeras om sidorna ändras.
 - ATC-sektorer finns bara för Sverige (grannländerna saknar motsvarande fria data).
-- Flygradio Lives strömmar sänds bara när deras mottagare är igång.
+- Flygradio Lives strömmar sänds bara när deras mottagare är igång. Deras server skickar ett dubbelt CORS-huvud, så strömmen startar efter 30–40 s buffring och nivåmätaren är tom.
 - aisstream.io stängs 31 december 2026.
 
 ## CI (GitHub Actions)
