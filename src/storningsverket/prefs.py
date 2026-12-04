@@ -12,6 +12,7 @@ DEFAULTS: dict[str, Any] = {
     "radio_player": True,
     # INSTÄLLNINGAR → "Flygplansfoton (Planespotters)": photo in the aircraft målruta, looked up on click.
     "aircraft_photos": True,
+    "track_minutes": 5,
 }
 
 

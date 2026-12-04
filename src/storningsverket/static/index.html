@@ -187,7 +187,8 @@
         <div class="reglage-grid">
           <button type="button" data-act="layer-aircraft" aria-pressed="false"><span class="lbl">LUFTFARTYG</span><kbd>Q</kbd></button>
           <button type="button" data-act="layer-vessels" aria-pressed="false"><span class="lbl">FARTYG (AIS)</span><kbd>F</kbd></button>
-          <button type="button" data-act="layer-hex" aria-pressed="false"><span class="lbl">H3-HEX</span><kbd>X</kbd></button>
+          <button type="button" data-act="layer-hex" aria-pressed="false" title="H3-hex: bara störda celler (gul/röd)"><span class="lbl">H3-HEX</span><kbd>X</kbd></button>
+          <button type="button" data-act="layer-tracks" aria-pressed="true" title="Spår bakom varje luftfartyg, färgat efter NIC (längd i INSTÄLLNINGAR)"><span class="lbl">SPÅR</span><kbd>Shift+T</kbd></button>
           <button type="button" data-act="layer-rings" aria-pressed="false"><span class="lbl">RINGAR</span><kbd>R</kbd></button>
           <button type="button" data-act="layer-grid" aria-pressed="false"><span class="lbl">SVEP / RUTNÄT</span><kbd>G</kbd></button>
           <button type="button" data-act="layer-alerts" aria-pressed="false"><span class="lbl">LARMMARKÖRER</span><kbd>L</kbd></button>
@@ -198,7 +199,8 @@
           <button type="button" data-act="layer-pairwise" aria-pressed="false" title="Parvisa horisontskärningar per 10 km-ruta"><span class="lbl">SKÄRNINGAR</span><kbd>Ä</kbd></button>
           <button type="button" data-act="layer-rinex" aria-pressed="false" title="GNSS-referensstationer (EUREF/IGS) i hela Norden och Östersjön"><span class="lbl">REFERENSSTATIONER</span><kbd>Shift+S</kbd></button>
           <button type="button" data-act="layer-radio" aria-pressed="true" title="Flygplatser i grundkartan (alltid på från start, oberoende av ATC-sektorer). Shift+F döljer dem tillfälligt."><span class="lbl">FLYGPLATSER</span><kbd>Shift+F</kbd></button>
-          <button type="button" data-act="radio-player" aria-pressed="true" title="Inbyggd flygradio: LYSSNA spelar i STV:s MOTTAGARE (PÅ) eller öppnar flygradiolive.se (AV). Samma inställning som i INSTÄLLNINGAR."><span class="lbl">INBYGGD FLYGRADIO</span><kbd>Shift+M</kbd></button>
+          <button type="button" data-act="radio-player" aria-pressed="true" title="Inbyggd flygradio: LYSSNA spelar i STV:s MOTTAGARE (PÅ) eller öppnar flygradiolive.se (AV). Samma inställning som i INSTÄLLNINGAR."><span class="lbl">FLYGRADIO</span><kbd>Shift+M</kbd></button>
+          <button type="button" data-act="radio-min-all" aria-pressed="false" title="Mottagarfönster: minimera alla till dockan ovanför statusraden / återställ alla (ljudet fortsätter)"><span class="lbl">RADIODOCKA</span><kbd>Shift+A</kbd></button>
         </div>
       </section>
       <section class="reglage-group" aria-label="Larm Och Mål">
@@ -238,11 +240,11 @@
           <button type="button" data-act="daily-report" aria-pressed="false" title="Dygnsrapport per område, bläddra mellan dygn"><span class="lbl">DYGNSRAPPORT</span><kbd>Shift+D</kbd></button>
           <button type="button" data-act="report-archive" title="Arkiv med dygnsrapporter"><span class="lbl">RAPPORTARKIV</span><kbd>Shift+R</kbd></button>
           <button type="button" data-act="osint" aria-pressed="false" title="OSINT-tips (aldrig faktum)"><span class="lbl">OSINT</span><kbd>Å</kbd></button>
-          <button type="button" data-act="cases" aria-pressed="false" title="Störningsfall"><span class="lbl">HÄNDELSEARKIV</span><kbd>Shift+C</kbd></button>
+          <button type="button" data-act="cases" aria-pressed="false" title="HÄNDELSEARKIV – störningsfall med start, slut, berörda mål och export"><span class="lbl">HÄNDELSER</span><kbd>Shift+C</kbd></button>
           <button type="button" data-act="quality" aria-pressed="false" title="Lokaliseringsmetoder och geometrikvalitet"><span class="lbl">LOKALISERING</span><kbd>Shift+L</kbd></button>
           <button type="button" data-act="sound" aria-pressed="true" title="Ljudsignaler vid nya larm"><span class="lbl" id="ctl-sound-label">LJUD PÅ</span><kbd>Ö</kbd></button>
           <button type="button" data-act="wizard" aria-pressed="false" title="Första start-guiden: nycklar och källor"><span class="lbl">STARTGUIDE</span><kbd>Shift+G</kbd></button>
-          <button type="button" data-act="close-cards" data-t-title="{closeAllCards}" title="STÄNG MÅLRUTOR"><span class="lbl" data-t="closeAllCards">STÄNG MÅLRUTOR</span><kbd>Shift+Esc</kbd></button>
+          <button type="button" data-act="close-cards" aria-pressed="false" title="Målrutor av/på: döljer öppna målrutor, och visar samma igen vid nästa tryck (Shift+Esc)"><span class="lbl">MÅLRUTA AV/PÅ</span><kbd>Shift+Esc</kbd></button>
           <button type="button" data-act="map-menu" title="Kartmeny i kartans mitt: ange pejlplats eller sensorplats (M)"><span class="lbl">KARTMENY</span><kbd>M</kbd></button>
           <button type="button" class="wide" data-act="settings" aria-pressed="false" title="Nycklar och inställningar"><span class="lbl">INSTÄLLNINGAR</span><kbd>O</kbd></button>
         </div>
@@ -345,7 +347,7 @@
         <h2>FLYGRADIO</h2>
         <section class="set-src set-radio">
           <div class="set-title"><b>INBYGGD FLYGRADIO (EGET BRUK)</b> <em>påslagen som standard</em></div>
-          <p class="set-note">På: LYSSNA spelar stationens öppna ström direkt från Flygradio Live i STV:s MOTTAGARE-fönster (en ström åt gången, inget sparas, spelas in eller vidarebefordras). Går strömmen inte att spela visas STRÖM EJ TILLGÄNGLIG med en länk till webbläsaren. Av: LYSSNA öppnar flygradiolive.se i webbläsaren. Källa: Flygradio Live.</p>
+          <p class="set-note">På: LYSSNA öppnar ett eget MOTTAGARE-fönster per station (upp till 6 samtidigt, var och en med egen volym och TYST) och spelar stationens öppna ström från Flygradio Live, normalt med ljud inom ~5 s. Ljudet går via STV:s lokala genomkoppling: en liten server på 127.0.0.1 (egen port, bara den här datorn) som hämtar Flygradio Lives öppna ström och skickar byten vidare direkt med rätt CORS-, Referer- och User-Agent-huvuden. Inget spelas in, cachas eller skrivs till disk; en uppkoppling per öppet mottagarfönster, och den stängs när fönstret stängs. Ger strömmen fel eller inget ljud inom 15 s visas STRÖM EJ TILLGÄNGLIG med en länk till webbläsaren. Av: LYSSNA öppnar flygradiolive.se i webbläsaren. Källa: Flygradio Live.</p>
           <div class="set-btns"><button type="button" id="set-radio-player" class="toggle" aria-pressed="true">INBYGGD FLYGRADIO: PÅ</button></div>
         </section>
         <h2>FLYGPLANSFOTON</h2>
@@ -353,6 +355,12 @@
           <div class="set-title"><b>FLYGPLANSFOTON (PLANESPOTTERS)</b> <em>påslaget som standard</em></div>
           <p class="set-note">På: när du klickar på ett luftfartyg hämtar STV ett foto via Planespotters.net (bara vid klick, svaret sparas högst 24 h). Bilden visas direkt från Planespotters med fotografens namn och länk till fotosidan; STV sparar eller vidarebefordrar aldrig bilden. Av: ingen fråga skickas.</p>
           <div class="set-btns"><button type="button" id="set-photos" class="toggle" aria-pressed="true">FLYGPLANSFOTON: PÅ</button></div>
+        </section>
+        <h2>SPÅR</h2>
+        <section class="set-src set-tracks">
+          <div class="set-title"><b>SPÅRLÄNGD</b> <em>5 min som standard</em></div>
+          <p class="set-note">Spåret bakom varje luftfartyg visar de senaste minuterna, varje bit färgad efter NIC i den positionen (grön NIC ≥ 7, gul låg NACp, röd NIC 0–6 eller flaggad, grå okänd) och bleknar med åldern. Slå av/på med SPÅR i REGLAGE (Shift+T).</p>
+          <div class="set-btns" id="set-track-min"><button type="button" class="toggle" data-min="2">2 MIN</button><button type="button" class="toggle" data-min="5">5 MIN</button><button type="button" class="toggle" data-min="10">10 MIN</button></div>
         </section>
         <div class="home-err" id="set-err" role="status" aria-live="polite"></div>
       </div>
@@ -382,7 +390,7 @@
           <tr><td>REGLAGE (B)</td><td>Flyttbar knappanel med alla funktioner och källorna.</td></tr>
           <tr><td>? </td><td>Denna hjälp.</td></tr>
           <tr><td>DYGNSRAPPORT (Shift+D)</td><td>Dygnsrapporten (kl. 21:00 UTC) i ett eget flyttbart fönster: nivå, röda/gula celler, störda luftfartyg och spoofing, tabell <b>per område</b> och sammanfattning. Bläddra med ◀ FÖREGÅENDE / NÄSTA ▶ eller ← / →, välj dygn i DATUM och område i OMRÅDE (klick på en rad i tabellen väljer också området och visar dess celler). KOPIERA, EXPORTERA TXT/PDF. ✕ eller Esc stänger.</td></tr>
-          <tr><td>STÄNG MÅLRUTOR (Shift+Esc)</td><td>Stänger alla fastnålade infokort. Alla fönster har ✕ och stängs med Esc.</td></tr>
+          <tr><td>STÄNG MÅLRUTOR / MÅLRUTA AV/PÅ (Shift+Esc)</td><td>Stänger alla fastnålade infokort (i REGLAGE: ett tryck till visar samma igen). Alla fönster har ✕ och stängs med Esc.</td></tr>
         </table>
         <h2 id="h-sens">Sensorer (N)</h2>
         <p>Valfria egna mottagare, hur många som helst: ADS-B (BEAST, SBS, readsb-JSON), AIS (NMEA över TCP/UDP, JSON över HTTP eller WebSocket) och <b>egen GNSS-mottagare</b> (u-blox UBX/NMEA via nätverk eller serieport). GNSS-sensorn larmar när fixen tappas, när C/N0 faller eller när mottagarens egen störindikator slår till, och används som villkor i lokaliseringen (sensorn står still på känd plats). Varje sensor visar mål, meddelanden per sekund och fel. Högerklick på kartan: ANGE SENSORPLATS HÄR.</p>
@@ -405,7 +413,7 @@
         <h2 id="h-atc">ATC, flygplatser och flygradio</h2>
         <p><b>FLYGPLATSER</b> ingår i grundkartan och syns alltid, oberoende av ATC-sektorerna: alla svenska flygplatser med linjetrafik och de stora militära flygplatserna (bl.a. F7 Såtenäs, F17 Ronneby, F21 Luleå, Malmen, Karlsborg), de största i Norge, Finland (med Åland), Danmark, Baltikum och Polen samt Kaliningrad. Symbol för civil, militär eller gemensam flygplats; namn och lägen från OurAirports. Klick ger ICAO, namn, typ, land och frekvenser plus KOPIERA. Flygplatser med ström på Flygradio Live har LYSSNA (och ▶ per kanal); övriga visar frekvenser från OurAirports (kan vara inaktuella) och en grå LYSSNA med texten "Ingen ström". Shift+F döljer symbolerna tillfälligt; de är tillbaka vid nästa start.</p>
         <p><b>ATC (Z):</b> svenska flygledningssektorer och kontrollzoner från LFV med namn, ritade under flygplatssymbolerna. Klick ger namn, höjder, anrop och frekvenser, KOPIERA och LYSSNA för de kanaler som Flygradio Live faktiskt sänder (till exempel Sweden Control, Stockholm Control, Göteborg Control och tornen).</p>
-        <p><b>INBYGGD FLYGRADIO</b> (REGLAGE och INSTÄLLNINGAR, samma inställning, Shift+M) är <b>på</b> som standard: LYSSNA öppnar STV:s fönster FLYGRADIO · MOTTAGARE överst och spelar stationens öppna ström direkt från Flygradio Live: frekvens, ICAO, läge, signal, volym, LYSSNA (L), STOPPA (S) och ✕. Strömmarna är 8 kbit/s och webbläsarmotorn buffrar 30–40 s innan ljudet börjar (läget visar ANSLUTEN — BUFFRAR). Går strömmen inte att spela visas STRÖM EJ TILLGÄNGLIG med en länk som öppnar sidan i webbläsaren. Nivåmätaren är tom eftersom Flygradio Live-servern skickar ett felaktigt CORS-huvud. En ström åt gången, inget spelas in, sparas eller vidarebefordras. Av: LYSSNA öppnar flygradiolive.se i webbläsaren.</p>
+        <p><b>INBYGGD FLYGRADIO</b> (REGLAGE och INSTÄLLNINGAR, samma inställning, Shift+M) är <b>på</b> som standard. LYSSNA öppnar ett eget fönster <b>MOTTAGARE</b> per station, överst: frekvens, ICAO, läge, SIGNAL, NIVÅ, volym, LYSSNA (L), STOPPA (S), TYST (M), – (minimera) och ✕ (Esc). Du kan lyssna på <b>flera stationer samtidigt</b> (högst 6; den sjunde nekas med ett besked). Samma station igen lyfter fram det fönster som redan finns. <b>–</b> minimerar fönstret till <b>dockan</b> längst ned i kartytan, ovanför statusraden: ett chip per mottagare med ICAO, frekvens, en liten aktivitetslampa (grön vid tal) och LJUD av/på; ljudet fortsätter. Klick på ett chip återställer fönstret. <b>Shift+A</b> minimerar eller återställer alla. Ljudet börjar normalt inom ~5 s. Ljudet går via STV:s lokala genomkoppling: en liten server på 127.0.0.1 (egen port, bara den här datorn) som hämtar Flygradio Lives öppna ström och skickar byten vidare direkt med rätt CORS-, Referer- och User-Agent-huvuden. Inget spelas in, cachas eller skrivs till disk; en uppkoppling per öppet mottagarfönster, och den stängs när fönstret stängs. STRÖM EJ TILLGÄNGLIG visas bara när ett riktigt uppspelningsförsök misslyckats (strömmen svarar med fel, t.ex. stationen sänder inte, eller inget ljud inom 15 s). DEBUG-raden i fönstret visar värd, readyState/networkState och felkod. Av: LYSSNA öppnar flygradiolive.se i webbläsaren.</p>
         <p><b>Flygplansfoton:</b> klickar du på ett luftfartyg visas ett litet foto från Planespotters.net i målrutan, med fotografens namn och länk till fotosidan (öppnas i webbläsaren). Bilden hämtas bara vid klick, direkt från Planespotters; STV sparar bara uppslagets svar i högst 24 h, aldrig bilden. Saknas foto står INGET FOTO. Stängs av i INSTÄLLNINGAR → Flygplansfoton (Planespotters).</p>
         <p><b>Fönster och målrutor:</b> det fönster du öppnar eller klickar på hamnar överst; målrutor följer sitt mål mjukt när du panorerar, zoomar eller vrider kartan. Aktiva knappar lyser cyan (även när de slagits på med tangent eller sparad inställning).</p>
         <h2 id="h-ark">Arkiv, rapporter och statistik</h2>
@@ -444,7 +452,7 @@
           <tr><td>Shift+F</td><td>Dölj/visa flygplatssymbolerna tillfälligt (de är på från start; klicka på en flygplats för frekvenser och LYSSNA)</td></tr>
           <tr><td>Shift+M</td><td>INBYGGD FLYGRADIO på/av: LYSSNA spelar i STV (på) eller öppnar flygradiolive.se (av)</td></tr>
           <tr><td>Shift+G</td><td>Första start-guiden (nycklar och källor).</td></tr>
-          <tr><td>Shift+Esc</td><td><b>STÄNG MÅLRUTOR</b> – stänger alla fastnålade infokort för flyg och fartyg. Varje kort har ✕ och följer målet.</td></tr>
+          <tr><td>Shift+Esc</td><td><b>MÅLRUTA AV/PÅ</b> – döljer alla fastnålade infokort för flyg och fartyg, nästa tryck visar dem igen. Varje kort har ✕ och följer målet.</td></tr>
           <tr><td>Högerklick / långt tryck / M</td><td>Kartmeny (alla vyer; M öppnar den i kartans mitt): ANGE PEJLPLATS HÄR och ANGE SENSORPLATS HÄR ▸ – en lista med alla sensorer (flyttas direkt) och NY SENSOR HÄR (öppnar INSTÄLLNINGAR med en ny rad och platsen ifylld). Piltangenter + Enter väljer, Esc stänger.</td></tr>
           <tr><td>+ / -</td><td>Zoom in / ut</td></tr>
           <tr><td>Tab / Shift+Tab</td><td>Nästa / föregående larm eller mål</td></tr>
@@ -453,7 +461,10 @@
           <tr><td>V</td><td>Växla vy: C2 / RUTNÄT / DELAD</td></tr>
           <tr><td>Q</td><td>Lager: luftfartyg (C2)</td></tr>
           <tr><td>F</td><td>Lager: fartyg (AIS)</td></tr>
-          <tr><td>X</td><td>Lager: H3-hex (utzoomat bara gula/röda celler utan rutnät, finare celler när du zoomar in)</td></tr>
+          <tr><td>X</td><td>Lager: H3-hex (bara störda celler, gul/röd, på ett fint H3-rutnät)</td></tr>
+          <tr><td>Shift+A</td><td>Flygradio: minimera alla MOTTAGARE till dockan / återställ alla (ljudet fortsätter)</td></tr>
+          <tr><td>L / S / M / – / Esc</td><td>I ett MOTTAGARE-fönster: lyssna, stoppa, tyst av/på, minimera, stäng</td></tr>
+          <tr><td>Shift+T</td><td>Lager: SPÅR bakom luftfartygen, färgade efter NIC (2/5/10 min i INSTÄLLNINGAR)</td></tr>
           <tr><td>R</td><td>Lager: avståndsringar</td></tr>
           <tr><td>G</td><td>Lager: rutnät / svepline</td></tr>
           <tr><td>L</td><td>Lager: larmmarkörer</td></tr>
@@ -629,26 +640,29 @@
     </div>
   </div>
   <div id="radio-win" class="radio-win hidden" role="dialog" tabindex="-1" aria-labelledby="radio-win-title" aria-hidden="true">
-    <div class="radio-win-head" id="radio-win-head">
-      <span id="radio-win-title">FLYGRADIO · MOTTAGARE</span>
-      <button type="button" class="dlg-x" id="radio-win-close" aria-label="Stäng" title="Stäng och stoppa (Esc)">✕</button>
+    <div class="radio-win-head" id="radio-win-head" data-r="head">
+      <span id="radio-win-title" data-r="title">FLYGRADIO · MOTTAGARE</span>
+      <span class="rw-head-btns"><button type="button" class="dlg-x dlg-min" id="radio-win-min" data-r="min" aria-label="Minimera" title="Minimera till dockan, ljudet fortsätter (−; Shift+A: alla)">–</button><button type="button" class="dlg-x" id="radio-win-close" data-r="close" aria-label="Stäng" title="Stäng och stoppa (Esc)">✕</button></span>
     </div>
     <div class="radio-win-body">
-      <div class="rw-row"><span class="rw-k">STATION</span><span class="rw-v" id="radio-name">–</span></div>
-      <div class="rw-row"><span class="rw-k">ICAO</span><span class="rw-v" id="radio-icao">–</span></div>
-      <div class="rw-freq"><span id="radio-freq">–––.–––</span><em>MHz</em></div>
-      <div class="rw-row"><span class="rw-k">LÄGE</span><span class="rw-v rw-state" id="radio-state" role="status" aria-live="polite">AV</span></div>
-      <div class="rw-row"><span class="rw-k">SIGNAL</span><div class="rw-led" id="radio-signal" aria-label="Strömmens kvalitet"></div></div>
-      <div class="rw-row"><span class="rw-k">NIVÅ</span><div class="rw-led" id="radio-level" aria-label="Ljudnivå"></div><span class="rw-db" id="radio-db">–</span></div>
-      <div class="rw-row"><span class="rw-k">VOLYM</span><input type="range" id="radio-volume" min="0" max="100" value="70" aria-label="Volym" /></div>
+      <div class="rw-row"><span class="rw-k">STATION</span><span class="rw-v" id="radio-name" data-r="name">–</span></div>
+      <div class="rw-row"><span class="rw-k">ICAO</span><span class="rw-v" id="radio-icao" data-r="icao">–</span></div>
+      <div class="rw-freq"><span id="radio-freq" data-r="freq">–––.–––</span><em>MHz</em></div>
+      <div class="rw-row"><span class="rw-k">LÄGE</span><span class="rw-v rw-state" id="radio-state" data-r="state" role="status" aria-live="polite">AV</span></div>
+      <div class="rw-row"><span class="rw-k">SIGNAL</span><div class="rw-led" id="radio-signal" data-r="signal" aria-label="Strömmens kvalitet"></div></div>
+      <div class="rw-row"><span class="rw-k">NIVÅ</span><div class="rw-led" id="radio-level" data-r="level" aria-label="Ljudnivå"></div><span class="rw-db" id="radio-db" data-r="db">–</span></div>
+      <div class="rw-row"><span class="rw-k">VOLYM</span><input type="range" id="radio-volume" data-r="volume" min="0" max="100" value="70" aria-label="Volym" /></div>
       <div class="rw-btns">
-        <button type="button" id="radio-play">LYSSNA <kbd>L</kbd></button>
-        <button type="button" id="radio-stop">STOPPA <kbd>S</kbd></button>
+        <button type="button" id="radio-play" data-r="play">LYSSNA <kbd>L</kbd></button>
+        <button type="button" id="radio-stop" data-r="stop">STOPPA <kbd>S</kbd></button>
+        <button type="button" id="radio-mute" data-r="mute" aria-pressed="false" title="Ljud av/på för den här mottagaren (M)">TYST <kbd>M</kbd></button>
       </div>
-      <div class="rw-err hidden" id="radio-err" role="alert"><b>STRÖM EJ TILLGÄNGLIG</b><span id="radio-err-why"></span><a id="radio-err-link" href="https://flygradiolive.se/" target="_blank" rel="noopener">ÖPPNA I WEBBLÄSAREN ↗</a></div>
-      <div class="rw-src"><a id="radio-src" href="https://flygradiolive.se/" target="_blank" rel="noopener">KÄLLA: FLYGRADIO LIVE ↗</a></div>
+      <div class="rw-err hidden" id="radio-err" data-r="err" role="alert"><b>STRÖM EJ TILLGÄNGLIG</b><span id="radio-err-why" data-r="err-why"></span><a id="radio-err-link" data-r="err-link" href="https://flygradiolive.se/" target="_blank" rel="noopener">ÖPPNA I WEBBLÄSAREN ↗</a></div>
+      <div class="rw-dbg" id="radio-dbg" data-r="dbg" title="Felsökning: strömvärd, readyState/networkState, felkod, tid sedan start">DEBUG –</div>
+      <div class="rw-src"><a id="radio-src" data-r="src" href="https://flygradiolive.se/" target="_blank" rel="noopener">KÄLLA: FLYGRADIO LIVE ↗</a></div>
     </div>
   </div>
+  <div id="radio-dock" class="radio-dock hidden" role="toolbar" aria-label="Minimerade mottagare (Shift+A)" aria-hidden="true"></div>
   <div id="rad-box" class="follow-card hidden atc-box rad-box" role="dialog" aria-label="Flygplats med radio">
     <button type="button" class="dlg-x" id="rad-box-close" aria-label="Stäng" title="Stäng (Esc)">✕</button>
     <div id="rad-box-body"></div>

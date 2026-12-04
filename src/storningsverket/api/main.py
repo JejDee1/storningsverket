@@ -348,6 +348,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         from storningsverket.receivers.manager import stop_manager
 
         stop_manager()
+        from storningsverket.radio.relay import RELAY
+
+        RELAY.stop()
 
     def _foreign(request: Request) -> JSONResponse | None:
         """Changing settings is only allowed from the dashboard itself (same host)."""
@@ -615,6 +618,60 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         finally:
             conn.close()
         return {"type": "FeatureCollection", "features": [_hex_feature(r) for r in rows], "res": res or base}
+
+    @app.get("/api/tracks")
+    def api_tracks(minutes: int = 0) -> dict[str, Any]:
+        """SPÅR: the last 2/5/10 minutes of each aircraft as short segments, each coloured by the NIC
+        of its end position (green NIC >= 7, red NIC 0-6 or flagged, yellow low NACp only, grey unknown).
+        age = 0 (newest) .. 1 (oldest) drives the fade. Points are capped for speed."""
+        from storningsverket import prefs as _prefs
+
+        m = int(minutes or _prefs.load(settings).get("track_minutes", 5))
+        m = 2 if m <= 2 else 10 if m >= 10 else 5
+        conn = connect(settings.db_path)
+        try:
+            last = conn.execute("SELECT MAX(ts) AS ts FROM observations").fetchone()
+            if not last or not last["ts"]:
+                return {"type": "FeatureCollection", "features": [], "minutes": m}
+            from datetime import datetime, timedelta
+
+            t1 = datetime.fromisoformat(last["ts"].replace("Z", "+00:00"))
+            t0 = (t1 - timedelta(minutes=m)).strftime("%Y-%m-%dT%H:%M:%SZ")
+            rows = conn.execute(
+                "SELECT icao, ts, lat, lon, nic, degraded, low_nacp, integrity_unknown FROM observations"
+                " WHERE ts >= ? AND lat IS NOT NULL AND excluded_reason IS NULL ORDER BY icao, ts LIMIT 60000",
+                (t0,),
+            ).fetchall()
+        finally:
+            conn.close()
+        span = max(1.0, m * 60.0)
+
+        def band(r: Any) -> str:
+            nic = r["nic"]
+            if r["degraded"] and not (nic is not None and nic >= 7 and r["low_nacp"]):
+                return "red"
+            if nic is not None and nic < 7:
+                return "red"
+            if r["degraded"] or r["low_nacp"]:
+                return "yellow"
+            if nic is None or r["integrity_unknown"]:
+                return "unknown"
+            return "green"
+
+        feats: list[dict[str, Any]] = []
+        prev = None
+        for r in rows:
+            if prev is not None and prev["icao"] == r["icao"] and (prev["lat"], prev["lon"]) != (r["lat"], r["lon"]):
+                # skip jumps (> ~40 km between consecutive fixes = new track / bad position)
+                if abs(prev["lat"] - r["lat"]) < 0.4 and abs(prev["lon"] - r["lon"]) < 0.8:
+                    t = datetime.fromisoformat(r["ts"].replace("Z", "+00:00"))
+                    feats.append({
+                        "type": "Feature",
+                        "properties": {"icao": r["icao"], "band": band(r), "age": round(min(1.0, (t1 - t).total_seconds() / span), 3)},
+                        "geometry": {"type": "LineString", "coordinates": [[prev["lon"], prev["lat"]], [r["lon"], r["lat"]]]},
+                    })
+            prev = r
+        return {"type": "FeatureCollection", "features": feats, "minutes": m}
 
     @app.get("/api/aircraft")
     def api_aircraft() -> dict[str, Any]:
@@ -1091,6 +1148,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if not prefs.load(settings).get("aircraft_photos", True):
             return JSONResponse({"ok": False, "off": True, "error": "Flygplansfoton är avstängda i INSTÄLLNINGAR."})
         return JSONResponse(photos.lookup(settings, hex, reg))
+
+    @app.get("/api/radio/relay")
+    def api_radio_relay() -> JSONResponse:
+        """Local pass-through (127.0.0.1 only, live bytes, nothing stored) for the radio windows."""
+        from storningsverket import prefs
+        from storningsverket.radio.relay import MAX_STREAMS, RELAY
+
+        if not prefs.load(settings).get("radio_player"):
+            return JSONResponse({"ok": False, "error": "Inbyggd flygradio är avstängd i INSTÄLLNINGAR."}, status_code=403)
+        try:
+            port = RELAY.ensure()
+        except Exception as exc:  # noqa: BLE001
+            return JSONResponse({"ok": False, "error": f"Lokal radiorelä startade inte ({type(exc).__name__})."}, status_code=500)
+        return JSONResponse({"ok": True, "base": f"http://127.0.0.1:{port}", "port": port, "max": MAX_STREAMS, **RELAY.state},
+                            headers={"Cache-Control": "no-store"})
 
     @app.get("/api/radio/resolve")
     def api_radio_resolve(key: str = "", icao: str = "", freq: str = "") -> JSONResponse:

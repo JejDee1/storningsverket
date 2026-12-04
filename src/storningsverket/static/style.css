@@ -353,7 +353,7 @@ canvas { image-rendering: auto; }
 .reglage-grid button.wide { grid-column: span 2; }
 @media (max-width: 600px) { .reglage-grid, .reglage-grid.grid-4 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .reglage button { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; min-height: 40px; padding: 5px 7px; background: var(--bg); border: 1px solid var(--panel-edge); color: var(--text); font-family: inherit; font-size: 11px; letter-spacing: 0.06em; text-align: left; cursor: default; touch-action: manipulation; -webkit-tap-highlight-color: transparent; font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
-.reglage button .lbl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.reglage button .lbl { white-space: normal; overflow-wrap: anywhere; line-height: 1.15; max-width: 100%; }
 .reglage kbd { font-family: inherit; font-size: 9px; color: var(--text-dim); letter-spacing: 0.04em; border: 0; padding: 0; background: none; }
 .reglage button:hover:not(:disabled), .reglage button:focus-visible { border-color: var(--cyan); outline: none; }
 .reglage button:active:not(:disabled) { background: #162019; }
@@ -504,6 +504,11 @@ canvas { image-rendering: auto; }
 .jam-marker { pointer-events: auto; }
 .wiz-warn { color: var(--amber); border: 1px solid var(--amber); padding: 8px 10px; margin: 8px 0; }
 .debug-pre { white-space: pre-wrap; font-size: 10px; max-height: 55vh; overflow: auto; user-select: text; }
+.rep-row { display: block; width: 100%; text-align: left; margin: 0 0 4px; padding: 6px 8px 6px 10px; background: #0c1210; color: #c9d4ce; border: 1px solid var(--panel-edge); box-shadow: inset 3px 0 0 var(--cyan); font-family: inherit; font-size: 11px; line-height: 1.3; white-space: normal; overflow-wrap: anywhere; cursor: pointer; }
+.rep-row:hover, .rep-row:focus-visible { border-color: var(--cyan); background: #101a16; outline: none; }
+.rep-row.P1 { box-shadow: inset 3px 0 0 var(--p1); }
+.rep-row.P2 { box-shadow: inset 3px 0 0 var(--p2); }
+.rep-row.P3 { box-shadow: inset 3px 0 0 var(--p3); }
 .rep-row.P1 { color: var(--p1); }
 .rep-row.P2 { color: var(--p2); }
 .rep-row.P3 { color: var(--p3); }
@@ -603,7 +608,7 @@ a.ext-link { font-size: 10.5px; text-transform: uppercase; white-space: nowrap; 
 .rw-row input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 1px; background: rgba(61,255,200,0.45); margin: 7px 0; grid-column: 2 / 4; }
 .rw-row input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 8px; height: 13px; background: #0f1512; border: 1px solid #a8eed6; }
 .rw-btns { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; }
-.rw-btns button { flex: 1 1 110px; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; font: inherit; font-size: 11px; font-weight: 500;
+.rw-btns button { flex: 1 1 80px; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; font: inherit; font-size: 11px; font-weight: 500;
   letter-spacing: 0.12em; height: 26px; padding: 0 8px; color: #d6e8da; background: transparent; border: 1px solid rgba(61,255,200,0.4); cursor: pointer; }
 .rw-btns button:hover, .rw-btns button:focus-visible { border-color: rgba(61,255,200,0.75); outline: none; }
 .rw-btns button kbd { font: inherit; font-size: 10px; color: rgba(212,232,214,0.6); margin-left: 6px; border: 0; padding: 0; background: none; }
@@ -704,11 +709,11 @@ a.ext-link { font-size: 10.5px; text-transform: uppercase; white-space: nowrap; 
 .atc-box .atc-head .hc-tag { background: transparent; }
 
 /* Aircraft photo in the målruta (Planespotters.net, hotlinked thumbnail, fixed small size) */
-.follow-card .ac-photo { margin-top: 6px; width: 100%; max-width: 240px; box-sizing: border-box; }
-.follow-card .ac-photo-link { display: block; width: 100%; aspect-ratio: 3 / 2; max-height: 160px; overflow: hidden; border: 1px solid var(--panel-edge); background: #0b0f0d; }
+.follow-card .ac-photo { margin-top: 5px; width: 166px; max-width: 100%; box-sizing: border-box; }
+.follow-card .ac-photo-link { display: block; width: 166px; height: 111px; overflow: hidden; border: 1px solid var(--panel-edge); background: #0b0f0d; cursor: pointer; }
 .follow-card .ac-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.follow-card .ac-photo-ph { display: flex; align-items: center; justify-content: center; width: 100%; height: 44px; box-sizing: border-box; border: 1px dashed var(--panel-edge); color: var(--text-dim); font-size: 10px; letter-spacing: 0.12em; }
-.follow-card .ac-photo-cred { margin-top: 3px; font-size: 9.5px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.follow-card .ac-photo-ph { display: flex; align-items: center; justify-content: center; width: 166px; height: 28px; box-sizing: border-box; border: 1px dashed var(--panel-edge); color: var(--text-dim); font-size: 10px; letter-spacing: 0.12em; }
+.follow-card .ac-photo-cred { margin-top: 2px; font-size: 9px; max-width: 166px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .follow-card .ac-photo-cred a { color: var(--text-dim); text-decoration: none; }
 .follow-card .ac-photo-cred a:hover, .follow-card .ac-photo-cred a:focus-visible { color: var(--cyan); text-decoration: underline; }
 #set-photos[aria-pressed="true"] { border-color: rgba(61,255,200,0.8); color: #9fe8cf; }
@@ -720,3 +725,45 @@ a.ext-link { font-size: 10.5px; text-transform: uppercase; white-space: nowrap; 
 .radio-win .rw-err a { color: var(--cyan); text-decoration: none; align-self: flex-start; }
 .radio-win .rw-err a:hover, .radio-win .rw-err a:focus-visible { text-decoration: underline; }
 .atc-box .hc-sub { margin: 8px 0 4px; font-size: 10px; letter-spacing: 0.08em; }
+
+/* compact aircraft målruta (round 4): denser rows, narrower box, small photo */
+.follow-card { min-width: 220px; max-width: 270px; padding: 7px 24px 7px 8px; line-height: 1.25; }
+.follow-card .kv { gap: 0 8px; }
+.follow-card .hc-type { margin-bottom: 3px; }
+.follow-card .hc-copy, .follow-card .copy-btn { margin-top: 4px; }
+
+/* HÄNDELSEARKIV rows (round 4): dark m/26 rows, level bar on the left, light grey text, level-coloured tag */
+#cases-body .case-row { display: grid; grid-template-columns: 30px 150px 1fr; grid-template-rows: auto auto; gap: 1px 8px; width: 100%; text-align: left; margin: 0 0 4px; padding: 6px 8px 6px 10px; background: #0c1210; color: #c9d4ce; border: 1px solid var(--panel-edge); box-shadow: inset 3px 0 0 var(--cyan); font-family: inherit; font-size: 11px; line-height: 1.3; cursor: pointer; }
+#cases-body .case-row:hover, #cases-body .case-row:focus-visible { border-color: var(--cyan); background: #101a16; outline: none; }
+#cases-body .case-row.lvl-P1 { box-shadow: inset 3px 0 0 var(--p1); }
+#cases-body .case-row.lvl-P2 { box-shadow: inset 3px 0 0 var(--p2); }
+#cases-body .case-row.lvl-P3 { box-shadow: inset 3px 0 0 var(--p3); }
+#cases-body .cr-tag { grid-row: 1 / span 2; align-self: start; font-size: 10px; font-weight: 600; letter-spacing: 0.08em; padding: 0 3px; border: 1px solid currentColor; text-align: center; color: var(--cyan); }
+#cases-body .lvl-P1 .cr-tag { color: var(--p1); }
+#cases-body .lvl-P2 .cr-tag { color: var(--p2); }
+#cases-body .lvl-P3 .cr-tag { color: var(--p3); }
+#cases-body .cr-time { color: #e4ece8; white-space: nowrap; }
+#cases-body .cr-place { color: #c9d4ce; overflow-wrap: anywhere; }
+#cases-body .cr-meta { grid-column: 2; color: #9fb0a7; white-space: nowrap; }
+#cases-body .cr-mgrs { grid-column: 3; color: #9fb0a7; white-space: nowrap; }
+
+.radio-win .rw-dbg { font-size: 9px; color: #8fa197; letter-spacing: 0.04em; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+
+/* Flera mottagare: minimera-knapp, TYST och dockan (minimerade mottagare, ovanför statusraden) */
+.radio-win-head .rw-head-btns { display: inline-flex; gap: 4px; flex: 0 0 auto; }
+.radio-win-head .dlg-min { font-size: 14px; padding: 2px 8px 4px; }
+.rw-btns button.on, .rw-btns button[aria-pressed="true"] { border-color: #e0a85a; color: #e0a85a; }
+.radio-dock { position: fixed; z-index: 1650; display: flex; flex-wrap: wrap-reverse; gap: 6px; align-items: flex-end; pointer-events: none; }
+.radio-dock.hidden { display: none; }
+.radio-dock .rd-chip { pointer-events: auto; display: inline-flex; align-items: stretch; height: 26px; box-sizing: border-box;
+  background: var(--bg-elev, #0f1512); border: 1px solid rgba(61,255,200,0.45); font-size: 11px; letter-spacing: 0.08em; color: #d6e8da; }
+.radio-dock .rd-chip button { font: inherit; background: transparent; border: 0; color: inherit; cursor: pointer; padding: 0 8px; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+.radio-dock .rd-open b { font-weight: 600; color: #9fe8cf; }
+.radio-dock .rd-open span { color: #a8eed6; font-variant-numeric: tabular-nums; }
+.radio-dock .rd-mute { border-left: 1px solid rgba(61,255,200,0.3) !important; font-size: 10px; color: rgba(212,232,214,0.75) !important; }
+.radio-dock .rd-mute.on { color: #e0a85a !important; }
+.radio-dock .rd-chip button:hover, .radio-dock .rd-chip button:focus-visible { background: rgba(61,255,200,0.1); outline: none; }
+.radio-dock .rd-led { width: 7px; height: 7px; border-radius: 50%; background: #34403a; flex: 0 0 auto; }
+.radio-dock .rd-led.on { background: #3d8f6e; }
+.radio-dock .rd-led.rx { background: #3dff9a; box-shadow: 0 0 5px #3dff9a; }
+.radio-dock .rd-led.err { background: #e0a85a; }

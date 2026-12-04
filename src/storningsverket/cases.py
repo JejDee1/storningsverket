@@ -68,7 +68,7 @@ def rebuild_cases(conn: sqlite3.Connection, *, hours: float = 168.0, now: dateti
     start = _iso(now - timedelta(hours=hours))
     rows = list(
         conn.execute(
-            """SELECT h3_cell, bucket_start, band, n_bad, n_good, pct_bad, resolution
+            """SELECT h3_cell, bucket_start, band, n_bad, n_good, pct_bad, resolution, bucket_seconds
                  FROM hex_stats
                 WHERE bucket_start >= ? AND band IN ('red', 'yellow')
                 ORDER BY bucket_start""",
@@ -107,6 +107,7 @@ def rebuild_cases(conn: sqlite3.Connection, *, hours: float = 168.0, now: dateti
                 "bands": [r["band"]],
                 "cells": {r["h3_cell"]},
                 "pct": [float(r["pct_bad"] or 0)],
+                "bucket_s": int(r["bucket_seconds"] or 900),
             })
 
     cases: list[dict[str, Any]] = []
@@ -114,14 +115,18 @@ def rebuild_cases(conn: sqlite3.Connection, *, hours: float = 168.0, now: dateti
         # close if last hex is older than GAP
         stale = now - _parse(c["end_ts"]) > GAP
         status = "closed" if stale else "open"
-        # extend end by one bucket when closed so the window covers the last activity
+        # hex rows carry the bucket START; the case covers start .. last bucket start + bucket length.
+        # (before: observations were only joined at the exact bucket-start second -> "0 luftfartyg,
+        # 0 fartyg" and identical start/end times for one-bucket cases)
+        win_end = _iso(_parse(c["end_ts"]) + timedelta(seconds=c.get("bucket_s", 900)))
+        c["end_ts"] = win_end
         icaos = [
             r["icao"]
             for r in conn.execute(
                 """SELECT DISTINCT icao FROM observations
                     WHERE ts >= ? AND ts <= ? AND excluded_reason IS NULL
                       AND degraded = 1 AND lat IS NOT NULL""",
-                (c["start_ts"], c["end_ts"]),
+                (c["start_ts"], win_end),
             ).fetchall()
         ]
         # filter by distance to case centre
@@ -131,7 +136,7 @@ def rebuild_cases(conn: sqlite3.Connection, *, hours: float = 168.0, now: dateti
                 """SELECT lat, lon, flight FROM observations
                     WHERE icao = ? AND ts >= ? AND ts <= ? AND lat IS NOT NULL
                     ORDER BY ts DESC LIMIT 1""",
-                (icao, c["start_ts"], c["end_ts"]),
+                (icao, c["start_ts"], win_end),
             ).fetchone()
             if row and haversine_m(c["lat"], c["lon"], row["lat"], row["lon"]) / 1000.0 <= NEAR_KM:
                 near_ac.append({"icao": icao, "flight": row["flight"]})
@@ -140,7 +145,7 @@ def rebuild_cases(conn: sqlite3.Connection, *, hours: float = 168.0, now: dateti
             for row in conn.execute(
                 """SELECT DISTINCT mmsi, name, lat, lon FROM ais_observations
                     WHERE ts >= ? AND ts <= ? AND lat IS NOT NULL""",
-                (c["start_ts"], c["end_ts"]),
+                (c["start_ts"], win_end),
             ).fetchall():
                 if haversine_m(c["lat"], c["lon"], row["lat"], row["lon"]) / 1000.0 <= NEAR_KM:
                     near_vs.append({"mmsi": row["mmsi"], "name": row["name"]})

@@ -45,7 +45,7 @@
   const WM_BASE = 1700, WM_MAX = 7900;
   let wmTop = WM_BASE;
   function wmWindows() {
-    return [...document.querySelectorAll("body > [role=dialog]")].filter((el) => !el.classList.contains("follow-card"));
+    return [...document.querySelectorAll("body > [role=dialog], #radio-dock")].filter((el) => !el.classList.contains("follow-card"));
   }
   function bringToFront(el) {
     if (!el) return;
@@ -184,6 +184,13 @@
   }
   function closeAllCards() {
     while (cards.length) closeCard(cards[0].id);
+  }
+  /* REGLAGE "MÅLRUTA AV/PÅ": hides the open target boxes, and a second press brings the same ones back. */
+  let hiddenCards = [];
+  function toggleCards() {
+    if (cards.length) { hiddenCards = cards.map((c) => [c.kind, c.key]); closeAllCards(); }
+    else { const back = hiddenCards; hiddenCards = []; back.forEach(([k, key]) => { try { openCard(k, key); } catch (_) { /* target gone */ } }); }
+    repaintControls();
   }
   function paintCloseAll() {
     const b = $("close-all-cards");
@@ -525,10 +532,11 @@
      address is resolved per click (/api/radio/resolve reads their page); nothing is proxied,
      recorded or cached. One stream at a time; closing the window stops it and drops the
      connection. */
-  const radioPrefs = { radio_player: true, aircraft_photos: true };
+  const radioPrefs = { radio_player: true, aircraft_photos: true, track_minutes: 5 };
   async function loadPrefs() {
     try { Object.assign(radioPrefs, await (await fetch("/api/prefs")).json()); } catch (_) { /* ignore */ }
     paintPrefButton();
+    if (radioPrefs.radio_player) ensureRelay();  // so LYSSNA can start the stream inside the click
     return radioPrefs;
   }
   function paintPrefButton() {
@@ -538,6 +546,10 @@
     b.setAttribute("aria-pressed", radioPrefs.radio_player ? "true" : "false");
     b.classList.toggle("on", !!radioPrefs.radio_player);
     b.textContent = "INBYGGD FLYGRADIO: " + (radioPrefs.radio_player ? "PÅ" : "AV");
+    document.querySelectorAll("#set-track-min [data-min]").forEach((b) => {
+      const on = Number(b.dataset.min) === Number(radioPrefs.track_minutes || 5);
+      b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
     const ph = $("set-photos");
     if (ph) {
       ph.setAttribute("aria-pressed", radioPrefs.aircraft_photos ? "true" : "false");
@@ -545,6 +557,16 @@
       ph.textContent = "FLYGPLANSFOTON: " + (radioPrefs.aircraft_photos ? "PÅ" : "AV");
     }
   }
+  document.querySelectorAll("#set-track-min [data-min]").forEach((b) => b.addEventListener("click", async () => {
+    radioPrefs.track_minutes = Number(b.dataset.min);
+    paintPrefButton();
+    try {
+      const r = await fetch("/api/prefs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ track_minutes: radioPrefs.track_minutes }) });
+      Object.assign(radioPrefs, await r.json());
+    } catch (_) { /* ignore */ }
+    paintPrefButton();
+    if (window.STV && window.STV.loadTracks) window.STV.loadTracks();
+  }));
   async function setPhotosPref(on) {
     radioPrefs.aircraft_photos = !!on;
     paintPrefButton();
@@ -568,224 +590,502 @@
     toast40("INBYGGD FLYGRADIO: " + (radioPrefs.radio_player ? "PÅ — LYSSNA spelar i STV" : "AV — LYSSNA öppnar flygradiolive.se"));
   }
   if ($("set-radio-player")) $("set-radio-player").addEventListener("click", () => setRadioPlayerPref(!radioPrefs.radio_player));
-  let rp = null; // { audio, ctx, analyser, gain, raf, buf }
-  let lastStation = null;
-  function radioWin(on) {
-    const w = $("radio-win");
-    if (!w) return;
-    w.classList.toggle("hidden", !on);
-    w.setAttribute("aria-hidden", on ? "false" : "true");
-    if (on) {
-      // pin to whole device pixels and keep inside the window (also after a resize/zoom change)
-      const r = w.getBoundingClientRect();
-      const x = snap(Math.max(0, Math.min(window.innerWidth - r.width, r.left)));
-      const y = snap(Math.max(0, Math.min(window.innerHeight - r.height, r.top)));
-      w.style.left = x + "px"; w.style.top = y + "px"; w.style.right = "auto";
-    }
+  /* ---- MOTTAGARE: several radio windows at once (one per station, max 6) ----
+     Root cause of "only buffers / falsely down" (2026-12-04): flygradiolive.se sends
+     Access-Control-Allow-Origin twice ("*, *"), so Chromium/Edge block fetch()/MSE from
+     http://127.0.0.1, and a plain <audio> on the 8 kbit/s MP3 waits ~35 s before the first sound.
+     Fix (approved by the owner): STV's local pass-through on 127.0.0.1 (own port, live bytes only,
+     nothing stored; see radio/relay.py) serves the same stream with one valid CORS header, and each
+     window feeds whole MP3 frames to Media Source Extensions, held ~1 s behind live. One upstream
+     connection per open window; closing the window aborts it. STRÖM EJ TILLGÄNGLIG only after a real
+     play attempt failed (HTTP error from the stream, media error) or gave no sound within 15 s. */
+  const RADIO_MAX = 6, RADIO_TIMEOUT = 15000;
+  const radios = new Map();   // key -> receiver
+  let radioActive = null;     // last focused/started receiver (radioState)
+  let relayBase = null, relayTried = 0;
+  let radioSeq = 0;
+  const RS = ["NOTHING", "METADATA", "CURRENT", "FUTURE", "ENOUGH"], NS = ["EMPTY", "IDLE", "LOADING", "NO_SOURCE"];
+  const MSE = window.MediaSource || window.ManagedMediaSource;
+  const MSE_OK = !!(MSE && MSE.isTypeSupported && MSE.isTypeSupported("audio/mpeg"));
+  async function ensureRelay() {
+    if (relayBase) return relayBase;
+    if (Date.now() - relayTried < 3000) return null;
+    relayTried = Date.now();
+    try {
+      const r = await (await fetch("/api/radio/relay", { cache: "no-store" })).json();
+      if (r && r.ok && r.base) relayBase = r.base;
+    } catch (_) { /* direct fallback */ }
+    return relayBase;
   }
-  function stopRadio(close) {
-    if (rp) {
-      cancelAnimationFrame(rp.raf);
-      try { rp.audio.pause(); } catch (_) { /* ignore */ }
-      rp.audio.removeAttribute("src");
-      try { rp.audio.load(); } catch (_) { /* ignore: drops the HTTP connection */ }
-      try { rp.ctx.close(); } catch (_) { /* ignore */ }
-      rp = null;
-    }
-    setState("STOPPAD", "");
-    leds("radio-signal", 0);
-    drawVu(-90);
-    if (close) radioWin(false);
+  function stationKey(st) { return String(st.key || ((st.icao || "") + ":" + (st.freq || "")) || "?"); }
+  function keyFromUrl(url) { const m = /flygradiolive\.se\/live\/([a-z0-9_]+)\.mp3/.exec(url || ""); return m ? m[1] : ""; }
+  function streamUrl(st) {
+    return st && /^[a-z0-9_]+$/.test(st.key || "") ? "https://flygradiolive.se/live/" + st.key + ".mp3" : "";
   }
-  function leds(id, frac) {
-    const el = $(id);
+  function rq(r, name) { return r.win.querySelector('[data-r="' + name + '"]'); }
+  function makeWin() {
+    const tpl = $("radio-win");
+    const used = [...radios.values()].some((r) => r.win === tpl);
+    if (tpl && !used) return tpl;  // the first receiver uses the original element (#radio-win)
+    const n = ++radioSeq + 1;
+    const w = tpl.cloneNode(true);
+    w.querySelectorAll("[id]").forEach((e) => { e.id = e.id + "-" + n; });
+    w.id = "radio-win-" + n;
+    if (w.getAttribute("aria-labelledby")) w.setAttribute("aria-labelledby", w.getAttribute("aria-labelledby") + "-" + n);
+    delete w.dataset.placed; delete w.dataset.wired;  // a fresh window: own position, own handlers
+    w.classList.add("hidden"); w.classList.remove("min");
+    w.style.zIndex = "";
+    document.body.appendChild(w);
+    return w;
+  }
+  function placeWin(w) {
+    w.classList.remove("hidden", "min");
+    w.setAttribute("aria-hidden", "false");
+    if (!w.dataset.placed) {
+      w.dataset.placed = "1";
+      // tile from the right edge of the map leftwards (side by side, so every header stays reachable)
+      const used = new Set([...radios.values()].filter((x) => x.win !== w && x.win.dataset.slot).map((x) => Number(x.win.dataset.slot)));
+      let i = 0; while (used.has(i)) i++;
+      w.dataset.slot = String(i);
+      const pane = $("c2-pane"), pr = pane ? pane.getBoundingClientRect() : { left: 0, right: window.innerWidth, top: 60 };
+      const per = Math.max(1, Math.floor((pr.right - pr.left - 16) / 324));
+      const col = i % per, row = Math.floor(i / per);
+      w.style.left = snap(Math.max(0, Math.min(window.innerWidth - 324, pr.right - 324 - 8 - col * 324 + row * 18))) + "px";
+      w.style.top = snap(Math.max(0, Math.min(window.innerHeight - 380, pr.top + 36 + row * 44))) + "px";
+      w.style.right = "auto";
+    }
+    const r = w.getBoundingClientRect();
+    w.style.left = snap(Math.max(0, Math.min(window.innerWidth - r.width, r.left))) + "px";
+    w.style.top = snap(Math.max(0, Math.min(window.innerHeight - r.height, r.top))) + "px";
+  }
+  function leds(el, frac) {
     if (!el) return;
     if (el.children.length !== 20) el.innerHTML = "<i></i>".repeat(20);
     const n = Math.round(Math.max(0, Math.min(1, frac)) * 20);
-    [...el.children].forEach((c, i) => {
-      c.className = i < n ? (i >= 18 ? "on pk" : i >= 14 ? "on hi" : "on") : "";
-    });
+    [...el.children].forEach((c, i) => { c.className = i < n ? (i >= 18 ? "on pk" : i >= 14 ? "on hi" : "on") : ""; });
   }
-  function setState(txt, cls) {
-    const st = $("radio-state");
-    if (!st) return;
-    st.textContent = txt;
-    st.className = "rw-v rw-state" + (cls ? " " + cls : "");
+  function setState(r, txt, cls) {
+    const st = rq(r, "state");
+    r.stateTxt = txt; r.stateCls = cls || "";
+    if (st) { st.textContent = txt; st.className = "rw-v rw-state" + (cls ? " " + cls : ""); }
+    paintDock();
   }
-  function drawVu(db) {
-    leds("radio-level", (db + 60) / 60);
-    const t = $("radio-db"); if (t) t.textContent = db <= -89 ? "–" : db.toFixed(0) + " dB";
+  function drawVu(r, db) {
+    leds(rq(r, "level"), (db + 60) / 60);
+    const t = rq(r, "db"); if (t) t.textContent = db <= -89 ? "–" : db.toFixed(0) + " dB";
   }
-  function tickRadio() {
-    if (!rp) return;
-    if (rp.analyser) {
-      rp.analyser.getFloatTimeDomainData(rp.buf);
-      let sum = 0;
-      for (let i = 0; i < rp.buf.length; i++) sum += rp.buf[i] * rp.buf[i];
-      const db = 20 * Math.log10(Math.sqrt(sum / rp.buf.length) + 1e-9);
-      rp.db = rp.db == null ? db : Math.max(db, rp.db - 1.5); // fast attack, slow release
-      drawVu(Math.max(-90, rp.db));
-    }
-    const a = rp.audio;
-    let ahead = 0;
-    try { if (a.buffered.length) ahead = a.buffered.end(a.buffered.length - 1) - a.currentTime; } catch (_) { /* ignore */ }
-    const health = a.readyState >= 3 && !a.paused ? Math.min(1, 0.4 + ahead / 5) : a.readyState >= 2 ? 0.3 : 0.05;
-    leds("radio-signal", health);
-    if (!rp.analyser && a.readyState >= 3 && !a.paused && !rp.err) setState("SPELAR", "rx");
-    else if (a.readyState >= 3 && !a.paused && !rp.err) {
-      // MOTTAGNING while someone talks (level above the noise floor), TYST otherwise
-      if (rp.db > -42) { rp.lastRx = performance.now(); }
-      setState(performance.now() - (rp.lastRx || 0) < 600 ? "MOTTAGNING" : "TYST", performance.now() - (rp.lastRx || 0) < 600 ? "rx" : "");
-    }
-    rp.raf = requestAnimationFrame(tickRadio);
-  }
-  function radioErr(why, url) {
-    const box = $("radio-err");
+  function radioErr(r, why) {
+    const box = rq(r, "err");
     if (!box) return;
     box.classList.toggle("hidden", !why);
-    if (why) {
-      $("radio-err-why").textContent = why;
-      $("radio-err-link").href = url || "https://flygradiolive.se/";
-    }
+    if (why) rq(r, "err-why").textContent = why;
   }
-  /* Plays the station's public stream straight from Flygradio Live (never proxied, stored or recorded).
-     Root cause of "no stream plays" (2026-12-04): their Icecast server sends
-     Access-Control-Allow-Origin twice ("*, *"). Chromium/WebView2 then blocks every CORS request
-     from another origin, so <audio crossOrigin> (needed for the Web Audio level meter) and fetch()
-     always fail; their own page works because it is same-origin. STV therefore checks CORS once per
-     click and, when it is broken, plays the stream as a plain <audio> element (no CORS): sound works,
-     but Chromium buffers the 8 kbit/s MP3 for roughly 30-40 s before the first sound and the NIVÅ
-     meter is unavailable. The LYSSNA click is the user gesture, so autoplay is allowed. */
-  async function corsOk(url) {
-    const ac = new AbortController();
-    const t = setTimeout(() => ac.abort(), 6000);
-    try { const r = await fetch(url + (url.includes("?") ? "&" : "?") + "cors=" + Date.now(), { signal: ac.signal, cache: "no-store" }); ac.abort(); return r.ok; } catch (_) { return false; } finally { clearTimeout(t); }
+  function radioDebug(r) {
+    const el = rq(r, "dbg");
+    if (!el) return;
+    const a = r.audio;
+    if (!a) { el.textContent = "DEBUG –"; return; }
+    let host = "–";
+    try { host = new URL(r.url).host; } catch (_) { /* ignore */ }
+    const err = r.httpErr ? " · HTTP " + r.httpErr : a.error ? " · FEL " + a.error.code + (a.error.message ? " " + a.error.message.slice(0, 40) : "") : "";
+    const t = Math.round((performance.now() - r.t0) / 1000);
+    el.textContent = "DEBUG " + host + " · rs " + a.readyState + " " + (RS[a.readyState] || "") + " · ns " + a.networkState + " " + (NS[a.networkState] || "")
+      + " · t " + a.currentTime.toFixed(1) + " s · " + t + " s · " + (r.mode || "–") + err;
   }
-  async function playRadio(st) {
-    stopRadio(false);
-    radioWin(true);
-    bringToFront($("radio-win"));  // LYSSNA: the receiver is always the top window
-    radioErr("");
-    try { $("radio-win").focus({ preventScroll: true }); } catch (_) { /* ignore */ }
-    $("radio-name").textContent = st.name || "–";
-    $("radio-freq").textContent = st.freq || "–––.–––";
-    $("radio-icao").textContent = st.icao || "–";
-    lastStation = st;
-    setState("SÖKER STRÖM…", "");
-    // create the audio context inside the click (user gesture) before any await
-    let ctx = null;
-    try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (_) { ctx = null; }
-    let res;
-    try {
-      const q = new URLSearchParams({ icao: st.icao || "", freq: st.freq || "", key: st.key || "" });
-      res = await (await fetch("/api/radio/resolve?" + q)).json();
-    } catch (_) { res = { ok: false, error: "Kunde inte nå STV." }; }
-    if (!res || !res.ok) {
-      try { if (ctx) ctx.close(); } catch (_) { /* ignore */ }
-      setState("STRÖM EJ TILLGÄNGLIG", "err");
-      radioErr((res && res.error) || "Ingen ström.", "https://flygradiolive.se/");
-      return;
-    }
-    $("radio-name").textContent = res.name || st.name || "–";
-    $("radio-freq").textContent = res.freq || st.freq || "–––.–––";
-    $("radio-src").href = res.source || "https://flygradiolive.se/";
-    const vol = Number($("radio-volume").value) / 100;
-    const cors = await corsOk(res.url);
-    const t0 = performance.now();
-    const audio = new Audio();
-    if (cors) audio.crossOrigin = "anonymous";
-    audio.preload = "auto";
-    audio.volume = cors ? 1 : vol;
-    rp = { audio, ctx: null, analyser: null, gain: null, raf: 0, buf: null, db: null, url: res.url, cors, t0 };
-    const mine = rp;
-    const ok = await new Promise((resolve) => {
-      let done = false;
-      const finish = (v) => { if (!done) { done = true; clearInterval(iv); resolve(v); } };
-      audio.addEventListener("playing", () => finish(true), { once: true });
-      audio.addEventListener("error", () => finish(false), { once: true });
-      // the 8 kbit/s stream needs up to ~40 s of buffering before Chromium starts it
-      const iv = setInterval(() => {
-        if (rp !== mine) return finish(false);
-        const s = Math.round((performance.now() - t0) / 1000);
-        setState("ANSLUTEN — BUFFRAR " + s + " s", "");
-        if (s >= 75) finish(false);
-      }, 1000);
-      audio.src = res.url + (res.url.includes("?") ? "&" : "?") + "v=" + Date.now();
-      audio.play().catch(() => { /* the playing/error events decide */ });
-    });
-    if (rp !== mine) return;  // stopped or another station chosen meanwhile
-    if (!ok) {
-      try { audio.pause(); audio.removeAttribute("src"); audio.load(); } catch (_) { /* ignore */ }
-      try { if (ctx) ctx.close(); } catch (_) { /* ignore */ }
-      rp = null;
-      setState("STRÖM EJ TILLGÄNGLIG", "err");
-      radioErr("Stationen sänder inte just nu (inget ljud på 75 s) eller strömmen kunde inte spelas här.", res.source || "https://flygradiolive.se/");
-      return;
-    }
-    if (cors && ctx) {
+  /* MSE feed: fetch the relay stream, pass on whole MP3 frames only, keep ~1 s behind live. */
+  const BR1 = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320], BR2 = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160];
+  const SRS = { 3: [44100, 48000, 32000], 2: [22050, 24000, 16000], 0: [11025, 12000, 8000] };
+  function frameLen(b, i) {
+    if (b[i] !== 0xff || (b[i + 1] & 0xe0) !== 0xe0) return 0;
+    const ver = (b[i + 1] >> 3) & 3, layer = (b[i + 1] >> 1) & 3;
+    if (ver === 1 || layer !== 1) return 0;
+    const bri = b[i + 2] >> 4, sri = (b[i + 2] >> 2) & 3, pad = (b[i + 2] >> 1) & 1;
+    if (bri === 0 || bri === 15 || sri === 3) return 0;
+    return Math.floor((ver === 3 ? 144 : 72) * (ver === 3 ? BR1 : BR2)[bri] * 1000 / SRS[ver][sri]) + pad;
+  }
+  function startMse(r, url) {
+    const a = r.audio, ms = new MSE();
+    r.mode = "relä MSE";
+    r.queue = [];
+    r.objUrl = URL.createObjectURL(ms);
+    try { a.disableRemotePlayback = true; } catch (_) { /* ignore */ }
+    a.src = r.objUrl;
+    const feed = () => {
+      const sb = r.sb;
+      if (!sb || sb.updating || !r.queue.length || r.closed) return;
       try {
-        const srcNode = ctx.createMediaElementSource(audio);
-        const analyser = ctx.createAnalyser();
-        analyser.fftSize = 1024;
-        const gain = ctx.createGain();
-        gain.gain.value = vol;
-        srcNode.connect(analyser); analyser.connect(gain); gain.connect(ctx.destination);
-        if (ctx.state === "suspended") await ctx.resume();
-        Object.assign(rp, { ctx, analyser, gain, buf: new Float32Array(analyser.fftSize) });
-      } catch (_) { audio.volume = vol; }
-    } else {
-      try { if (ctx) ctx.close(); } catch (_) { /* ignore */ }
-      const t = $("radio-db"); if (t) { t.textContent = "–"; t.title = "Nivåmätaren kräver CORS, som Flygradio Live-servern skickar felaktigt"; }
+        if (a.buffered.length && a.currentTime - a.buffered.start(0) > 30) { sb.remove(0, Math.max(0, a.currentTime - 10)); return; }
+        const tot = r.queue.reduce((n, d) => n + d.length, 0), data = new Uint8Array(tot);
+        let o = 0; r.queue.forEach((d) => { data.set(d, o); o += d.length; }); r.queue = [];
+        sb.appendBuffer(data);
+      } catch (_) { /* retried on next updateend */ }
+    };
+    ms.addEventListener("sourceopen", () => {
+      if (r.closed) return;
+      try { r.sb = ms.addSourceBuffer("audio/mpeg"); r.sb.mode = "sequence"; r.sb.addEventListener("updateend", feed); } catch (_) { startPlain(r, url); return; }
+      pull();
+    }, { once: true });
+    async function pull() {
+      let tries = 0;
+      while (!r.closed) {
+        let buf = new Uint8Array(0);
+        try {
+          r.ab = new AbortController();
+          const resp = await fetch(url, { signal: r.ab.signal, cache: "no-store" });
+          if (!resp.ok || !resp.body) {
+            r.httpErr = resp.status;
+            let why = "";
+            try { why = (await resp.json()).error || ""; } catch (_) { /* ignore */ }
+            if (resp.status === 429) return fail(r, "Högst " + RADIO_MAX + " strömmar samtidigt. Stäng en mottagare först.");
+            return fail(r, resp.status === 404 ? "Strömmen finns inte just nu (stationen sänder inte, HTTP 404)." : (why || "Flygradio Live svarar inte (HTTP " + resp.status + ")."));
+          }
+          r.httpErr = 0;
+          const rd = resp.body.getReader();
+          while (!r.closed) {
+            const { value, done } = await rd.read();
+            if (done) break;
+            const nb = new Uint8Array(buf.length + value.length); nb.set(buf); nb.set(value, buf.length); buf = nb;
+            let i = 0, end = 0;
+            while (i + 4 <= buf.length) {
+              const len = frameLen(buf, i);
+              if (!len) { i++; end = i; continue; }
+              if (i + len > buf.length) break;
+              i += len; end = i;
+            }
+            if (end) { r.queue.push(buf.slice(0, end)); buf = buf.slice(end); feed(); }
+            tries = 0;
+          }
+        } catch (_) { if (r.closed) return; }
+        if (r.closed) return;
+        if (++tries > 3) return fail(r, "Strömmen bröts och kom inte tillbaka.");
+        setState(r, "ÅTERANSLUTER…", "");
+        await new Promise((res) => setTimeout(res, 2000));
+      }
     }
-    audio.addEventListener("waiting", () => { if (rp) setState("BUFFRAR…", ""); });
-    audio.addEventListener("error", () => {
-      if (!rp) return;
-      rp.err = true;
-      setState("STRÖM EJ TILLGÄNGLIG", "err");
-      radioErr("Strömmen bröts.", res.source || "https://flygradiolive.se/");
-    });
-    setState("SPELAR", "rx");
-    tickRadio();
   }
-  if ($("radio-volume")) $("radio-volume").addEventListener("input", (e) => {
-    if (!rp) return;
-    const v = Number(e.target.value) / 100;
-    if (rp.gain) rp.gain.gain.value = v; else rp.audio.volume = v;
-  });
-  if ($("radio-stop")) $("radio-stop").addEventListener("click", () => stopRadio(false));
-  if ($("radio-play")) $("radio-play").addEventListener("click", () => { if (lastStation) playRadio(lastStation); });
-  if ($("radio-win")) $("radio-win").addEventListener("keydown", (e) => {
-    if (e.target && e.target.tagName === "INPUT" && e.key !== "Escape") return;
-    const k = e.key.toLowerCase();
-    if (k === "l") { e.preventDefault(); e.stopPropagation(); if (lastStation) playRadio(lastStation); }
-    else if (k === "s") { e.preventDefault(); e.stopPropagation(); stopRadio(false); }
-    else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); stopRadio(true); }
-  });
-  if ($("radio-win-close")) $("radio-win-close").addEventListener("click", () => stopRadio(true));
-  window.addEventListener("pagehide", () => stopRadio(true));
-  // If STV itself is shut down, stop the stream too (checked every 10 s while playing).
-  setInterval(async () => {
-    if (!rp) return;
-    try { const r = await fetch("/api/health", { cache: "no-store" }); if (!r.ok) throw new Error(); } catch (_) { stopRadio(true); }
-  }, 10000);
-  (function dragRadioWin() {
-    const head = $("radio-win-head"), w = $("radio-win");
-    if (!head || !w) return;
+  function startPlain(r, url) {
+    r.mode = url.indexOf("127.0.0.1") >= 0 ? "relä" : "direkt utan CORS";
+    r.audio.src = url + (url.includes("?") ? "&" : "?") + "v=" + Date.now();
+  }
+  function fail(r, why) {
+    if (r.closed || r.err) return;
+    r.err = true;
+    setState(r, "STRÖM EJ TILLGÄNGLIG", "err");
+    radioErr(r, why);
+    radioDebug(r);
+    teardown(r, false);
+  }
+  function holdLive(r) {
+    const a = r.audio;
+    if (!a || !r.sb || !a.buffered.length) return;
+    const end = a.buffered.end(a.buffered.length - 1), ahead = end - a.currentTime;
+    // keep ~2-4 s of sound in hand (8 kbit/s arrives in bursts): a hard jump only if far behind live,
+    // otherwise drift back by playing 3 % faster; never seek to the very edge (that is what stalls)
+    if (ahead > 10) a.currentTime = end - 3;
+    a.playbackRate = ahead > 4 ? 1.03 : 1;
+  }
+  function tick(r) {
+    if (!r.audio || r.closed) return;
+    const a = r.audio;
+    let lvl = -90;
+    if (r.analyser) {
+      r.analyser.getFloatTimeDomainData(r.buf);
+      let sum = 0;
+      for (let i = 0; i < r.buf.length; i++) sum += r.buf[i] * r.buf[i];
+      const db = 20 * Math.log10(Math.sqrt(sum / r.buf.length) + 1e-9);
+      r.db = r.db == null ? db : Math.max(db, r.db - 1.5);
+      lvl = Math.max(-90, r.db);
+      drawVu(r, lvl);
+    }
+    let ahead = 0;
+    try { if (a.buffered.length) ahead = a.buffered.end(a.buffered.length - 1) - a.currentTime; } catch (_) { /* ignore */ }
+    leds(rq(r, "signal"), a.readyState >= 3 && !a.paused ? Math.min(1, 0.4 + ahead / 3) : a.readyState >= 2 ? 0.3 : 0.05);
+    if (r.playing && !r.err && !a.paused) {
+      if (r.analyser) {
+        if (r.db > -42) r.lastRx = performance.now();
+        const rx = performance.now() - (r.lastRx || 0) < 600;
+        if (r.stateTxt !== (rx ? "MOTTAGNING" : "TYST")) setState(r, rx ? "MOTTAGNING" : "TYST", rx ? "rx" : "");
+      } else if (r.stateTxt !== "SPELAR") setState(r, "SPELAR", "rx");
+    }
+    const led = document.querySelector('#radio-dock [data-key="' + CSS.escape(r.key) + '"] .rd-led');
+    if (led) led.className = "rd-led" + (r.err ? " err" : r.stateCls === "rx" ? " rx" : r.playing ? " on" : "");
+    r.raf = requestAnimationFrame(() => tick(r));
+  }
+  function teardown(r, keepState) {
+    cancelAnimationFrame(r.raf);
+    clearInterval(r.dbg);
+    try { r.ab && r.ab.abort(); } catch (_) { /* ignore */ }   // closes the relay's upstream
+    r.ab = null; r.sb = null;
+    if (r.audio) {
+      try { r.audio.pause(); } catch (_) { /* ignore */ }
+      r.audio.removeAttribute("src");
+      try { r.audio.load(); } catch (_) { /* ignore: drops the HTTP connection */ }
+    }
+    try { if (r.objUrl) URL.revokeObjectURL(r.objUrl); } catch (_) { /* ignore */ }
+    try { r.ctx && r.ctx.close(); } catch (_) { /* ignore */ }
+    r.ctx = r.analyser = r.gain = null; r.objUrl = null;
+    r.closed = true; r.playing = false;
+    if (!keepState) { leds(rq(r, "signal"), 0); drawVu(r, -90); }
+  }
+  function stopOne(r) {
+    teardown(r, false);
+    r.err = false;
+    setState(r, "STOPPAD", "");
+    radioDebug(r);
+  }
+  function closeOne(r) {
+    teardown(r, false);
+    radios.delete(r.key);
+    r.win.classList.add("hidden");
+    r.win.classList.remove("min");
+    r.win.setAttribute("aria-hidden", "true");
+    if (r.win.id !== "radio-win") r.win.remove();
+    else { setState(r, "STOPPAD", ""); radioErr(r, ""); delete r.win.dataset.placed; delete r.win.dataset.slot; }
+    if (radioActive === r) radioActive = [...radios.values()].pop() || null;
+    paintDock();
+  }
+  function applyVolume(r) {
+    const v = (Number(rq(r, "volume").value) / 100) * (r.muted ? 0 : 1);
+    if (r.gain) r.gain.gain.value = v;
+    if (r.audio) r.audio.volume = r.gain ? 1 : v;
+    const m = rq(r, "mute");
+    if (m) { m.setAttribute("aria-pressed", r.muted ? "true" : "false"); m.classList.toggle("on", !!r.muted); }
+    paintDock();
+  }
+  function setMuted(r, on) { r.muted = !!on; applyVolume(r); }
+  /* Starts (or restarts) the stream in a receiver; called inside the LYSSNA click (user gesture). */
+  function startStream(r) {
+    teardown(r, true);
+    r.closed = false; r.err = false; r.playing = false; r.httpErr = 0; r.db = null;
+    radioErr(r, "");
+    const audio = new Audio();
+    audio.preload = "auto";
+    r.audio = audio;
+    r.t0 = performance.now();
+    const direct = r.url0 || streamUrl(r.st);
+    const key = r.st.key && /^[a-z0-9_]+$/.test(r.st.key) ? r.st.key : keyFromUrl(direct);
+    // the AudioContext is created here, inside the click, so it starts "running" (autoplay rules)
+    let ctx = null;
+    if (key) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (_) { ctx = null; } }
+    const begin = () => {
+      if (r.closed || r.started) return;
+      if (relayBase && key) {
+        r.url = relayBase + "/live/" + key + ".mp3";
+        try {
+          if (!ctx) throw new Error("no ctx");
+          r.ctx = ctx;
+          const src = r.ctx.createMediaElementSource(audio);
+          r.analyser = r.ctx.createAnalyser(); r.analyser.fftSize = 1024;
+          r.buf = new Float32Array(r.analyser.fftSize);
+          r.gain = r.ctx.createGain();
+          src.connect(r.analyser); r.analyser.connect(r.gain); r.gain.connect(r.ctx.destination);
+          if (r.ctx.state === "suspended") r.ctx.resume();
+        } catch (_) { r.ctx = r.analyser = r.gain = null; }
+        if (MSE_OK) startMse(r, r.url); else startPlain(r, r.url);
+      } else if (direct) {
+        try { ctx && ctx.close(); } catch (_) { /* ignore */ }
+        r.url = direct;
+        startPlain(r, direct);  // no relay: plain <audio> (slow start, no NIVÅ)
+      } else return;
+      r.started = true;
+      applyVolume(r);
+      setState(r, "ANSLUTER…", "");
+      const pr = audio.play();
+      if (pr && pr.catch) pr.catch((e) => {
+        if (r.closed || r.audio !== audio) return;
+        if (e && e.name === "NotAllowedError") {
+          r.err = true;
+          setState(r, "KLICKA LYSSNA IGEN", "err");
+          radioErr(r, "Webbläsaren stoppade uppspelningen (autoplay). Klicka LYSSNA (L) igen.");
+        }
+      });
+    };
+    r.started = false;
+    audio.addEventListener("playing", () => { if (r.audio === audio && !r.closed) { r.playing = true; r.err = false; radioErr(r, ""); if (!r.analyser) setState(r, "SPELAR", "rx"); } });
+    audio.addEventListener("waiting", () => { if (r.audio === audio && r.playing && !r.closed) setState(r, "BUFFRAR…", ""); });
+    audio.addEventListener("error", () => {
+      if (r.audio !== audio || r.closed || !r.started) return;
+      const code = audio.error ? audio.error.code : 0;
+      fail(r, code === 4 ? "Strömmen finns inte just nu (stationen sänder inte) eller kan inte spelas här (fel 4)."
+        : code === 2 ? "Nätverksfel mot Flygradio Live (fel 2)." : "Strömmen bröts (fel " + code + ").");
+    });
+    if (relayBase || !key) begin();  // synchronous: still inside the click
+    else ensureRelay().then(begin);
+    r.dbg = setInterval(() => {
+      if (r.audio !== audio || r.closed) { clearInterval(r.dbg); return; }
+      radioDebug(r);
+      holdLive(r);
+      const s = Math.round((performance.now() - r.t0) / 1000);
+      if (!r.playing && !r.err && r.started) {
+        if (performance.now() - r.t0 > RADIO_TIMEOUT) fail(r, "Inget ljud inom " + RADIO_TIMEOUT / 1000 + " s. Stationen sänder troligen inte just nu.");
+        else setState(r, "ANSLUTEN — VÄNTAR PÅ LJUD " + s + " s", "");
+      }
+    }, 500);
+    tick(r);
+  }
+  function wireWin(r) {
+    const w = r.win;
+    if (w.dataset.wired === "1") { w._radio = r; return; }
+    w.dataset.wired = "1";
+    w._radio = r;
+    const R = () => w._radio;
+    rq(r, "volume").addEventListener("input", () => applyVolume(R()));
+    rq(r, "stop").addEventListener("click", () => stopOne(R()));
+    rq(r, "play").addEventListener("click", () => startStream(R()));
+    rq(r, "mute").addEventListener("click", () => setMuted(R(), !R().muted));
+    rq(r, "close").addEventListener("click", () => closeOne(R()));
+    rq(r, "min").addEventListener("click", () => minimize(R(), true));
+    w.addEventListener("focusin", () => { radioActive = R(); });
+    w.addEventListener("pointerdown", () => { radioActive = R(); bringToFront(w); }, true);
+    w.addEventListener("keydown", (e) => {
+      if (e.target && e.target.tagName === "INPUT" && e.key !== "Escape") return;
+      const k = e.key.toLowerCase();
+      const act = { l: () => startStream(R()), s: () => stopOne(R()), m: () => setMuted(R(), !R().muted), "-": () => minimize(R(), true), escape: () => closeOne(R()) }[k];
+      if (act && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); act(); }
+    });
+    const head = rq(r, "head");
     let sx = 0, sy = 0, ox = 0, oy = 0, on = false;
     head.addEventListener("pointerdown", (e) => {
       if (e.target.closest("button")) return;
       on = true; sx = e.clientX; sy = e.clientY;
-      const r = w.getBoundingClientRect(); ox = r.left; oy = r.top;
+      const b = w.getBoundingClientRect(); ox = b.left; oy = b.top;
       head.setPointerCapture(e.pointerId);
     });
     head.addEventListener("pointermove", (e) => {
       if (!on) return;
-      const x = snap(Math.max(0, Math.min(window.innerWidth - w.offsetWidth, ox + e.clientX - sx)));
-      const y = snap(Math.max(0, Math.min(window.innerHeight - w.offsetHeight, oy + e.clientY - sy)));
-      w.style.left = x + "px"; w.style.top = y + "px"; w.style.right = "auto";
+      w.style.left = snap(Math.max(0, Math.min(window.innerWidth - w.offsetWidth, ox + e.clientX - sx))) + "px";
+      w.style.top = snap(Math.max(0, Math.min(window.innerHeight - w.offsetHeight, oy + e.clientY - sy))) + "px";
+      w.style.right = "auto";
     });
     head.addEventListener("pointerup", () => { on = false; });
-  })();
+  }
+  /* Minimised receivers live in the dock (bottom of the map area, above the status bar); audio keeps playing. */
+  function minimize(r, on) {
+    r.min = !!on;
+    r.win.classList.toggle("hidden", r.min);
+    r.win.classList.toggle("min", r.min);
+    r.win.setAttribute("aria-hidden", r.min ? "true" : "false");
+    if (!r.min) { placeWin(r.win); bringToFront(r.win); radioActive = r; try { r.win.focus({ preventScroll: true }); } catch (_) { /* ignore */ } }
+    paintDock();
+  }
+  function toggleMinAll() {
+    const list = [...radios.values()];
+    if (!list.length) { toast40("INGA MOTTAGARE ÖPPNA"); return; }
+    const anyOpen = list.some((r) => !r.min);
+    list.forEach((r) => minimize(r, anyOpen));
+  }
+  function fitDock() {
+    const d = $("radio-dock"), pane = $("c2-pane"), bar = $("status-bar");
+    if (!d) return;
+    const pr = pane ? pane.getBoundingClientRect() : { left: 0, right: window.innerWidth, bottom: window.innerHeight };
+    const bt = bar ? bar.getBoundingClientRect().top : window.innerHeight;
+    const bottom = Math.min(pr.bottom, bt);
+    d.style.left = snap(pr.left + 8) + "px";
+    d.style.maxWidth = Math.max(120, pr.right - pr.left - 16) + "px";
+    d.style.bottom = snap(window.innerHeight - bottom + 6) + "px";
+  }
+  function paintDock() {
+    const d = $("radio-dock");
+    if (!d) return;
+    const anyMin = [...radios.values()].some((r) => r.min);
+    if (d.dataset.anyMin !== String(anyMin)) { d.dataset.anyMin = String(anyMin); try { repaintControls(); } catch (_) { /* ignore */ } }
+    const mins = [...radios.values()].filter((r) => r.min);
+    d.classList.toggle("hidden", !mins.length);
+    d.setAttribute("aria-hidden", mins.length ? "false" : "true");
+    const want = mins.map((r) => r.key).join("|");
+    if (d.dataset.keys !== want) {
+      d.dataset.keys = want;
+      d.innerHTML = "";
+      mins.forEach((r) => {
+        const chip = document.createElement("div");
+        chip.className = "rd-chip"; chip.dataset.key = r.key;
+        const open = document.createElement("button");
+        open.type = "button"; open.className = "rd-open";
+        open.innerHTML = '<i class="rd-led"></i><b></b><span></span>';
+        open.addEventListener("click", () => minimize(radios.get(r.key) || r, false));
+        const mute = document.createElement("button");
+        mute.type = "button"; mute.className = "rd-mute";
+        mute.addEventListener("click", () => { const x = radios.get(r.key); if (x) setMuted(x, !x.muted); });
+        chip.append(open, mute);
+        d.appendChild(chip);
+      });
+      fitDock();
+    }
+    mins.forEach((r) => {
+      const chip = d.querySelector('[data-key="' + CSS.escape(r.key) + '"]');
+      if (!chip) return;
+      const nm = r.st.icao || r.st.name || "–", fq = r.st.freq || "";
+      chip.querySelector("b").textContent = nm;
+      chip.querySelector("span").textContent = fq;
+      const o = chip.querySelector(".rd-open");
+      o.title = (r.st.name || nm) + (fq ? " " + fq + " MHz" : "") + " · " + (r.stateTxt || "") + " — klicka för att återställa (Shift+A: alla)";
+      o.setAttribute("aria-label", "Återställ mottagare " + nm + " " + fq);
+      const m = chip.querySelector(".rd-mute");
+      m.textContent = r.muted ? "LJUD AV" : "LJUD";
+      m.setAttribute("aria-pressed", r.muted ? "true" : "false");
+      m.classList.toggle("on", !!r.muted);
+      m.title = r.muted ? "Slå på ljudet" : "Stäng av ljudet (fortsätter ta emot)";
+    });
+  }
+  window.addEventListener("resize", fitDock);
+  if (typeof ResizeObserver === "function" && $("c2-pane")) new ResizeObserver(fitDock).observe($("c2-pane"));
+  if ($("radio-dock")) $("radio-dock").addEventListener("pointerdown", () => bringToFront($("radio-dock")), true);
+  function playRadio(st) {
+    const key = stationKey(st);
+    const have = radios.get(key);
+    if (have) {  // same station: focus the existing window (and restart it if it is stopped)
+      minimize(have, false);
+      if (have.closed || have.err) startStream(have);
+      return have;
+    }
+    if (radios.size >= RADIO_MAX) {
+      toast40("HÖGST " + RADIO_MAX + " MOTTAGARE SAMTIDIGT — STÄNG ELLER STOPPA EN FÖRST");
+      return null;
+    }
+    const win = makeWin();
+    const r = { key, st, win, url0: st.url || "", muted: false, min: false, closed: true };
+    radios.set(key, r);
+    wireWin(r);
+    rq(r, "title").textContent = "MOTTAGARE · " + (st.icao || "–") + (st.freq ? " " + st.freq : "");
+    rq(r, "name").textContent = st.name || "–";
+    rq(r, "freq").textContent = st.freq || "–––.–––";
+    rq(r, "icao").textContent = st.icao || "–";
+    placeWin(win);
+    bringToFront(win);
+    setTimeout(() => { if (radios.get(key) === r && !r.min) bringToFront(win); }, 0);  // after the window manager's own observer
+    radioActive = r;
+    try { win.focus({ preventScroll: true }); } catch (_) { /* ignore */ }
+    startStream(r);
+    // name/frequency (and the URL for stations without a key) from the station list, in parallel
+    (async () => {
+      try {
+        const q = new URLSearchParams({ icao: st.icao || "", freq: st.freq || "", key: st.key || "" });
+        const res = await (await fetch("/api/radio/resolve?" + q)).json();
+        if (radios.get(key) !== r) return;
+        if (res && res.ok) {
+          rq(r, "name").textContent = res.name || st.name || "–";
+          rq(r, "freq").textContent = res.freq || st.freq || "–––.–––";
+          rq(r, "src").href = res.source || "https://flygradiolive.se/";
+          if (!r.started && !r.err) { r.url0 = res.url; startStream(r); }
+        } else if (!r.started) fail(r, (res && res.error) || "Ingen ström.");
+      } catch (_) { if (!r.started) fail(r, "Kunde inte nå STV."); }
+      paintDock();
+    })();
+    return r;
+  }
+  function stopRadio(close) { [...radios.values()].forEach((r) => (close ? closeOne(r) : stopOne(r))); }
+  function radioStateOf(r) {
+    if (!r || !r.audio) return null;
+    const a = r.audio;
+    return { key: r.key, url: r.url || "", mode: r.mode || "", rs: a.readyState, ns: a.networkState, err: a.error ? a.error.code : (r.httpErr || 0),
+      time: a.currentTime, playing: !!r.playing && !a.paused && a.readyState >= 2, muted: !!r.muted, min: !!r.min, state: r.stateTxt || "", win: r.win.id };
+  }
+  window.addEventListener("pagehide", () => stopRadio(true));
+  // If STV itself is shut down, stop the streams too (checked every 10 s while any plays).
+  setInterval(async () => {
+    if (![...radios.values()].some((r) => !r.closed)) return;
+    try { const r = await fetch("/api/health", { cache: "no-store" }); if (!r.ok) throw new Error(); } catch (_) { stopRadio(true); }
+  }, 10000);
   /* LYSSNA: in-app MOTTAGARE (default). Only a user who turned the player off in INSTÄLLNINGAR
      gets the website; an unplayable stream shows STRÖM EJ TILLGÄNGLIG with a link instead. */
   function listen(st) {
@@ -1073,11 +1373,21 @@
     try {
       const data = await (await fetch("/api/cases?rebuild=1")).json();
       const rows = data.cases || [];
-      body.innerHTML = rows.map((c) =>
-        '<button type="button" class="rep-row ' + escapeHtml(c.level || "ok") + '" data-cid="' + c.id + '">' +
-        escapeHtml((c.start_ts || "").slice(0, 16).replace("T", " ") + " · " + (c.level || "") + " · " + (c.summary || "").slice(0, 120)) +
-        "</button>"
-      ).join("") || "<p class='note'>Inga fall i arkivet ännu.</p>";
+      // dark m/26 rows: level bar + tag, time span, place, counts and MGRS as separate fields (no cut-off text)
+      body.innerHTML = rows.map((c) => {
+        let ex = {};
+        try { ex = typeof c.extra === "string" ? JSON.parse(c.extra || "{}") : (c.extra || {}); } catch (_) { ex = {}; }
+        const t0 = (c.start_ts || "").slice(0, 16).replace("T", " ");
+        const t1 = (c.end_ts || "").slice(11, 16);
+        const lvl = escapeHtml(c.level || "ok");
+        return '<button type="button" class="case-row lvl-' + lvl + '" data-cid="' + c.id + '" title="' + escapeHtml(c.summary || "") + '">'
+          + '<span class="cr-tag">' + lvl + '</span>'
+          + '<span class="cr-time">' + escapeHtml(t0 + "–" + t1) + ' UTC</span>'
+          + '<span class="cr-place">' + escapeHtml(ex.place || "") + '</span>'
+          + '<span class="cr-meta">' + escapeHtml((c.n_hexes || 0) + " hex · " + (c.n_aircraft || 0) + " luftfartyg · " + (c.n_vessels || 0) + " fartyg" + (c.status === "open" ? " · PÅGÅR" : "")) + '</span>'
+          + '<span class="cr-mgrs">' + escapeHtml(ex.mgrs ? "MGRS " + ex.mgrs : "") + '</span>'
+          + "</button>";
+      }).join("") || "<p class='note'>Inga fall i arkivet ännu.</p>";
       body.querySelectorAll("[data-cid]").forEach((b) => b.addEventListener("click", async () => {
         currentCaseId = b.dataset.cid;
         const txt = await (await fetch("/api/cases/" + currentCaseId + ".txt")).text();
@@ -1563,10 +1873,10 @@
     })();
   }
   window.STV40 = {
-    bringToFront, closeAllCards, openCard, toggleAtc, openDaily, closeDaily, toggleDaily, setAtcVisible, atcOn: () => atcOn,
+    bringToFront, closeAllCards, toggleCards, cardsOpen: () => cards.length, openCard, toggleAtc, openDaily, closeDaily, toggleDaily, setAtcVisible, atcOn: () => atcOn,
     toggleDebug, openDebug, openReport, openArchive, openWizard, beep,
     toggleOsint, openOsint, toggleCases, openCases, toggleQuality, openQuality,
-    togglePairwise, toggleRinexLayer, toggleRadioLayer, isRadioOn: () => radioOn, setPhotosPref, paintPhoto, radioPrefs: () => ({ ...radioPrefs }), radioState: () => (rp ? { url: rp.url, cors: !!rp.cors, time: rp.audio ? rp.audio.currentTime : 0, playing: !!rp.audio && !rp.audio.paused && rp.audio.readyState >= 2 } : null), openRadioBox, playRadio, stopRadio, setRadioPlayerPref, loadPrefs, toggleSound, setSound, toggleFeed, loadFeeds, pressed, repaintControls,
+    togglePairwise, toggleRinexLayer, toggleRadioLayer, isRadioOn: () => radioOn, setPhotosPref, paintPhoto, radioPrefs: () => ({ ...radioPrefs }), radioState: () => radioStateOf(radioActive), radioStates: () => [...radios.values()].map(radioStateOf), toggleMinAll, minimizeRadio: (key, on) => { const r = radios.get(key); if (r) minimize(r, on !== false); }, setRadioMuted: (key, on) => { const r = radios.get(key); if (r) setMuted(r, on); }, closeRadio: (key) => { const r = radios.get(key); if (r) closeOne(r); }, radioMax: RADIO_MAX, openRadioBox, playRadio, stopRadio, setRadioPlayerPref, loadPrefs, toggleSound, setSound, toggleFeed, loadFeeds, pressed, repaintControls,
     CLOSE_ALL: CLOSE_ALL(),
   };
 })();

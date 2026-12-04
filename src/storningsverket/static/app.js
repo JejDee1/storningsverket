@@ -11,7 +11,7 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
     config: null,
     zoomKm: 50,
     view: "c2",
-    layers: { hex: true, aircraft: true, vessels: true, rings: true, grid: true, alerts: true, spoof: true, heat: true },
+    layers: { tracks: true, hex: true, aircraft: true, vessels: true, rings: true, grid: true, alerts: true, spoof: true, heat: true },
     alerts: [],
     aircraft: [],
     vessels: [],
@@ -229,6 +229,7 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
     };
     set("hex-fill", state.layers.hex);
     set("hex-line", state.layers.hex);
+    set("tracks-line", state.layers.tracks);
     set("ac-dot", state.layers.aircraft);
     set("ac-deg", state.layers.aircraft);
     set("sensor-pt", true);
@@ -332,6 +333,7 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
   }
   map.on("load", () => {
     map.addSource("hexes", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+    map.addSource("tracks", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
     map.addSource("aircraft", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
     map.addSource("rings", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
     map.addSource("home", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
@@ -341,14 +343,13 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
     map.addSource("spoof", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
     map.addSource("sensors", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
 
-    /* H3 hexes, calm version (v0.4.0): no outline grid. Healthy cells are a faint tint only when
-       zoomed in, "insufficient" cells are not drawn, and only yellow/red cells get a thin edge.
-       The resolution follows the zoom (see hexRes): 5 over the region, 6 and 7 closer in. */
+    /* H3 hexes (v0.4.0 round 4): only disturbed cells (yellow/red) are drawn, on the finer grid
+       (res 6, res 7 from zoom 8.5) with a thin outline. Healthy and insufficient cells are not drawn. */
     map.addLayer({
       id: "hex-fill",
       type: "fill",
       source: "hexes",
-      filter: ["match", ["get", "band"], ["red", "yellow", "green"], true, false],
+      filter: ["match", ["get", "band"], ["red", "yellow"], true, false],
       paint: {
         "fill-color": [
           "match", ["get", "band"],
@@ -356,12 +357,7 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
           "yellow", "#f5a623",
           "#2a6b3a",
         ],
-        "fill-opacity": [
-          "interpolate", ["linear"], ["zoom"],
-          5, ["match", ["get", "band"], "red", 0.42, "yellow", 0.3, 0],
-          7, ["match", ["get", "band"], "red", 0.38, "yellow", 0.26, 0.03],
-          9, ["match", ["get", "band"], "red", 0.34, "yellow", 0.24, 0.06],
-        ],
+        "fill-opacity": ["match", ["get", "band"], "red", 0.36, "yellow", 0.26, 0],
         "fill-antialias": false,
       },
     });
@@ -372,8 +368,8 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
       filter: ["match", ["get", "band"], ["red", "yellow"], true, false],
       paint: {
         "line-color": ["match", ["get", "band"], "red", "#ff7a18", "#f5a623"],
-        "line-width": ["interpolate", ["linear"], ["zoom"], 4, 0.3, 8, 0.7],
-        "line-opacity": 0.55,
+        "line-width": ["interpolate", ["linear"], ["zoom"], 4, 0.4, 8, 0.8],
+        "line-opacity": 0.7,
       },
     });
     map.addLayer({
@@ -401,6 +397,16 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
       type: "circle",
       source: "vessels",
       paint: { "circle-radius": 3.2, "circle-color": "#4ad4e8", "circle-stroke-width": 0.5, "circle-stroke-color": "#070908" },
+    });
+    /* SPÅR: last 2/5/10 min per aircraft, one segment per fix, coloured by that fix's NIC, fading with age */
+    map.addLayer({
+      id: "tracks-line", type: "line", source: "tracks",
+      layout: { "line-cap": "round", "line-join": "round" },
+      paint: {
+        "line-color": ["match", ["get", "band"], "red", "#ff5a3d", "yellow", "#f5c623", "green", "#3dff9a", "#7d8f86"],
+        "line-width": ["interpolate", ["linear"], ["zoom"], 4, 0.8, 9, 1.6],
+        "line-opacity": ["interpolate", ["linear"], ["get", "age"], 0, 0.9, 1, 0.08],
+      },
     });
     map.addLayer({
       id: "sensor-pt", type: "symbol", source: "sensors",
@@ -632,7 +638,7 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
   /* zoom-adaptive H3 resolution: stored res 5 over the region, finer cells when zoomed in */
   function hexRes() {
     const z = map.getZoom();
-    return z >= 8.5 ? 7 : z >= 7 ? 6 : 0;
+    return z >= 8.5 ? 7 : 6;  // only disturbed cells are drawn, always on a fine grid
   }
   let hexResLoaded = 0;
   map.on("zoomend", async () => {
@@ -644,6 +650,15 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
       if (map.getSource("hexes") && hexRes() === r) map.getSource("hexes").setData(hex);
     } catch (_) { /* next refresh retries */ }
   });
+
+  async function loadTracks() {
+    if (!state.layers.tracks || state.playback.active || !map.getSource("tracks")) return;
+    try {
+      const fc = await (await fetch("/api/tracks")).json();
+      if (map.getSource("tracks")) map.getSource("tracks").setData(fc);
+      state.trackCount = (fc.features || []).length;
+    } catch (_) { /* next refresh */ }
+  }
 
   async function refresh() {
     if (state.playback.active) return;
@@ -666,6 +681,7 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
       state.vessels = (vs.features || []).map((f) => ({ ...f.properties, _lng: f.geometry.coordinates[0], _lat: f.geometry.coordinates[1] }));
       if (map.getSource("hexes")) { map.getSource("hexes").setData(hex); hexResLoaded = hex.res && hex.res > 5 ? hex.res : 0; }
       if (map.getSource("aircraft")) map.getSource("aircraft").setData(ac);
+      loadTracks();
       if (map.getSource("vessels")) map.getSource("vessels").setData(vs);
       if (map.getSource("alerts")) {
         map.getSource("alerts").setData({
@@ -1874,6 +1890,8 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
     "layer-aircraft": () => toggleLayer("aircraft"),
     "layer-vessels": () => toggleLayer("vessels"),
     "layer-hex": () => toggleLayer("hex"),
+    "radio-min-all": () => window.STV40 && window.STV40.toggleMinAll(),
+    "layer-tracks": () => { toggleLayer("tracks"); if (state.layers.tracks) loadTracks(); },
     "layer-rings": () => toggleLayer("rings"),
     "layer-grid": () => toggleLayer("grid"),
     "layer-alerts": () => toggleLayer("alerts"),
@@ -1908,7 +1926,7 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
     "osint": () => window.STV40 && window.STV40.toggleOsint(),
     "cases": () => window.STV40 && window.STV40.toggleCases(),
     "quality": () => window.STV40 && window.STV40.toggleQuality(),
-    "close-cards": () => window.STV40 && window.STV40.closeAllCards(),
+    "close-cards": () => window.STV40 && window.STV40.toggleCards(),
     "wizard": () => window.STV40 && window.STV40.openWizard(true),
     "map-menu": () => openCtxAtCenter(),
     "owner-filter": () => cycleOwnerFilter(),
@@ -1971,6 +1989,8 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
     if (k === "s" && e.shiftKey) return "layer-rinex";
     if (k === "f" && e.shiftKey) return "layer-radio";
     if (k === "m" && e.shiftKey) return "radio-player";
+    if (k === "t" && e.shiftKey) return "layer-tracks";
+    if (k === "a" && e.shiftKey) return "radio-min-all";
     if (k === "Tab" && e.shiftKey) return "alert-prev";
     if (state.playback.active) {
       if (PB_KEYMAP[k]) return PB_KEYMAP[k];
@@ -2080,9 +2100,12 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
       case "view-c2": return state.view === "c2";
       case "view-alt": return state.view === "alt";
       case "view-split": return state.view === "split";
+      case "close-cards": return !!(window.STV40 && window.STV40.cardsOpen && window.STV40.cardsOpen() > 0);
       case "layer-aircraft": return L.aircraft;
       case "layer-vessels": return L.vessels;
       case "layer-hex": return L.hex;
+      case "layer-tracks": return L.tracks;
+      case "radio-min-all": return !!(window.STV40 && window.STV40.radioStates && window.STV40.radioStates().some((s) => s.min));
       case "layer-rings": return L.rings;
       case "layer-grid": return L.grid;
       case "layer-alerts": return L.alerts;
@@ -2373,6 +2396,6 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
   });
 
   document.querySelectorAll("#status-bar > span[id]").forEach((el) => { if (el.id !== "st-hint" && el.textContent) setText(el, el.textContent); });
-  window.STV = { pickFeature, anchorBox, unanchorBox, placeAnchors, statusFull, fitStatus, VIEWS, VIEW_LABEL, map, state, home, setView, cycleView, setRange, ACTIONS, runAction, setControlsOpen, hoverHtml, setRingMode, regionView, openHomeDialog, openCtxMenu, openSettings, closeSettings, openSensors, closeSensors, sensorHere, setPlayback, stepPlayback, togglePlay, cycleSpeed, loadFrame, playbackTick, paintClock, paintPlayback, tsMs, ownerPass, cycleOwnerFilter, setSensors, sensorLabels, fmtSource, openCtxAtCenter };
+  window.STV = { loadTracks, pickFeature, anchorBox, unanchorBox, placeAnchors, statusFull, fitStatus, VIEWS, VIEW_LABEL, map, state, home, setView, cycleView, setRange, ACTIONS, runAction, setControlsOpen, hoverHtml, setRingMode, regionView, openHomeDialog, openCtxMenu, openSettings, closeSettings, openSensors, closeSensors, sensorHere, setPlayback, stepPlayback, togglePlay, cycleSpeed, loadFrame, playbackTick, paintClock, paintPlayback, tsMs, ownerPass, cycleOwnerFilter, setSensors, sensorLabels, fmtSource, openCtxAtCenter };
   window.dispatchEvent(new Event("stv:ready"));
 })();
