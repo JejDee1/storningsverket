@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import threading
 import time
@@ -586,13 +587,34 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         }
 
     @app.get("/api/hexes")
-    def api_hexes() -> dict[str, Any]:
+    def api_hexes(res: int = 0) -> dict[str, Any]:
+        """Latest hex bucket. res > stored resolution (zoomed in): the same bucket re-aggregated
+        from its observations on a finer H3 grid (6 ≈ 3.2 km, 7 ≈ 1.2 km edge)."""
+        base = int(settings.aggregation.h3_resolution)
+        res = int(res) if base < int(res or 0) <= 8 else 0
         conn = connect(settings.db_path)
         try:
             rows = latest_hexes(conn)
+            if res and rows:
+                import dataclasses
+
+                from storningsverket.adsb.aggregate import aggregate_hexes
+
+                bucket = rows[0]["bucket_start"]
+                secs = int(rows[0].get("bucket_seconds") or settings.aggregation.bucket_seconds)
+                from datetime import datetime, timedelta
+
+                end = (datetime.fromisoformat(bucket.replace("Z", "+00:00")) + timedelta(seconds=secs)).strftime("%Y-%m-%dT%H:%M:%SZ")
+                obs = [dict(r) for r in conn.execute(
+                    "SELECT ts, icao, lat, lon, degraded, integrity_unknown, excluded_reason FROM observations WHERE ts >= ? AND ts < ?",
+                    (bucket, end)).fetchall()]
+                # finer cells hold fewer aircraft: lower the sample floor so jamming stays visible
+                agg = settings.aggregation
+                cfg = dataclasses.replace(agg, h3_resolution=int(res), min_sample_count=max(2, agg.min_sample_count - 2 * (int(res) - base)))
+                rows = aggregate_hexes(obs, cfg)
         finally:
             conn.close()
-        return {"type": "FeatureCollection", "features": [_hex_feature(r) for r in rows]}
+        return {"type": "FeatureCollection", "features": [_hex_feature(r) for r in rows], "res": res or base}
 
     @app.get("/api/aircraft")
     def api_aircraft() -> dict[str, Any]:
@@ -1061,6 +1083,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
         return JSONResponse(prefs.save(settings, body))
 
+    @app.get("/api/photo")
+    def api_photo(hex: str = "", reg: str = "") -> JSONResponse:  # noqa: A002
+        """Aircraft photo metadata from Planespotters.net (on click; JSON cached 24 h; image loaded by the browser)."""
+        from storningsverket import photos, prefs
+
+        if not prefs.load(settings).get("aircraft_photos", True):
+            return JSONResponse({"ok": False, "off": True, "error": "Flygplansfoton är avstängda i INSTÄLLNINGAR."})
+        return JSONResponse(photos.lookup(settings, hex, reg))
+
     @app.get("/api/radio/resolve")
     def api_radio_resolve(key: str = "", icao: str = "", freq: str = "") -> JSONResponse:
         """Stream address for the in-app player (only when the user has turned it on)."""
@@ -1077,8 +1108,28 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/api/atc/sectors")
     def api_atc_sectors(refresh: int = 0) -> dict[str, Any]:
         from storningsverket.atc.sectors import load_sectors
+        from storningsverket.radio.airports import atc_streams
 
-        return load_sectors(settings, force=bool(refresh))
+        data = load_sectors(settings, force=bool(refresh))
+        # LYSSNA only where Flygradio Live really has the channel (live station list, cached a day)
+        try:
+            memo: dict[str, Any] = {}
+            for f in data.get("features") or []:
+                props = f.get("properties") or {}
+                ficao = (props.get("icao") or "").upper()
+                rows = [{**r, "icao": r.get("icao") or ficao} for r in (props.get("radio") or [])]
+                # a CTR whose tower is on Flygradio Live but not in atc_radio.csv (e.g. ESIB Såtenäs)
+                synth = props.get("typ") == "CTR" and ficao and not any(r.get("role") == "TWR" for r in rows)
+                if synth:
+                    rows.append({"icao": ficao, "role": "TWR", "call": (props.get("name") or ficao).replace(" CTR", "") + " TWR", "freqs": [], "synthetic": True})
+                k = json.dumps(rows, sort_keys=True, ensure_ascii=False)
+                if k not in memo:
+                    out = atc_streams(settings, rows, offline=bool(os.environ.get("PYTEST_CURRENT_TEST")))
+                    memo[k] = [r for r in out if not (r.get("synthetic") and not r["streams"])]
+                props["radio"] = memo[k]
+        except Exception:  # noqa: BLE001
+            pass
+        return data
 
     @app.get("/api/debug")
     def api_debug() -> dict[str, Any]:
