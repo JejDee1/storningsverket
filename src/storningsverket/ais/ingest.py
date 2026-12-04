@@ -104,8 +104,11 @@ def ingest_ais_once(settings: Settings) -> dict[str, Any]:
             batches.append(rows)
             used.append(f"aisstream:{len(rows)}")
         except Exception as exc:  # noqa: BLE001
-            errors.append(f"aisstream: {type(exc).__name__}: {str(exc)[:160]}")
+            from storningsverket.ais.aisstream import redact as _redact
+
+            errors.append(_redact(f"aisstream: {type(exc).__name__}: {str(exc)[:160]}", resolve_key(settings)))
     merged = _merge(batches)
+    _carry_static(settings, merged)
     ts = utcnow_iso()
     res = settings.aggregation.h3_resolution
     for rec in merged:
@@ -135,6 +138,48 @@ def ingest_ais_once(settings: Settings) -> dict[str, Any]:
     }
     print(f"ais ingest {'ok' if ok else 'partial'} source={source} n={len(merged)}" + (f" errors={errors}" if errors else ""))
     return result
+
+
+_STATIC_FIELDS = ("name", "ship_type", "callsign", "imo", "destination")
+_STATIC_BY_DB: dict[str, dict[str, dict[str, Any]]] = {}
+_STATIC_MAX = 60000
+
+
+def _carry_static(settings: Settings, merged: list[dict[str, Any]]) -> None:
+    """Keep name/ship type between snapshots and app restarts.
+
+    Static AIS (type 5/24) is only sent every few minutes, so a fresh aisstream connection first
+    sees bare positions; without this every ship would be grey (unknown type) for minutes after
+    each start. Seeded once from the last stored snapshot (cheap: ts index), then kept in memory.
+    """
+    key = str(settings.db_path)
+    cache = _STATIC_BY_DB.get(key)
+    if cache is None:
+        cache = _STATIC_BY_DB[key] = {}
+        try:
+            from storningsverket.db import latest_vessels
+
+            with session(settings.db_path) as conn:
+                for r in latest_vessels(conn):
+                    st = {k: r.get(k) for k in _STATIC_FIELDS if r.get(k) is not None}
+                    if st and r.get("mmsi"):
+                        cache[str(r["mmsi"])] = st
+        except Exception:  # noqa: BLE001
+            pass
+    for rec in merged:
+        mmsi = str(rec.get("mmsi") or "")
+        if not mmsi:
+            continue
+        known = cache.get(mmsi)
+        if known:
+            for k, v in known.items():
+                if rec.get(k) is None or rec.get(k) == "":
+                    rec[k] = v
+        st = {k: rec.get(k) for k in _STATIC_FIELDS if rec.get(k) not in (None, "")}
+        if st:
+            if len(cache) >= _STATIC_MAX and mmsi not in cache:
+                cache.pop(next(iter(cache)))
+            cache[mmsi] = {**(known or {}), **st}
 
 
 def ingest_ais_loop(settings: Settings, *, once: bool = False) -> None:

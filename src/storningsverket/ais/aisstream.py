@@ -230,6 +230,11 @@ def fetch_aisstream_window(
     return store.snapshot()
 
 
+def redact(text: str, key: str | None) -> str:
+    """Remove the API key from any text that may be shown or logged."""
+    return text.replace(key, "***") if key and text else text
+
+
 class AisStreamCollector:
     """Background WebSocket client. ``snapshot()`` gives vessels seen recently."""
 
@@ -297,8 +302,8 @@ class AisStreamCollector:
                     except Exception:  # noqa: BLE001
                         pass
             except Exception as exc:  # noqa: BLE001
-                # never include the key; exception text from websockets does not contain it
-                self.last_error = f"{type(exc).__name__}: {str(exc)[:160]}"
+                # never include the key, even if the server echoes it back in an error
+                self.last_error = redact(f"{type(exc).__name__}: {str(exc)[:160]}", key)
             if self.stop_event.wait(backoff):
                 return
             # aisstream.io often refuses a handshake for a while; keep retrying at most every minute
@@ -308,13 +313,18 @@ class AisStreamCollector:
         return self.store.snapshot(max_age_s)
 
     def status(self) -> dict[str, Any]:
+        err = self.last_error
+        key = resolve_key(self.settings)
+        if err and key and key in err:
+            # belt and braces: an error string must never carry the key
+            err = err.replace(key, "***")
         return {
             "configured": self.configured,
             "connected": self.connected,
             "n_vessels": len(self.store.snapshot(900.0)),
             "n_messages": self.store.n_messages,
             "bbox": self.box,
-            "error": self.last_error,
+            "error": err,
             "connecting": self.connecting,
             "attempts": self.attempts,
             "handshake_s": self.handshake_s,

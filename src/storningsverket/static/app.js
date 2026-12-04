@@ -236,6 +236,7 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
     set("sensor-lbl", true);
     applyOwnerFilter();
     set("vs-dot", state.layers.vessels);
+    set("vs-vec", state.layers.vessels);
     set("rings-line", state.layers.rings);
     set("home-pt", state.layers.rings);
     set("alert-pt", state.layers.alerts);
@@ -257,6 +258,87 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
   const AC_ICON_CLASSES = ICONS.CLASSES;
   const AC_SIZES = { s: 15, m: 21, l: 28 }; // css px per zoom bucket (degraded: +20 %)
   const AC_ZOOM_STEPS = [6.5, 9.5];
+  /* ---- Ship symbols (v0.4.0 round 4): a hull pointing along true heading (else COG), a round symbol
+     when stopped (< 0.5 kn) or without course; colour by AIS ship type. Rasterised per zoom bucket at
+     display size × density like the aircraft, so edges stay sharp. ---- */
+  const VS_COLORS = {
+    cargo: "#58d06a", tanker: "#ff5c5c", passenger: "#4f8dff", fishing: "#ff9a3c", tug: "#3de0e8",
+    hsc: "#f2e04a", leisure: "#d67cff", authority: "#ffffff", other: "#a3b3ad", unknown: "#7f8c87",
+  };
+  const VS_SIZES = { s: 11, m: 15, l: 20, x: 26 }; // hull length in css px per zoom bucket
+  const VS_ZOOM_STEPS = [6.5, 9.5, 12];
+  function drawVessel(g, shape, color, px, dpr) {
+    g.save();
+    g.scale(dpr, dpr);
+    g.lineJoin = "round";
+    g.lineWidth = px >= 15 ? 1.4 : 1.1;
+    g.strokeStyle = "#050807";
+    g.fillStyle = color;
+    const c = px / 2;
+    if (shape === "ship") {
+      const w = px * 0.36, top = 1, bot = px - 1.5;
+      g.beginPath();
+      g.moveTo(c, top);                       // bow
+      g.quadraticCurveTo(c + w, top + px * 0.3, c + w * 0.92, bot - px * 0.08);
+      g.lineTo(c + w * 0.7, bot);             // square-ish stern
+      g.lineTo(c - w * 0.7, bot);
+      g.lineTo(c - w * 0.92, bot - px * 0.08);
+      g.quadraticCurveTo(c - w, top + px * 0.3, c, top);
+      g.closePath();
+      g.fill();
+      g.stroke();
+      g.beginPath();                          // bridge mark: shows bow vs stern at small sizes
+      g.fillStyle = "rgba(5,8,7,0.55)";
+      g.fillRect(c - w * 0.45, bot - px * 0.3, w * 0.9, px * 0.1);
+    } else {
+      const r = px * 0.26;
+      g.beginPath();
+      g.arc(c, c, r, 0, Math.PI * 2);
+      g.fill();
+      g.stroke();
+    }
+    g.restore();
+  }
+  function addVesselIcons() {
+    const dpr = Math.max(2, Math.ceil(window.devicePixelRatio || 1));
+    for (const [cls, color] of Object.entries(VS_COLORS)) {
+      for (const shape of ["ship", "stop"]) {
+        for (const [sz, px] of Object.entries(VS_SIZES)) {
+          const cv = document.createElement("canvas");
+          cv.width = cv.height = px * dpr;
+          const g = cv.getContext("2d");
+          drawVessel(g, shape, color, px, dpr);
+          const name = `vs-${shape}-${cls}-${sz}`;
+          if (!map.hasImage(name)) map.addImage(name, { width: cv.width, height: cv.height, data: g.getImageData(0, 0, cv.width, cv.height).data }, { pixelRatio: dpr });
+        }
+      }
+    }
+  }
+  const vsImage = (sz) => ["concat", "vs-", ["case", ["==", ["get", "moving"], true], "ship", "stop"], "-",
+    ["match", ["get", "vclass"], Object.keys(VS_COLORS), ["get", "vclass"], "unknown"], "-", sz];
+  /* Course/speed vector: where the vessel will be in 6 minutes at its SOG along COG (heading if no COG). */
+  const VS_VEC_MIN = 6;
+  function vesselVectors(fc) {
+    const out = [];
+    for (const f of (fc && fc.features) || []) {
+      const p = f.properties || {};
+      if (!p.moving) continue;
+      const sog = Number(p.sog);
+      const crs = p.cog != null && Number(p.cog) >= 0 && Number(p.cog) < 360 ? Number(p.cog) : Number(p.rot);
+      if (!(sog >= 1) || !Number.isFinite(crs)) continue;
+      const [lon, lat] = f.geometry.coordinates;
+      const dm = Math.min(sog, 60) * 1852 * (VS_VEC_MIN / 60);
+      const br = (crs * Math.PI) / 180;
+      const dLat = (dm * Math.cos(br)) / 111320;
+      const dLon = (dm * Math.sin(br)) / (111320 * Math.max(0.05, Math.cos((lat * Math.PI) / 180)));
+      out.push({ type: "Feature", properties: { vclass: p.vclass || "unknown" }, geometry: { type: "LineString", coordinates: [[lon, lat], [lon + dLon, lat + dLat]] } });
+    }
+    return { type: "FeatureCollection", features: out };
+  }
+  function setVessels(fc) {
+    if (map.getSource("vessels")) map.getSource("vessels").setData(fc);
+    if (map.getSource("vessel-vec")) map.getSource("vessel-vec").setData(vesselVectors(fc));
+  }
   function addAircraftIcons() {
     const dpr = Math.max(2, Math.ceil(window.devicePixelRatio || 1));
     for (const kind of AC_ICON_CLASSES) {
@@ -339,6 +421,7 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
     map.addSource("home", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
     map.addSource("alerts", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
     map.addSource("vessels", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+    map.addSource("vessel-vec", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
     map.addSource("heat", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
     map.addSource("spoof", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
     map.addSource("sensors", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
@@ -392,11 +475,29 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
     addSensorIcons();
     map.addLayer(acSymbolLayer("ac-dot", "n", ["!=", ["get", "degraded"], 1]));
     map.addLayer(acSymbolLayer("ac-deg", "d", ["==", ["get", "degraded"], 1]));
+    addVesselIcons();
+    map.addLayer({
+      id: "vs-vec", type: "line", source: "vessel-vec", minzoom: 7.5,
+      layout: { "line-cap": "round" },
+      paint: {
+        "line-color": ["match", ["get", "vclass"], ...Object.entries(VS_COLORS).flat(), VS_COLORS.unknown],
+        "line-width": ["interpolate", ["linear"], ["zoom"], 7.5, 0.8, 11, 1.4],
+        "line-opacity": ["interpolate", ["linear"], ["zoom"], 7.5, 0, 8.5, 0.75],
+      },
+    });
     map.addLayer({
       id: "vs-dot",
-      type: "circle",
+      type: "symbol",
       source: "vessels",
-      paint: { "circle-radius": 3.2, "circle-color": "#4ad4e8", "circle-stroke-width": 0.5, "circle-stroke-color": "#070908" },
+      layout: {
+        "icon-image": ["step", ["zoom"], vsImage("s"), VS_ZOOM_STEPS[0], vsImage("m"), VS_ZOOM_STEPS[1], vsImage("l"), VS_ZOOM_STEPS[2], vsImage("x")],
+        "icon-size": 1,
+        "icon-rotate": ["case", ["==", ["get", "moving"], true], ["coalesce", ["get", "rot"], 0], 0],
+        "icon-rotation-alignment": "map",
+        "icon-allow-overlap": true,
+        "icon-ignore-placement": true,
+        "symbol-sort-key": ["case", ["==", ["get", "moving"], true], 1, 0],
+      },
     });
     /* SPÅR: last 2/5/10 min per aircraft, one segment per fix, coloured by that fix's NIC, fading with age */
     map.addLayer({
@@ -682,7 +783,7 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
       if (map.getSource("hexes")) { map.getSource("hexes").setData(hex); hexResLoaded = hex.res && hex.res > 5 ? hex.res : 0; }
       if (map.getSource("aircraft")) map.getSource("aircraft").setData(ac);
       loadTracks();
-      if (map.getSource("vessels")) map.getSource("vessels").setData(vs);
+      setVessels(vs);
       if (map.getSource("alerts")) {
         map.getSource("alerts").setData({
           type: "FeatureCollection",
@@ -1487,7 +1588,29 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
       if (list.innerHTML !== html) list.innerHTML = html;
     }
     setText("ais-hint", ais.hint || "");
+    paintAisBanner(ais.banner || {});
   }
+  // Map banner: west coast missing (no aisstream key) or aisstream failing. Dismissal lasts until the state changes.
+  function paintAisBanner(b) {
+    const el = document.getElementById("ais-banner");
+    if (!el) return;
+    const sig = b.level ? b.level + "|" + b.text : "";
+    const hidden = !sig || sessionStorage.getItem("stv.aisBannerX") === sig;
+    el.classList.toggle("hidden", hidden);
+    el.dataset.level = b.level || "";
+    el.dataset.sig = sig;
+    if (!hidden) setText("ais-banner-txt", b.text);
+  }
+  (() => {
+    const go = document.getElementById("ais-banner-go");
+    const x = document.getElementById("ais-banner-x");
+    if (go) go.addEventListener("click", () => openSettings());
+    if (x) x.addEventListener("click", () => {
+      const el = document.getElementById("ais-banner");
+      sessionStorage.setItem("stv.aisBannerX", el.dataset.sig || "");
+      el.classList.add("hidden");
+    });
+  })();
   (() => {
     const el = document.getElementById("st-rx");
     if (!el) return;
@@ -2277,7 +2400,7 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
       state.vessels = (fr.vessels.features || []).map((f) => ({ ...f.properties, _lng: f.geometry.coordinates[0], _lat: f.geometry.coordinates[1] }));
       if (map.getSource("hexes")) map.getSource("hexes").setData(fr.hexes);
       if (map.getSource("aircraft")) map.getSource("aircraft").setData(fr.aircraft);
-      if (map.getSource("vessels")) map.getSource("vessels").setData(fr.vessels);
+      setVessels(fr.vessels);
       if (map.getSource("spoof")) map.getSource("spoof").setData({ type: "FeatureCollection", features: fr.spoofing.features || [] });
       if (map.getSource("alerts")) {
         map.getSource("alerts").setData({

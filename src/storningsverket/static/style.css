@@ -768,3 +768,15 @@ a.ext-link { font-size: 10.5px; text-transform: uppercase; white-space: nowrap; 
 .radio-dock .rd-led.on { background: #3d8f6e; }
 .radio-dock .rd-led.rx { background: #3dff9a; box-shadow: 0 0 5px #3dff9a; }
 .radio-dock .rd-led.err { background: #e0a85a; }
+
+/* AIS banner (west coast missing / aisstream failing) */
+.ais-banner { position: absolute; top: 30px; left: 0; right: 0; margin-left: auto; margin-right: auto; width: max-content; max-width: min(760px, calc(100% - 24px)); z-index: 6; display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 10px; background: rgba(28,20,6,0.94); border: 1px solid var(--amber, #ffb000); color: var(--text); font-size: 11px; line-height: 1.4; letter-spacing: 0.03em; }
+.ais-banner.hidden { display: none; }
+.ais-banner[data-level="failed"] { border-color: var(--red, #ff4d4d); background: rgba(32,8,8,0.94); }
+.ais-banner .ab-led { flex: 0 0 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--amber, #ffb000); box-shadow: 0 0 6px var(--amber, #ffb000); }
+.ais-banner[data-level="failed"] .ab-led { background: var(--red, #ff4d4d); box-shadow: 0 0 6px var(--red, #ff4d4d); }
+.ais-banner .ab-txt { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.ais-banner button { flex: 0 0 auto; background: transparent; border: 1px solid currentColor; color: var(--amber, #ffb000); font: inherit; font-size: 10px; padding: 3px 6px; cursor: pointer; white-space: nowrap; }
+.ais-banner .ab-x { color: var(--text); border-color: var(--line, #2b3b36); }
+.vs-key { white-space: nowrap; font-size: 10px; letter-spacing: 0.04em; }
+.vs-key::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--c); margin-right: 4px; vertical-align: 0; border: 1px solid #050807; }

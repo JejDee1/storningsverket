@@ -737,7 +737,12 @@
             let why = "";
             try { why = (await resp.json()).error || ""; } catch (_) { /* ignore */ }
             if (resp.status === 429) return fail(r, "Högst " + RADIO_MAX + " strömmar samtidigt. Stäng en mottagare först.");
-            return fail(r, resp.status === 404 ? "Strömmen finns inte just nu (stationen sänder inte, HTTP 404)." : (why || "Flygradio Live svarar inte (HTTP " + resp.status + ")."));
+            if (resp.status === 404) return fail(r, "Strömmen finns inte just nu (stationen sänder inte, HTTP 404).");
+            // 5xx (e.g. a slow connection to Flygradio Live): try again inside the 15 s window, then give up
+            if (++tries > 3 || performance.now() - r.t0 > RADIO_TIMEOUT) return fail(r, why || "Flygradio Live svarar inte (HTTP " + resp.status + ").");
+            setState(r, "ÅTERANSLUTER…", "");
+            await new Promise((res) => setTimeout(res, 1500));
+            continue;
           }
           r.httpErr = 0;
           const rd = resp.body.getReader();

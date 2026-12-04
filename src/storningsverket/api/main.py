@@ -139,7 +139,17 @@ def _ais_sources(settings: Settings, ais_run: dict[str, Any] | None) -> dict[str
         hint = "Bara Östersjön: Kystverket (Norge) nås inte och ingen aisstream-nyckel finns. Lägg in en gratis nyckel under INSTÄLLNINGAR (O)."
     elif "aisstream" not in live and not (live & {"barentswatch", "aishub"}):
         hint = "Västkusten, Kattegatt, Danmark och Nordsjön kräver en gratis aisstream-nyckel (INSTÄLLNINGAR, O)."
-    return {"sources": out, "hint": hint}
+    # A clear map banner when the west coast is missing because of aisstream (never the key itself).
+    banner: dict[str, str] = {"level": "", "text": ""}
+    as_err = str(a_st.get("error") or "")
+    if ais.enabled and not resolve_key(settings) and not (live & {"barentswatch", "aishub"}):
+        banner = {"level": "missing", "text": "INGA FARTYG PÅ VÄSTKUSTEN: ingen aisstream-nyckel i den här installationen. "
+                  "Lägg in en gratis nyckel (aisstream.io) under INSTÄLLNINGAR (O) – nyckeln sparas bara på den här datorn."}
+    elif resolve_key(settings) and not a_st.get("n_vessels") and as_err and (a_st.get("attempts") or 0) >= 2:
+        why = "nyckeln avvisades av aisstream.io" if _re.search(r"api ?key|unauthori|invalid", as_err, _re.I) else as_err[:120]
+        banner = {"level": "failed", "text": f"AISSTREAM ANSLUTER INTE ({why}). Västkusten, Kattegatt och Danmark saknas tills anslutningen lyckas – "
+                  "kontrollera nyckeln under INSTÄLLNINGAR (O) och att brandväggen släpper ut wss://stream.aisstream.io."}
+    return {"sources": out, "hint": hint, "banner": banner}
 
 
 def cross_source_term(aircraft: list[dict[str, Any]]) -> dict[str, Any]:

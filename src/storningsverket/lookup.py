@@ -98,6 +98,65 @@ def ship_type_label(code: Any) -> str | None:
     return f"Okänd typ ({n})"
 
 
+# ---- Vessel map symbol class (colour on the map) ----
+VESSEL_CLASSES = ("cargo", "tanker", "passenger", "fishing", "tug", "hsc", "leisure", "authority", "other", "unknown")
+VESSEL_CLASS_LABELS_SV = {
+    "cargo": "Last", "tanker": "Tank", "passenger": "Passagerare", "fishing": "Fiske", "tug": "Bogser / arbete",
+    "hsc": "Snabbgående (HSC/WIG)", "leisure": "Segel / fritid", "authority": "Myndighet / SAR / lots / militär",
+    "other": "Övrigt", "unknown": "Okänd typ",
+}
+
+
+def vessel_class(code: Any, mmsi: Any = None) -> str:
+    """AIS ship type -> map colour class."""
+    if str(mmsi or "").startswith("111"):
+        return "authority"  # SAR aircraft
+    try:
+        n = int(code)
+    except (TypeError, ValueError):
+        return "unknown"
+    if 70 <= n <= 79:
+        return "cargo"
+    if 80 <= n <= 89:
+        return "tanker"
+    if 60 <= n <= 69:
+        return "passenger"
+    if n == 30:
+        return "fishing"
+    if n in (31, 32, 33, 34, 52, 53, 54):
+        return "tug"
+    if 40 <= n <= 49 or 20 <= n <= 29:
+        return "hsc"
+    if n in (36, 37):
+        return "leisure"
+    if n in (35, 50, 51, 55, 58):
+        return "authority"
+    if n <= 0:
+        return "unknown"
+    return "other"
+
+
+def vessel_course(heading: Any, cog: Any, sog: Any) -> tuple[float | None, bool]:
+    """Symbol rotation: true heading, else COG. ``moving`` is False when stopped (< 0.5 kn) or no course."""
+
+    def ok(v: Any) -> float | None:
+        try:
+            f = float(v)
+        except (TypeError, ValueError):
+            return None
+        return f if 0.0 <= f < 360.0 else None
+
+    rot = ok(heading)
+    if rot is None:
+        rot = ok(cog)
+    try:
+        speed = float(sog)
+    except (TypeError, ValueError):
+        speed = None
+    moving = rot is not None and speed is not None and 0.5 <= speed < 1023.0
+    return rot, moving
+
+
 def flag_from_mmsi(mmsi: Any) -> str | None:
     s = str(mmsi or "").strip()
     if len(s) != 9 or not s.isdigit():
@@ -157,6 +216,10 @@ def owner_category(db_flags: Any, flight: Any = None, operator: Any = None) -> s
 def enrich_vessel(props: dict[str, Any]) -> dict[str, Any]:
     props["ship_type_label"] = ship_type_label(props.get("ship_type"))
     props["flag"] = flag_from_mmsi(props.get("mmsi"))
+    props["vclass"] = vessel_class(props.get("ship_type"), props.get("mmsi"))
+    rot, moving = vessel_course(props.get("heading"), props.get("cog"), props.get("sog"))
+    props["rot"] = rot
+    props["moving"] = moving
     return props
 
 

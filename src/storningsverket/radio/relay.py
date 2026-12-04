@@ -54,17 +54,27 @@ def build_app(state: dict[str, Any]):
             if state["active"] >= MAX_STREAMS:
                 return JSONResponse({"ok": False, "error": f"högst {MAX_STREAMS} samtidiga strömmar"}, status_code=429, headers=hdr)
             state["active"] += 1
-        client = httpx.AsyncClient(timeout=httpx.Timeout(10.0, read=30.0), follow_redirects=False)
+        client = httpx.AsyncClient(timeout=httpx.Timeout(15.0, read=30.0), follow_redirects=False)
         resp = None
-        try:
-            req = client.build_request("GET", UPSTREAM.format(key=key), headers={
-                "User-Agent": UA, "Referer": "https://flygradiolive.se/", "Accept": "audio/mpeg,*/*", "Icy-MetaData": "0"})
-            resp = await client.send(req, stream=True)
-        except Exception as exc:  # noqa: BLE001
+        last_exc: Exception | None = None
+        for attempt in range(2):  # one retry: a slow DNS/TLS handshake must not look like a dead stream
+            try:
+                req = client.build_request("GET", UPSTREAM.format(key=key), headers={
+                    "User-Agent": UA, "Referer": "https://flygradiolive.se/", "Accept": "audio/mpeg,*/*", "Icy-MetaData": "0"})
+                resp = await client.send(req, stream=True)
+                break
+            except (httpx.ConnectError, httpx.ConnectTimeout, httpx.ReadTimeout, httpx.RemoteProtocolError) as exc:
+                last_exc = exc
+                await asyncio.sleep(0.5 * (attempt + 1))
+            except Exception as exc:  # noqa: BLE001
+                last_exc = exc
+                break
+        if resp is None:
             await client.aclose()
             async with lock:
                 state["active"] -= 1
-            return JSONResponse({"ok": False, "error": f"Flygradio Live svarar inte ({type(exc).__name__})"}, status_code=502, headers=hdr)
+            name = type(last_exc).__name__ if last_exc else "okänt"
+            return JSONResponse({"ok": False, "error": f"Flygradio Live svarar inte ({name})"}, status_code=502, headers=hdr)
         if resp.status_code != 200:
             code = resp.status_code
             await resp.aclose(); await client.aclose()
