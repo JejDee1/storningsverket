@@ -607,6 +607,8 @@
   const RS = ["NOTHING", "METADATA", "CURRENT", "FUTURE", "ENOUGH"], NS = ["EMPTY", "IDLE", "LOADING", "NO_SOURCE"];
   const MSE = window.MediaSource || window.ManagedMediaSource;
   const MSE_OK = !!(MSE && MSE.isTypeSupported && MSE.isTypeSupported("audio/mpeg"));
+  // ?radio=webaudio (or localStorage stv.radio.webaudio=1) forces the WebAudio path, e.g. to test it in Chromium
+  const WA_FORCE = /[?&]radio=webaudio\b/.test(location.search) || (() => { try { return localStorage.getItem("stv.radio.webaudio") === "1"; } catch (_) { return false; } })();
   async function ensureRelay() {
     if (relayBase) return relayBase;
     if (Date.now() - relayTried < 3000) return null;
@@ -689,8 +691,16 @@
     try { host = new URL(r.url).host; } catch (_) { /* ignore */ }
     const err = r.httpErr ? " · HTTP " + r.httpErr : a.error ? " · FEL " + a.error.code + (a.error.message ? " " + a.error.message.slice(0, 40) : "") : "";
     const t = Math.round((performance.now() - r.t0) / 1000);
-    el.textContent = "DEBUG " + host + " · rs " + a.readyState + " " + (RS[a.readyState] || "") + " · ns " + a.networkState + " " + (NS[a.networkState] || "")
-      + " · t " + a.currentTime.toFixed(1) + " s · " + t + " s · " + (r.mode || "–") + err;
+    const last = r.lastErr ? " · senast: " + String(r.lastErr).slice(0, 60) : "";
+    const kb = " · in " + ((r.bytesIn || 0) / 1024).toFixed(1) + " kB";
+    if (r.wa) {
+      const w = r.wa, ah = r.ctx ? Math.max(0, w.next - r.ctx.currentTime) : 0;
+      el.textContent = "DEBUG " + host + " · " + r.mode + " · ctx " + (r.ctx ? r.ctx.state : "–") + " · bitar " + w.chunks + (w.errs ? " (fel " + w.errs + ")" : "")
+        + " · buffert " + ah.toFixed(1) + " s" + (w.first ? " · ljud efter " + (w.first / 1000).toFixed(1) + " s" : "") + kb + " · " + t + " s" + err + last;
+      return;
+    }
+    el.textContent = "DEBUG " + host + " · " + (r.mode || "–") + " · rs " + a.readyState + " " + (RS[a.readyState] || "") + " · ns " + a.networkState + " " + (NS[a.networkState] || "")
+      + " · t " + a.currentTime.toFixed(1) + " s · " + t + " s" + kb + err + last;
   }
   /* MSE feed: fetch the relay stream, pass on whole MP3 frames only, keep ~1 s behind live. */
   const BR1 = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320], BR2 = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160];
@@ -718,55 +728,150 @@
         const tot = r.queue.reduce((n, d) => n + d.length, 0), data = new Uint8Array(tot);
         let o = 0; r.queue.forEach((d) => { data.set(d, o); o += d.length; }); r.queue = [];
         sb.appendBuffer(data);
-      } catch (_) { /* retried on next updateend */ }
+      } catch (e) { r.lastErr = "append: " + ((e && e.name) || e); }
     };
     ms.addEventListener("sourceopen", () => {
       if (r.closed) return;
-      try { r.sb = ms.addSourceBuffer("audio/mpeg"); r.sb.mode = "sequence"; r.sb.addEventListener("updateend", feed); } catch (_) { startPlain(r, url); return; }
+      try { r.sb = ms.addSourceBuffer("audio/mpeg"); r.sb.mode = "sequence"; r.sb.addEventListener("updateend", feed); } catch (e) { mseToWebAudio(r, url, "MSE: " + ((e && e.name) || e)); return; }
+      r.sb.addEventListener("error", () => { if (!r.closed && r.mode === "relä MSE" && !r.playing) mseToWebAudio(r, url, "MSE: SourceBuffer-fel"); });
       pull();
     }, { once: true });
-    async function pull() {
-      let tries = 0;
-      while (!r.closed) {
-        let buf = new Uint8Array(0);
-        try {
-          r.ab = new AbortController();
-          const resp = await fetch(url, { signal: r.ab.signal, cache: "no-store" });
-          if (!resp.ok || !resp.body) {
-            r.httpErr = resp.status;
-            let why = "";
-            try { why = (await resp.json()).error || ""; } catch (_) { /* ignore */ }
-            if (resp.status === 429) return fail(r, "Högst " + RADIO_MAX + " strömmar samtidigt. Stäng en mottagare först.");
-            if (resp.status === 404) return fail(r, "Strömmen finns inte just nu (stationen sänder inte, HTTP 404).");
-            // 5xx (e.g. a slow connection to Flygradio Live): try again inside the 15 s window, then give up
-            if (++tries > 3 || performance.now() - r.t0 > RADIO_TIMEOUT) return fail(r, why || "Flygradio Live svarar inte (HTTP " + resp.status + ").");
-            setState(r, "ÅTERANSLUTER…", "");
-            await new Promise((res) => setTimeout(res, 1500));
-            continue;
-          }
-          r.httpErr = 0;
-          const rd = resp.body.getReader();
-          while (!r.closed) {
-            const { value, done } = await rd.read();
-            if (done) break;
-            const nb = new Uint8Array(buf.length + value.length); nb.set(buf); nb.set(value, buf.length); buf = nb;
-            let i = 0, end = 0;
-            while (i + 4 <= buf.length) {
-              const len = frameLen(buf, i);
-              if (!len) { i++; end = i; continue; }
-              if (i + len > buf.length) break;
-              i += len; end = i;
-            }
-            if (end) { r.queue.push(buf.slice(0, end)); buf = buf.slice(end); feed(); }
-            tries = 0;
-          }
-        } catch (_) { if (r.closed) return; }
-        if (r.closed) return;
-        if (++tries > 3) return fail(r, "Strömmen bröts och kom inte tillbaka.");
-        setState(r, "ÅTERANSLUTER…", "");
-        await new Promise((res) => setTimeout(res, 2000));
-      }
+    function pull() {
+      pullFrames(r, url, (data) => {
+        r.queue.push(data); r.mseBytes = (r.mseBytes || 0) + data.length; feed();
+        // watchdog: bytes arrive but the element never gets metadata (an MSE that accepts audio/mpeg
+        // but cannot parse this MPEG-2.5 stream) -> decode in WebAudio instead
+        if (!r.mseWatch) r.mseWatch = setTimeout(() => {
+          if (!r.closed && r.mode === "relä MSE" && !r.playing && r.audio && r.audio.readyState < 1) mseToWebAudio(r, url, "MSE gav ingen metadata på 4 s");
+        }, 4000);
+      });
     }
+  }
+  /* Fetch the relay stream and hand on whole MP3 frames (shared by MSE and WebAudio). */
+  async function pullFrames(r, url, onFrames) {
+    let tries = 0;
+    const my = r.gen;
+    const alive = () => !r.closed && r.gen === my;
+    while (alive()) {
+      let buf = new Uint8Array(0);
+      try {
+        r.ab = new AbortController();
+        const resp = await fetch(url, { signal: r.ab.signal, cache: "no-store" });
+        if (!alive()) return;
+        if (!resp.ok || !resp.body) {
+          r.httpErr = resp.status;
+          let why = "";
+          try { why = (await resp.json()).error || ""; } catch (_) { /* ignore */ }
+          if (resp.status === 429) return fail(r, "Högst " + RADIO_MAX + " strömmar samtidigt. Stäng en mottagare först.");
+          if (resp.status === 404) return fail(r, "Strömmen finns inte just nu (stationen sänder inte, HTTP 404).");
+          // 5xx (e.g. a slow connection to Flygradio Live): try again inside the 15 s window, then give up
+          if (++tries > 3 || performance.now() - r.t0 > RADIO_TIMEOUT) return fail(r, why || "Flygradio Live svarar inte (HTTP " + resp.status + ").");
+          setState(r, "ÅTERANSLUTER…", "");
+          await new Promise((res) => setTimeout(res, 1500));
+          continue;
+        }
+        r.httpErr = 0;
+        const rd = resp.body.getReader();
+        while (alive()) {
+          const { value, done } = await rd.read();
+          if (done || !alive()) break;
+          r.bytesIn = (r.bytesIn || 0) + value.length;
+          const nb = new Uint8Array(buf.length + value.length); nb.set(buf); nb.set(value, buf.length); buf = nb;
+          let i = 0, end = 0;
+          while (i + 4 <= buf.length) {
+            const len = frameLen(buf, i);
+            if (!len) { i++; end = i; continue; }
+            if (i + len > buf.length) break;
+            i += len; end = i;
+          }
+          if (end) {
+            // drop leading non-frame bytes (the stream starts with 0x55 padding)
+            let k = 0; while (k < end && !frameLen(buf, k)) k++;
+            if (end > k) onFrames(buf.slice(k, end));
+            buf = buf.slice(end);
+          }
+          tries = 0;
+        }
+      } catch (e) { if (!alive()) return; r.lastErr = "fetch: " + ((e && e.name) || e); }
+      if (!alive()) return;
+      if (++tries > 3) return fail(r, "Strömmen bröts och kom inte tillbaka.");
+      setState(r, "ÅTERANSLUTER…", "");
+      await new Promise((res) => setTimeout(res, 2000));
+    }
+  }
+  /* WebAudio path: decode MP3 frame chunks with decodeAudioData and schedule them gap-free.
+     Used where MSE cannot take audio/mpeg (Firefox) or MSE gives no sound. Nothing is stored:
+     each decoded chunk lives only until it has played. The MP3 bit reservoir means a chunk's first
+     frames need the frames before them, so every chunk is decoded with the previous WA_OV frames
+     in front and only its own (last) part is played. */
+  const WA_CHUNK = 0.5, WA_OV = 4, WA_LEAD = 0.6, WA_MAX_AHEAD = 6;
+  function frameInfo(b, i) {
+    const ver = (b[i + 1] >> 3) & 3, sri = (b[i + 2] >> 2) & 3;
+    return { spf: ver === 3 ? 1152 : 576, sr: SRS[ver][sri] };
+  }
+  function startWa(r, url) {
+    r.mode = "relä WebAudio";
+    r.wa = { pend: [], pendDur: 0, prev: [], next: 0, chain: Promise.resolve(), chunks: 0, errs: 0, first: 0 };
+    pullFrames(r, url, (data) => waFeed(r, data));
+  }
+  function waFeed(r, data) {
+    const w = r.wa;
+    if (!w || r.closed) return;
+    let i = 0;
+    while (i + 4 <= data.length) {
+      const len = frameLen(data, i);
+      if (!len) { i++; continue; }
+      const fi = frameInfo(data, i);
+      w.pend.push(data.subarray(i, i + len)); w.pendDur += fi.spf / fi.sr;
+      i += len;
+      // flush in chunks of ~0.5 s (a burst on connect becomes several chunks, so catch-up can drop old ones)
+      if (w.pendDur >= (w.chunks || w.queued ? WA_CHUNK : WA_CHUNK * 1.5)) waFlush(r, w);
+    }
+  }
+  function waFlush(r, w) {
+    const own = w.pend, ownDur = w.pendDur, ov = w.prev;
+    w.pend = []; w.pendDur = 0; w.prev = own.slice(-WA_OV); w.queued = (w.queued || 0) + 1;
+    const parts = ov.concat(own), tot = parts.reduce((n, f) => n + f.length, 0), bytes = new Uint8Array(tot);
+    let o = 0; parts.forEach((f) => { bytes.set(f, o); o += f.length; });
+    const ctx = r.ctx, gen = r.gen;
+    w.chain = w.chain.then(() => new Promise((res) => {
+      if (r.closed || r.gen !== gen || r.wa !== w) return res();
+      const ok = (buf) => { waPlay(r, w, buf, ownDur); res(); };
+      const bad = (e) => { w.errs++; r.lastErr = "decode: " + ((e && (e.name || e.message)) || "fel"); res(); };
+      try {
+        const pr = ctx.decodeAudioData(bytes.buffer, ok, bad);
+        if (pr && pr.catch) pr.catch(() => { /* reported via bad() */ });
+      } catch (e) { bad(e); }
+    }));
+  }
+  function waPlay(r, w, buf, ownDur) {
+    if (r.closed || r.wa !== w || !r.ctx) return;
+    const ctx = r.ctx, now = ctx.currentTime;
+    const dur = Math.min(ownDur, buf.duration), off = Math.max(0, buf.duration - dur);
+    if (!w.next || w.next < now + 0.05) w.next = now + (w.chunks ? 0.25 : WA_LEAD);  // first chunk or underrun: small lead
+    if (w.next - now > WA_MAX_AHEAD) { w.skipped = (w.skipped || 0) + 1; return; }  // far behind live: drop
+    if (!w.t0ctx) w.t0ctx = w.next;
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.connect(r.analyser || r.gain || ctx.destination);
+    src.start(w.next, off, dur);
+    w.next += dur;
+    w.chunks++;
+    if (!r.playing) {
+      w.first = performance.now() - r.t0;
+      r.playing = true; r.err = false; radioErr(r, "");
+      if (!r.analyser) setState(r, "SPELAR", "rx");
+    }
+  }
+  function mseToWebAudio(r, url, why) {
+    r.lastErr = why;
+    r.gen = (r.gen || 0) + 1;  // stops the MSE reader
+    try { r.ab && r.ab.abort(); } catch (_) { /* ignore */ }
+    r.sb = null; r.queue = [];
+    try { r.audio.pause(); r.audio.removeAttribute("src"); r.audio.load(); } catch (_) { /* ignore */ }
+    try { if (r.objUrl) URL.revokeObjectURL(r.objUrl); } catch (_) { /* ignore */ }
+    r.objUrl = null;
+    startWa(r, url);
   }
   function startPlain(r, url) {
     r.mode = url.indexOf("127.0.0.1") >= 0 ? "relä" : "direkt utan CORS";
@@ -803,9 +908,13 @@
       drawVu(r, lvl);
     }
     let ahead = 0;
-    try { if (a.buffered.length) ahead = a.buffered.end(a.buffered.length - 1) - a.currentTime; } catch (_) { /* ignore */ }
-    leds(rq(r, "signal"), a.readyState >= 3 && !a.paused ? Math.min(1, 0.4 + ahead / 3) : a.readyState >= 2 ? 0.3 : 0.05);
-    if (r.playing && !r.err && !a.paused) {
+    const wa = r.wa, paused = wa ? false : a.paused, ready = wa ? (r.playing ? 4 : 0) : a.readyState;
+    try {
+      if (wa) ahead = Math.max(0, wa.next - r.ctx.currentTime);
+      else if (a.buffered.length) ahead = a.buffered.end(a.buffered.length - 1) - a.currentTime;
+    } catch (_) { /* ignore */ }
+    leds(rq(r, "signal"), ready >= 3 && !paused ? Math.min(1, 0.4 + ahead / 3) : ready >= 2 ? 0.3 : 0.05);
+    if (r.playing && !r.err && !paused) {
       if (r.analyser) {
         if (r.db > -42) r.lastRx = performance.now();
         const rx = performance.now() - (r.lastRx || 0) < 600;
@@ -820,7 +929,8 @@
     cancelAnimationFrame(r.raf);
     clearInterval(r.dbg);
     try { r.ab && r.ab.abort(); } catch (_) { /* ignore */ }   // closes the relay's upstream
-    r.ab = null; r.sb = null;
+    r.ab = null; r.sb = null; r.wa = null; r.gen = (r.gen || 0) + 1;
+    clearTimeout(r.mseWatch); r.mseWatch = 0;
     if (r.audio) {
       try { r.audio.pause(); } catch (_) { /* ignore */ }
       r.audio.removeAttribute("src");
@@ -862,6 +972,7 @@
   function startStream(r) {
     teardown(r, true);
     r.closed = false; r.err = false; r.playing = false; r.httpErr = 0; r.db = null;
+    r.gen = (r.gen || 0) + 1; r.wa = null; r.lastErr = ""; r.bytesIn = 0; r.mseBytes = 0; clearTimeout(r.mseWatch); r.mseWatch = 0;
     radioErr(r, "");
     const audio = new Audio();
     audio.preload = "auto";
@@ -879,14 +990,18 @@
         try {
           if (!ctx) throw new Error("no ctx");
           r.ctx = ctx;
-          const src = r.ctx.createMediaElementSource(audio);
           r.analyser = r.ctx.createAnalyser(); r.analyser.fftSize = 1024;
           r.buf = new Float32Array(r.analyser.fftSize);
           r.gain = r.ctx.createGain();
-          src.connect(r.analyser); r.analyser.connect(r.gain); r.gain.connect(r.ctx.destination);
+          r.analyser.connect(r.gain); r.gain.connect(r.ctx.destination);
+          if (MSE_OK && !WA_FORCE) r.ctx.createMediaElementSource(audio).connect(r.analyser);
           if (r.ctx.state === "suspended") r.ctx.resume();
-        } catch (_) { r.ctx = r.analyser = r.gain = null; }
-        if (MSE_OK) startMse(r, r.url); else startPlain(r, r.url);
+        } catch (e) { r.ctx = r.analyser = r.gain = null; r.lastErr = "ctx: " + ((e && e.name) || e); }
+        // Chromium/Edge: MSE (falls back to WebAudio if it gives no metadata). Firefox has no MSE
+        // for audio/mpeg and its plain <audio> never starts on this 8 kbit/s MPEG-2.5 stream: WebAudio.
+        if (r.ctx && MSE_OK && !WA_FORCE) startMse(r, r.url);
+        else if (r.ctx) startWa(r, r.url);
+        else startPlain(r, r.url);
       } else if (direct) {
         try { ctx && ctx.close(); } catch (_) { /* ignore */ }
         r.url = direct;
@@ -895,6 +1010,7 @@
       r.started = true;
       applyVolume(r);
       setState(r, "ANSLUTER…", "");
+      if (r.wa) return;  // WebAudio: no media element to start
       const pr = audio.play();
       if (pr && pr.catch) pr.catch((e) => {
         if (r.closed || r.audio !== audio) return;
@@ -1081,9 +1197,15 @@
   function stopRadio(close) { [...radios.values()].forEach((r) => (close ? closeOne(r) : stopOne(r))); }
   function radioStateOf(r) {
     if (!r || !r.audio) return null;
-    const a = r.audio;
+    const a = r.audio, w = r.wa;
+    if (w) {
+      const now = r.ctx ? r.ctx.currentTime : 0;
+      return { key: r.key, url: r.url || "", mode: r.mode || "", rs: r.playing ? 4 : 0, ns: 2, err: r.httpErr || 0,
+        time: w.t0ctx ? Math.max(0, now - w.t0ctx) : 0, playing: !!r.playing && !r.closed, muted: !!r.muted, min: !!r.min, state: r.stateTxt || "", win: r.win.id,
+        chunks: w.chunks, decodeErrs: w.errs, ahead: Math.max(0, w.next - now), firstMs: Math.round(w.first || 0), db: r.db, lastErr: r.lastErr || "" };
+    }
     return { key: r.key, url: r.url || "", mode: r.mode || "", rs: a.readyState, ns: a.networkState, err: a.error ? a.error.code : (r.httpErr || 0),
-      time: a.currentTime, playing: !!r.playing && !a.paused && a.readyState >= 2, muted: !!r.muted, min: !!r.min, state: r.stateTxt || "", win: r.win.id };
+      time: a.currentTime, playing: !!r.playing && !a.paused && a.readyState >= 2, muted: !!r.muted, min: !!r.min, state: r.stateTxt || "", win: r.win.id, db: r.db, lastErr: r.lastErr || "" };
   }
   window.addEventListener("pagehide", () => stopRadio(true));
   // If STV itself is shut down, stop the streams too (checked every 10 s while any plays).
