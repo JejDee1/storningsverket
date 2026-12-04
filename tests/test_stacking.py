@@ -34,7 +34,8 @@ def test_maps_are_isolated_stacking_contexts():
 def test_overlays_use_high_z_index_in_order():
     for sel, var in ((".reglage", "z-reglage"), (".help", "z-help"), (".home-dlg", "z-dialog"), (".ctx-menu", "z-ctx")):
         assert re.search(re.escape(sel) + r" \{[^}]*z-index: var\(--" + var + r"\)", CSS), sel
-    assert LEAFLET_MAX < _z("z-reglage") < _z("z-ctx") < _z("z-dialog") < _z("z-help")
+    # windows share one raise-on-click order from 1700 upward (ui40 bringToFront); the map menu stays above all
+    assert LEAFLET_MAX < _z("z-reglage") < _z("z-dialog") < _z("z-help") < _z("z-ctx")
 
 
 def _playwright_python():

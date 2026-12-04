@@ -197,7 +197,8 @@
           <button type="button" data-act="heat-recompute"><span class="lbl">RÄKNA OM</span><kbd>Shift+K</kbd></button>
           <button type="button" data-act="layer-pairwise" aria-pressed="false" title="Parvisa horisontskärningar per 10 km-ruta"><span class="lbl">SKÄRNINGAR</span><kbd>Ä</kbd></button>
           <button type="button" data-act="layer-rinex" aria-pressed="false" title="GNSS-referensstationer (EUREF/IGS) i hela Norden och Östersjön"><span class="lbl">REFERENSSTATIONER</span><kbd>Shift+S</kbd></button>
-          <button type="button" data-act="layer-radio" aria-pressed="false" title="Flygplatser och stationer som går att lyssna på via Flygradio Live"><span class="lbl">FLYGPLATSER (RADIO)</span><kbd>Shift+F</kbd></button>
+          <button type="button" data-act="layer-radio" aria-pressed="true" title="Flygplatser i grundkartan (alltid på från start, oberoende av ATC-sektorer). Shift+F döljer dem tillfälligt."><span class="lbl">FLYGPLATSER</span><kbd>Shift+F</kbd></button>
+          <button type="button" data-act="radio-player" aria-pressed="true" title="Inbyggd flygradio: LYSSNA spelar i STV:s MOTTAGARE (PÅ) eller öppnar flygradiolive.se (AV). Samma inställning som i INSTÄLLNINGAR."><span class="lbl">INBYGGD FLYGRADIO</span><kbd>Shift+M</kbd></button>
         </div>
       </section>
       <section class="reglage-group" aria-label="Larm Och Mål">
@@ -231,19 +232,19 @@
           <button type="button" data-act="export-geojson"><span class="lbl">GEOJSON</span><kbd>E</kbd></button>
           <button type="button" data-act="export-kml"><span class="lbl">KML</span><kbd>Shift+E</kbd></button>
           <button type="button" data-act="help" aria-pressed="false"><span class="lbl">HJÄLP</span><kbd>?</kbd></button>
-          <button type="button" data-act="sensors" title="Sensorer och sensorplatser"><span class="lbl" data-t="sensors">SENSORER</span><kbd>N</kbd></button>
-          <button type="button" data-act="debug" title="Live diagnostik"><span class="lbl">DEBUG</span><kbd>U</kbd></button>
-          <button type="button" data-act="atc" title="ATC-sektorer och CTR (LFV)"><span class="lbl">ATC-SEKTORER</span><kbd>Z</kbd></button>
-          <button type="button" data-act="daily-report" title="Dygnsrapport per område, bläddra mellan dygn"><span class="lbl">DYGNSRAPPORT</span><kbd>Shift+D</kbd></button>
+          <button type="button" data-act="sensors" aria-pressed="false" title="Sensorer och sensorplatser"><span class="lbl" data-t="sensors">SENSORER</span><kbd>N</kbd></button>
+          <button type="button" data-act="debug" aria-pressed="false" title="Live diagnostik"><span class="lbl">DEBUG</span><kbd>U</kbd></button>
+          <button type="button" data-act="atc" aria-pressed="false" title="ATC-sektorer och CTR (LFV)"><span class="lbl">ATC-SEKTORER</span><kbd>Z</kbd></button>
+          <button type="button" data-act="daily-report" aria-pressed="false" title="Dygnsrapport per område, bläddra mellan dygn"><span class="lbl">DYGNSRAPPORT</span><kbd>Shift+D</kbd></button>
           <button type="button" data-act="report-archive" title="Arkiv med dygnsrapporter"><span class="lbl">RAPPORTARKIV</span><kbd>Shift+R</kbd></button>
-          <button type="button" data-act="osint" title="OSINT-tips (aldrig faktum)"><span class="lbl">OSINT</span><kbd>Å</kbd></button>
-          <button type="button" data-act="cases" title="Störningsfall"><span class="lbl">HÄNDELSEARKIV</span><kbd>Shift+C</kbd></button>
-          <button type="button" data-act="quality" title="Lokaliseringsmetoder och geometrikvalitet"><span class="lbl">LOKALISERING</span><kbd>Shift+L</kbd></button>
+          <button type="button" data-act="osint" aria-pressed="false" title="OSINT-tips (aldrig faktum)"><span class="lbl">OSINT</span><kbd>Å</kbd></button>
+          <button type="button" data-act="cases" aria-pressed="false" title="Störningsfall"><span class="lbl">HÄNDELSEARKIV</span><kbd>Shift+C</kbd></button>
+          <button type="button" data-act="quality" aria-pressed="false" title="Lokaliseringsmetoder och geometrikvalitet"><span class="lbl">LOKALISERING</span><kbd>Shift+L</kbd></button>
           <button type="button" data-act="sound" aria-pressed="true" title="Ljudsignaler vid nya larm"><span class="lbl" id="ctl-sound-label">LJUD PÅ</span><kbd>Ö</kbd></button>
-          <button type="button" data-act="wizard" title="Första start-guiden: nycklar och källor"><span class="lbl">STARTGUIDE</span><kbd>Shift+G</kbd></button>
+          <button type="button" data-act="wizard" aria-pressed="false" title="Första start-guiden: nycklar och källor"><span class="lbl">STARTGUIDE</span><kbd>Shift+G</kbd></button>
           <button type="button" data-act="close-cards" data-t-title="{closeAllCards}" title="STÄNG MÅLRUTOR"><span class="lbl" data-t="closeAllCards">STÄNG MÅLRUTOR</span><kbd>Shift+Esc</kbd></button>
           <button type="button" data-act="map-menu" title="Kartmeny i kartans mitt: ange pejlplats eller sensorplats (M)"><span class="lbl">KARTMENY</span><kbd>M</kbd></button>
-          <button type="button" class="wide" data-act="settings" title="Nycklar och inställningar"><span class="lbl">INSTÄLLNINGAR</span><kbd>O</kbd></button>
+          <button type="button" class="wide" data-act="settings" aria-pressed="false" title="Nycklar och inställningar"><span class="lbl">INSTÄLLNINGAR</span><kbd>O</kbd></button>
         </div>
       </section>
       <section class="reglage-group" aria-label="Källor">
@@ -343,9 +344,15 @@
         </section>
         <h2>FLYGRADIO</h2>
         <section class="set-src set-radio">
-          <div class="set-title"><b>INBYGGD FLYGRADIO (EGET BRUK)</b> <em>avstängd som standard</em></div>
-          <p class="set-note">Av: LYSSNA öppnar flygradiolive.se i webbläsaren. På: LYSSNA spelar stationens öppna ström direkt från Flygradio Live i ett eget STV-fönster (en ström åt gången, inget sparas, spelas in eller vidarebefordras). Källa: Flygradio Live.</p>
-          <div class="set-btns"><button type="button" id="set-radio-player" class="toggle" aria-pressed="false">INBYGGD FLYGRADIO: AV</button></div>
+          <div class="set-title"><b>INBYGGD FLYGRADIO (EGET BRUK)</b> <em>påslagen som standard</em></div>
+          <p class="set-note">På: LYSSNA spelar stationens öppna ström direkt från Flygradio Live i STV:s MOTTAGARE-fönster (en ström åt gången, inget sparas, spelas in eller vidarebefordras). Går strömmen inte att spela visas STRÖM EJ TILLGÄNGLIG med en länk till webbläsaren. Av: LYSSNA öppnar flygradiolive.se i webbläsaren. Källa: Flygradio Live.</p>
+          <div class="set-btns"><button type="button" id="set-radio-player" class="toggle" aria-pressed="true">INBYGGD FLYGRADIO: PÅ</button></div>
+        </section>
+        <h2>FLYGPLANSFOTON</h2>
+        <section class="set-src set-photos">
+          <div class="set-title"><b>FLYGPLANSFOTON (PLANESPOTTERS)</b> <em>påslaget som standard</em></div>
+          <p class="set-note">På: när du klickar på ett luftfartyg hämtar STV ett foto via Planespotters.net (bara vid klick, svaret sparas högst 24 h). Bilden visas direkt från Planespotters med fotografens namn och länk till fotosidan; STV sparar eller vidarebefordrar aldrig bilden. Av: ingen fråga skickas.</p>
+          <div class="set-btns"><button type="button" id="set-photos" class="toggle" aria-pressed="true">FLYGPLANSFOTON: PÅ</button></div>
         </section>
         <div class="home-err" id="set-err" role="status" aria-live="polite"></div>
       </div>
@@ -380,7 +387,7 @@
         <h2 id="h-sens">Sensorer (N)</h2>
         <p>Valfria egna mottagare, hur många som helst: ADS-B (BEAST, SBS, readsb-JSON), AIS (NMEA över TCP/UDP, JSON över HTTP eller WebSocket) och <b>egen GNSS-mottagare</b> (u-blox UBX/NMEA via nätverk eller serieport). GNSS-sensorn larmar när fixen tappas, när C/N0 faller eller när mottagarens egen störindikator slår till, och används som villkor i lokaliseringen (sensorn står still på känd plats). Varje sensor visar mål, meddelanden per sekund och fel. Högerklick på kartan: ANGE SENSORPLATS HÄR.</p>
         <h2 id="h-regl">Reglage och källor</h2>
-        <p>REGLAGE samlar vy, zoom, lager, uppspelning, export, fönster och <b>KÄLLOR</b>. Under KÄLLOR kan varje dataflöde pausas och startas: ADS-B NÄT, AIS DIGITRAFFIC, AIS KYSTVERKET, AIS AISSTREAM, AIS AISHUB, AIS BARENTSWATCH, EGNA SENSORER, OSINT, GNSS-REFERENS och NOTAM. Pausad källa visas överstruken. Lager: luftfartyg, fartyg, hex, ringar, rutnät, larm, spoofing, sannolikhet, SKÄRNINGAR, REFERENSSTATIONER och FLYGPLATSER (RADIO).</p>
+        <p>REGLAGE samlar vy, zoom, lager, uppspelning, export, fönster och <b>KÄLLOR</b>. Under KÄLLOR kan varje dataflöde pausas och startas: ADS-B NÄT, AIS DIGITRAFFIC, AIS KYSTVERKET, AIS AISSTREAM, AIS AISHUB, AIS BARENTSWATCH, EGNA SENSORER, OSINT, GNSS-REFERENS och NOTAM. Pausad källa visas överstruken. Lager: luftfartyg, fartyg, hex, ringar, rutnät, larm, spoofing, sannolikhet, SKÄRNINGAR, REFERENSSTATIONER, FLYGPLATSER och INBYGGD FLYGRADIO. Påslagna lager och källor lyser cyan.</p>
         <h2 id="h-lok">Lokalisering (Shift+L)</h2>
         <p>STV uppskattar var en störsändare kan stå. Resultatet är alltid ett <b>sökområde</b>, aldrig en exakt punkt. Metoderna visas sida vid sida:</p>
         <ul>
@@ -396,8 +403,11 @@
         <h2 id="h-osint">OSINT (Å)</h2>
         <p>Tips med källänk: NOTAM om GNSS för alla FIR runt Östersjön (ESAA, ENOR, EFIN, EKDK, EETT, EVRR, EYVL, EPWW, UMKK), navigationsvarningar för hela Östersjön, Kattegatt och Skagerrak, rymdväder (Kp), nyheter från Sverige, Finland, Danmark och Baltikum, LFV:s restriktionsområden och valfri X-bevakning (egen token). Ett tips som sammanfaller i tid och plats med ett larm markeras, men det är inget bevis.</p>
         <h2 id="h-atc">ATC, flygplatser och flygradio</h2>
-        <p><b>ATC (Z):</b> svenska flygledningssektorer och kontrollzoner från LFV med namn. Klick ger namn, höjder, anrop och frekvenser, KOPIERA och LYSSNA. <b>FLYGPLATSER (RADIO) (Shift+F):</b> flygplatser som går att lyssna på via Flygradio Live, med symbol för civil, militär eller gemensam flygplats; klick ger frekvenser per roll.</p>
-        <p><b>LYSSNA</b> öppnar flygradiolive.se i webbläsaren. Slår du på <b>Inbyggd flygradio (eget bruk)</b> i INSTÄLLNINGAR spelar LYSSNA i stället stationens öppna ström i STV:s eget mottagarfönster: frekvens, ICAO, läge MOTTAGNING/TYST, signal- och nivåmätare, volym, LYSSNA (L), STOPPA (S) och ✕. En ström åt gången, inget spelas in eller sparas. Av som standard.</p>
+        <p><b>FLYGPLATSER</b> ingår i grundkartan och syns alltid, oberoende av ATC-sektorerna: alla svenska flygplatser med linjetrafik och de stora militära flygplatserna (bl.a. F7 Såtenäs, F17 Ronneby, F21 Luleå, Malmen, Karlsborg), de största i Norge, Finland (med Åland), Danmark, Baltikum och Polen samt Kaliningrad. Symbol för civil, militär eller gemensam flygplats; namn och lägen från OurAirports. Klick ger ICAO, namn, typ, land och frekvenser plus KOPIERA. Flygplatser med ström på Flygradio Live har LYSSNA (och ▶ per kanal); övriga visar frekvenser från OurAirports (kan vara inaktuella) och en grå LYSSNA med texten "Ingen ström". Shift+F döljer symbolerna tillfälligt; de är tillbaka vid nästa start.</p>
+        <p><b>ATC (Z):</b> svenska flygledningssektorer och kontrollzoner från LFV med namn, ritade under flygplatssymbolerna. Klick ger namn, höjder, anrop och frekvenser, KOPIERA och LYSSNA för de kanaler som Flygradio Live faktiskt sänder (till exempel Sweden Control, Stockholm Control, Göteborg Control och tornen).</p>
+        <p><b>INBYGGD FLYGRADIO</b> (REGLAGE och INSTÄLLNINGAR, samma inställning, Shift+M) är <b>på</b> som standard: LYSSNA öppnar STV:s fönster FLYGRADIO · MOTTAGARE överst och spelar stationens öppna ström direkt från Flygradio Live: frekvens, ICAO, läge, signal, volym, LYSSNA (L), STOPPA (S) och ✕. Strömmarna är 8 kbit/s och webbläsarmotorn buffrar 30–40 s innan ljudet börjar (läget visar ANSLUTEN — BUFFRAR). Går strömmen inte att spela visas STRÖM EJ TILLGÄNGLIG med en länk som öppnar sidan i webbläsaren. Nivåmätaren är tom eftersom Flygradio Live-servern skickar ett felaktigt CORS-huvud. En ström åt gången, inget spelas in, sparas eller vidarebefordras. Av: LYSSNA öppnar flygradiolive.se i webbläsaren.</p>
+        <p><b>Flygplansfoton:</b> klickar du på ett luftfartyg visas ett litet foto från Planespotters.net i målrutan, med fotografens namn och länk till fotosidan (öppnas i webbläsaren). Bilden hämtas bara vid klick, direkt från Planespotters; STV sparar bara uppslagets svar i högst 24 h, aldrig bilden. Saknas foto står INGET FOTO. Stängs av i INSTÄLLNINGAR → Flygplansfoton (Planespotters).</p>
+        <p><b>Fönster och målrutor:</b> det fönster du öppnar eller klickar på hamnar överst; målrutor följer sitt mål mjukt när du panorerar, zoomar eller vrider kartan. Aktiva knappar lyser cyan (även när de slagits på med tangent eller sparad inställning).</p>
         <h2 id="h-ark">Arkiv, rapporter och statistik</h2>
         <table>
           <tr><td>Dagsrapport</td><td>Skrivs efter 21:00 UTC och visas en gång som ruta: störda områden per region, spoofing, lokalisering. PDF och TXT. Öppna den när som helst med DYGNSRAPPORT (Shift+D) i topplisten.</td></tr>
@@ -422,7 +432,7 @@
           <tr><td>O</td><td>Inställningar: AIS-nycklar (aisstream.io till 31 dec 2026, BarentsWatch, AISHub) – testa, spara, ta bort; X-token; Inbyggd flygradio (eget bruk). Första-start-guiden kan öppnas härifrån.</td></tr>
           <tr><td>N</td><td>SENSORER (egen sida, knappen mellan INSTÄLLNINGAR och REGLAGE): valfria egna mottagare, hur många som helst. Först en rad; <b>+ LÄGG TILL SENSOR</b> (Alt+N) ger en till. Typ: ADS-B BEAST/SBS/JSON, AIS NMEA TCP/UDP, AIS JSON/HTTP eller WebSocket (valfri URL). Varje rad visar statistik (mål just nu, meddelanden/s, räckvidd). Gäller direkt.</td></tr>
           <tr><td>U</td><td>DEBUG: anslutningar, takter, fel, loggsvans (utan hemligheter), version och sökvägar. Knapp <b>KOPIERA DEBUGINFO</b>.</td></tr>
-          <tr><td>Z</td><td>Visa/dölj ATC-sektorer och CTR (LFV, CC BY 4.0). Klicka på en sektor för namn, ICAO, höjd och frekvens. <b>LYSSNA</b> öppnar flygradiolive.se i webbläsaren, eller STV:s mottagarfönster om Inbyggd flygradio är påslagen. Inte för navigering.</td></tr>
+          <tr><td>Z</td><td>Visa/dölj ATC-sektorer och CTR (LFV, CC BY 4.0). Klicka på en sektor för namn, ICAO, höjd och frekvens. <b>LYSSNA</b> spelar kanalen i STV:s mottagarfönster (Inbyggd flygradio, på som standard). Flygplatssymbolerna syns oavsett ATC. Inte för navigering.</td></tr>
           <tr><td>Å</td><td>OSINT-panel: tips med källänk (NOTAM, sjövarningar, rymdväder Kp, nyheter, valfri X-bevakning). Aldrig faktum.</td></tr>
           <tr><td>Ä</td><td>Lager: parvisa horisontskärningar (10 km-rutor, rå räkning och avvikelse från medel).</td></tr>
           <tr><td>Ö</td><td>Ljud på/av för larmsignaler.</td></tr>
@@ -431,7 +441,8 @@
           <tr><td>Shift+C</td><td>Händelsearkiv (störningsfall med start, slut, berörda mål, export).</td></tr>
           <tr><td>Shift+L</td><td>Lokalisering: metoderna sida vid sida och geometrikvalitet.</td></tr>
           <tr><td>Shift+S</td><td>Kartlager: GNSS-referensstationer (EUREF/IGS) i hela Norden och Östersjön</td></tr>
-          <tr><td>Shift+F</td><td>Kartlager: flygplatser med radio på Flygradio Live (klicka för frekvenser och LYSSNA)</td></tr>
+          <tr><td>Shift+F</td><td>Dölj/visa flygplatssymbolerna tillfälligt (de är på från start; klicka på en flygplats för frekvenser och LYSSNA)</td></tr>
+          <tr><td>Shift+M</td><td>INBYGGD FLYGRADIO på/av: LYSSNA spelar i STV (på) eller öppnar flygradiolive.se (av)</td></tr>
           <tr><td>Shift+G</td><td>Första start-guiden (nycklar och källor).</td></tr>
           <tr><td>Shift+Esc</td><td><b>STÄNG MÅLRUTOR</b> – stänger alla fastnålade infokort för flyg och fartyg. Varje kort har ✕ och följer målet.</td></tr>
           <tr><td>Högerklick / långt tryck / M</td><td>Kartmeny (alla vyer; M öppnar den i kartans mitt): ANGE PEJLPLATS HÄR och ANGE SENSORPLATS HÄR ▸ – en lista med alla sensorer (flyttas direkt) och NY SENSOR HÄR (öppnar INSTÄLLNINGAR med en ny rad och platsen ifylld). Piltangenter + Enter väljer, Esc stänger.</td></tr>
@@ -442,7 +453,7 @@
           <tr><td>V</td><td>Växla vy: C2 / RUTNÄT / DELAD</td></tr>
           <tr><td>Q</td><td>Lager: luftfartyg (C2)</td></tr>
           <tr><td>F</td><td>Lager: fartyg (AIS)</td></tr>
-          <tr><td>X</td><td>Lager: H3-hex</td></tr>
+          <tr><td>X</td><td>Lager: H3-hex (utzoomat bara gula/röda celler utan rutnät, finare celler när du zoomar in)</td></tr>
           <tr><td>R</td><td>Lager: avståndsringar</td></tr>
           <tr><td>G</td><td>Lager: rutnät / svepline</td></tr>
           <tr><td>L</td><td>Lager: larmmarkörer</td></tr>
@@ -484,7 +495,7 @@
           <p><span class="k">Flaggning.</span> Ett luftfartyg räknas som GNSS-degraderat när NIC är under sin gräns eller NACp under 8, om fältet finns. Gränsen är inlärd: STV lär sig vilken NIC varje transponder (ICAO) och varje flygplanstyp normalt håller, och flaggar bara avvikelser nedåt från det normala (högst den fasta gränsen 7). Tills en baslinje har tillräckligt många mätningar används den fasta gränsen NIC &lt; 7. Baslinjen lärs bara utanför röda och gula hexar, så pågående störning lär inte in sig själv. Måldata visar NIC-BAS. MLAT- och TIS-B-positioner exkluderas. Flygplan som aldrig rapporterar NIC bedöms varken som bra eller dåliga.</p>
           <p><span class="k">Spoofing.</span> Skilt från störning. Störning syns som låg NIC; spoofing ger en falsk men trovärdig position, ofta med NIC kvar på normal nivå. STV letar därför i spåren efter positionshopp, omöjliga hastigheter, positioner som inte stämmer med flygplanets egen markfart trots god NIC, cirkelmönster och flera flygplan på olika höjd som rapporterar samma punkt. Spoofing visas som rosa ringar (lager P) och egen larmklass. Cirkelmönster kan också vara ett vanligt väntemönster och får därför bara P3.</p>
           <p><span class="k">Korsvalidering.</span> Ungefär var femte minut hämtas samma område även från den andra gratiskällan (adsb.fi mot adsb.lol), högst 300 extra anrop per dygn så att adsb.lol:s gräns respekteras. Luftfartyg där källorna inte är överens om position eller NIC räknas som troliga dataartefakter: enskilda P3-larm döljs, hexlarm sänks ett steg och konfidensen dras ned. XS i statusraden visar överens/jämförda.</p>
-          <p><span class="k">Kartmodeller.</span> C2 aggregerar unika luftfartyg i H3-hexar med GPSJAM-formeln 100 × max(0, n_dåliga - 1) / (n_bra + n_dåliga). RUTNÄT (rutnätsvy, GPSJAM-liknande andel störda) använder rektangulära lat/lon-rutor och andelen unika flaggade flygplan: låg &lt; 2 %, medel 2–10 %, hög &gt; 10 %. DELAD visar båda, med synkad mitt och zoom.</p>
+          <p><span class="k">Kartmodeller.</span> C2 aggregerar unika luftfartyg i H3-hexar med GPSJAM-formeln 100 × max(0, n_dåliga - 1) / (n_bra + n_dåliga). Upplösningen följer zoomen (H3 5 över regionen, 6 och 7 inzoomat, samma tidsfönster); friska celler ritas bara som en svag ton inzoomat och utan kantlinjer, celler med för få flygplan ritas inte. RUTNÄT (rutnätsvy, GPSJAM-liknande andel störda) använder rektangulära lat/lon-rutor och andelen unika flaggade flygplan: låg &lt; 2 %, medel 2–10 %, hög &gt; 10 %. DELAD visar båda, med synkad mitt och zoom.</p>
           <p><span class="k">AIS.</span> Fartyg hämtas gratis från Fintraffic Digitraffic, Norges Kystverket (där anslutningen når) och, med nyckel, aisstream.io – över hela bevakningsområdet (Östersjön, Nordsjöns östra del och norska kusten, se docs/coverage.md).</p>
           <p><span class="k">Lokalisering.</span> Störkällan skattas ur geometrin hos berörda luftfartyg och fartyg. Resultatet är ett sökområde, inte en exakt koordinat. Underlaget är typiskt GPS L1 (civil ADS-B/AIS). L2 och övriga band kan bara infereras, inte bekräftas — ingen radiohårdvara används.</p>
           <p><span class="k">Sannolikhetskarta.</span> I stället för en enda punkt visas hur sannolikt det är att störkällan finns i varje 10 km-ruta (lager K). Kartan byggs av samma kostnadsytor som horisont- och NLS-metoden, omräknade till relativ sannolikhet. Ljusare bärnsten är mer sannolikt; tunn kontur visar området som rymmer 50 %. Statusraden anger ytan för 50 % och 90 %. Det är en modellbaserad uppskattning, inte en kalibrerad sannolikhet. Shift+K räknar om.</p>
@@ -634,6 +645,7 @@
         <button type="button" id="radio-play">LYSSNA <kbd>L</kbd></button>
         <button type="button" id="radio-stop">STOPPA <kbd>S</kbd></button>
       </div>
+      <div class="rw-err hidden" id="radio-err" role="alert"><b>STRÖM EJ TILLGÄNGLIG</b><span id="radio-err-why"></span><a id="radio-err-link" href="https://flygradiolive.se/" target="_blank" rel="noopener">ÖPPNA I WEBBLÄSAREN ↗</a></div>
       <div class="rw-src"><a id="radio-src" href="https://flygradiolive.se/" target="_blank" rel="noopener">KÄLLA: FLYGRADIO LIVE ↗</a></div>
     </div>
   </div>

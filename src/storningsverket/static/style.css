@@ -163,9 +163,10 @@ canvas { image-rendering: auto; }
   outline: 1px solid var(--cyan);
   outline-offset: 1px;
 }
-.help-btn[aria-expanded="true"] {
+.help-btn[aria-expanded="true"], .help-btn.active {
   color: var(--cyan);
-  background: #162019;
+  background: rgba(61,255,200,0.10);
+  border-color: var(--cyan);
 }
 /* KARTLÄGE: the three map views framed as one group (label text in terms.js: mapViews).
    The label sits on the frame (absolute), so it never moves the buttons: C2/RUTNÄT/DELAD
@@ -221,7 +222,8 @@ canvas { image-rendering: auto; }
 .hud-tools .help-btn { height: var(--hud-btn-h); box-sizing: border-box; }
 .view-switch button.active {
   color: var(--cyan);
-  background: #162019;
+  background: rgba(61,255,200,0.10);
+  box-shadow: inset 0 -2px 0 var(--cyan);
 }
 .view-switch button:hover { color: var(--text); }
 
@@ -355,8 +357,10 @@ canvas { image-rendering: auto; }
 .reglage kbd { font-family: inherit; font-size: 9px; color: var(--text-dim); letter-spacing: 0.04em; border: 0; padding: 0; background: none; }
 .reglage button:hover:not(:disabled), .reglage button:focus-visible { border-color: var(--cyan); outline: none; }
 .reglage button:active:not(:disabled) { background: #162019; }
-.reglage button.on { color: var(--cyan); background: #162019; border-color: var(--green-dim); box-shadow: inset 2px 0 0 var(--cyan); }
-.reglage button.on kbd { color: var(--cyan); }
+/* Lit m/26 state for EVERY toggle (layers, sources, windows, sound): cyan frame, tinted
+   background, cyan bar on the left. Driven only by aria-pressed/.on, painted from the real state. */
+.reglage button.on, .reglage button[aria-pressed="true"] { color: var(--cyan); background: rgba(61,255,200,0.10); border-color: var(--cyan); box-shadow: inset 3px 0 0 var(--cyan); }
+.reglage button.on kbd, .reglage button[aria-pressed="true"] kbd { color: var(--cyan); }
 .reglage button:disabled { color: #3c4c42; border-color: #141c18; }
 .reglage button:disabled kbd { color: #2c3a32; }
 .reglage-head .reglage-close { flex-direction: row; align-items: center; gap: 6px; min-height: 32px; padding: 4px 8px; }
@@ -390,7 +394,9 @@ canvas { image-rendering: auto; }
    Leaflet's panes (400-1000) and MapLibre controls never leave it. Inside the C2 pane:
    sweep 2, crosshair 3, range readout 4, corners 5, hover card 7. On top of the panes:
    --z-hud (playback timeline) < REGLAGE < map menu < dialogs < help/trend modals. */
-:root { --z-hud: 100; --z-reglage: 1500; --z-ctx: 1600; --z-dialog: 1700; --z-help: 1800; }
+:root { --z-hud: 100; --z-reglage: 1500; --z-ctx: 8000; --z-dialog: 1700; --z-help: 1800; }
+/* Windows are stacked by the window manager in ui40.js (bring to front on open/click/focus); the
+   context menu and toasts stay above every window. */
 .ctx-menu { position: fixed; left: 0; top: 0; z-index: var(--z-ctx); min-width: 190px; background: rgba(12,16,14,0.97); border: 1px solid var(--cyan); box-shadow: 0 0 0 1px #000, 0 6px 18px rgba(0,0,0,0.6); padding: 4px; font-size: 11px; }
 .ctx-menu.hidden { display: none; }
 .ctx-menu button { display: block; width: 100%; text-align: left; background: transparent; border: 1px solid transparent; color: var(--green); font-family: inherit; font-size: 11px; letter-spacing: 0.12em; padding: 6px 8px; cursor: default; }
@@ -486,7 +492,7 @@ canvas { image-rendering: auto; }
 /* v0.4.0: close buttons, follow cards, ATC, wizard, debug, report, playback time */
 .dlg-x:hover, .help-close:hover, .dlg-x:focus-visible, .help-close:focus-visible { color: var(--cyan); border-color: var(--cyan); outline: 1px solid var(--cyan); outline-offset: 1px; }
 .follow-stack { position: absolute; inset: 0; pointer-events: none; z-index: 8; overflow: hidden; }
-.follow-card { position: absolute; pointer-events: auto; min-width: 240px; max-width: 320px; background: rgba(12,16,14,0.96); border: 1px solid var(--cyan); color: var(--text); font-size: 11px; padding: 10px 28px 10px 10px; user-select: text; -webkit-user-select: text; }
+.follow-card { position: absolute; left: 0; top: 0; will-change: transform; pointer-events: auto; min-width: 240px; max-width: 320px; background: rgba(12,16,14,0.96); border: 1px solid var(--cyan); color: var(--text); font-size: 11px; padding: 10px 28px 10px 10px; user-select: text; -webkit-user-select: text; }
 .follow-card .dlg-x { top: 4px; right: 4px; }
 .follow-card .hc-copy, .follow-card .copy-btn { margin-top: 6px; }
 .hud-close-all { font-size: 10px; letter-spacing: 0.08em; margin-left: 8px; }
@@ -696,3 +702,20 @@ a.ext-link { font-size: 10.5px; text-transform: uppercase; white-space: nowrap; 
 .follow-card .copy-btn { font: inherit; font-size: 10px; letter-spacing: 0.12em; height: 22px; padding: 0 8px; color: var(--text); background: transparent; border: 1px solid rgba(61,255,200,0.4); cursor: pointer; }
 .follow-card .copy-btn:hover, .follow-card .copy-btn:focus-visible { border-color: var(--cyan); color: var(--cyan); outline: none; }
 .atc-box .atc-head .hc-tag { background: transparent; }
+
+/* Aircraft photo in the målruta (Planespotters.net, hotlinked thumbnail, fixed small size) */
+.follow-card .ac-photo { margin-top: 6px; width: 100%; max-width: 240px; box-sizing: border-box; }
+.follow-card .ac-photo-link { display: block; width: 100%; aspect-ratio: 3 / 2; max-height: 160px; overflow: hidden; border: 1px solid var(--panel-edge); background: #0b0f0d; }
+.follow-card .ac-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.follow-card .ac-photo-ph { display: flex; align-items: center; justify-content: center; width: 100%; height: 44px; box-sizing: border-box; border: 1px dashed var(--panel-edge); color: var(--text-dim); font-size: 10px; letter-spacing: 0.12em; }
+.follow-card .ac-photo-cred { margin-top: 3px; font-size: 9.5px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.follow-card .ac-photo-cred a { color: var(--text-dim); text-decoration: none; }
+.follow-card .ac-photo-cred a:hover, .follow-card .ac-photo-cred a:focus-visible { color: var(--cyan); text-decoration: underline; }
+#set-photos[aria-pressed="true"] { border-color: rgba(61,255,200,0.8); color: #9fe8cf; }
+
+/* MOTTAGARE: clear error instead of silently opening the website */
+.radio-win .rw-err { display: flex; flex-direction: column; gap: 3px; margin-top: 6px; padding: 6px 8px; border: 1px solid rgba(245,166,35,0.7); background: rgba(245,166,35,0.08); color: var(--amber); font-size: 11px; letter-spacing: 0.06em; }
+.radio-win .rw-err.hidden { display: none; }
+.radio-win .rw-err span { color: var(--text); letter-spacing: 0.02em; overflow-wrap: anywhere; }
+.radio-win .rw-err a { color: var(--cyan); text-decoration: none; align-self: flex-start; }
+.radio-win .rw-err a:hover, .radio-win .rw-err a:focus-visible { text-decoration: underline; }

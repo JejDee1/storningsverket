@@ -341,41 +341,39 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
     map.addSource("spoof", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
     map.addSource("sensors", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
 
+    /* H3 hexes, calm version (v0.4.0): no outline grid. Healthy cells are a faint tint only when
+       zoomed in, "insufficient" cells are not drawn, and only yellow/red cells get a thin edge.
+       The resolution follows the zoom (see hexRes): 5 over the region, 6 and 7 closer in. */
     map.addLayer({
       id: "hex-fill",
       type: "fill",
       source: "hexes",
+      filter: ["match", ["get", "band"], ["red", "yellow", "green"], true, false],
       paint: {
         "fill-color": [
           "match", ["get", "band"],
           "red", "#ff7a18",
           "yellow", "#f5a623",
-          "green", "#1a4a28",
-          "insufficient", "#1a2620",
-          "#1a2620",
+          "#2a6b3a",
         ],
         "fill-opacity": [
-          "match", ["get", "band"],
-          "red", 0.35,
-          "yellow", 0.28,
-          "green", 0.14,
-          0.08,
+          "interpolate", ["linear"], ["zoom"],
+          5, ["match", ["get", "band"], "red", 0.42, "yellow", 0.3, 0],
+          7, ["match", ["get", "band"], "red", 0.38, "yellow", 0.26, 0.03],
+          9, ["match", ["get", "band"], "red", 0.34, "yellow", 0.24, 0.06],
         ],
+        "fill-antialias": false,
       },
     });
     map.addLayer({
       id: "hex-line",
       type: "line",
       source: "hexes",
+      filter: ["match", ["get", "band"], ["red", "yellow"], true, false],
       paint: {
-        "line-color": [
-          "match", ["get", "band"],
-          "red", "#ff7a18",
-          "yellow", "#f5a623",
-          "green", "#2a6b3a",
-          "#1e3a28",
-        ],
-        "line-width": 0.8,
+        "line-color": ["match", ["get", "band"], "red", "#ff7a18", "#f5a623"],
+        "line-width": ["interpolate", ["linear"], ["zoom"], 4, 0.3, 8, 0.7],
+        "line-opacity": 0.55,
       },
     });
     map.addLayer({
@@ -631,12 +629,28 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
     }
   }
 
+  /* zoom-adaptive H3 resolution: stored res 5 over the region, finer cells when zoomed in */
+  function hexRes() {
+    const z = map.getZoom();
+    return z >= 8.5 ? 7 : z >= 7 ? 6 : 0;
+  }
+  let hexResLoaded = 0;
+  map.on("zoomend", async () => {
+    const r = hexRes();
+    if (r === hexResLoaded || state.playback.active) return;
+    hexResLoaded = r;
+    try {
+      const hex = await (await fetch("/api/hexes" + (r ? "?res=" + r : ""))).json();
+      if (map.getSource("hexes") && hexRes() === r) map.getSource("hexes").setData(hex);
+    } catch (_) { /* next refresh retries */ }
+  });
+
   async function refresh() {
     if (state.playback.active) return;
     try {
       const [st, hex, ac, vs, al, sp, sn] = await Promise.all([
         fetch("/api/status").then((r) => r.json()),
-        fetch("/api/hexes").then((r) => r.json()),
+        fetch("/api/hexes" + (hexRes() ? "?res=" + hexRes() : "")).then((r) => r.json()),
         fetch("/api/aircraft").then((r) => r.json()),
         fetch("/api/vessels").then((r) => r.json()),
         fetch("/api/alerts").then((r) => r.json()),
@@ -650,7 +664,7 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
       state.alerts = al.alerts || [];
       state.aircraft = (ac.features || []).map((f) => ({ ...f.properties, _lng: f.geometry.coordinates[0], _lat: f.geometry.coordinates[1] }));
       state.vessels = (vs.features || []).map((f) => ({ ...f.properties, _lng: f.geometry.coordinates[0], _lat: f.geometry.coordinates[1] }));
-      if (map.getSource("hexes")) map.getSource("hexes").setData(hex);
+      if (map.getSource("hexes")) { map.getSource("hexes").setData(hex); hexResLoaded = hex.res && hex.res > 5 ? hex.res : 0; }
       if (map.getSource("aircraft")) map.getSource("aircraft").setData(ac);
       if (map.getSource("vessels")) map.getSource("vessels").setData(vs);
       if (map.getSource("alerts")) {
@@ -1048,8 +1062,72 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
       <div class="hc-type">${escapeHtml(r.ship_type_label || "Okänd fartygstyp")}</div>
       <div class="kv">${row("MMSI", r.mmsi)}${row("FLAGGA", r.flag)}${row("ANROP", r.callsign)}${row("IMO", r.imo)}${row("FART", fmtNum(r.sog, 1) && fmtNum(r.sog, 1) + " kn")}${row("KURS", fmtNum(r.cog) && fmtNum(r.cog).padStart(3, "0") + "°")}${row("DESTINATION", r.destination)}${row("KÄLLA", fmtSource(r.source))}</div>`;
   }
+  /* ---- Anchored boxes (hover card, pinned målrutor, airport/ATC boxes) ----
+     Each box follows its map anchor in the SAME frame the map renders: positions are written
+     on MapLibre "move"/"render" (and on a requestAnimationFrame for content/size changes),
+     with translate3d on whole device pixels. Box sizes come from a ResizeObserver cache and the
+     pane size from the map's resize event, so a frame does no layout reads at all. */
+  const anchors = new Map(); // el -> {get: () => [lng, lat] | null, w, h, pos}
+  const paneSize = { w: 0, h: 0 };
+  function readPane() { const c = map.getContainer(); paneSize.w = c.clientWidth; paneSize.h = c.clientHeight; }
+  readPane();
+  map.on("resize", () => { readPane(); placeAnchors(); });
+  const anchorRO = typeof ResizeObserver === "function" ? new ResizeObserver((entries) => {
+    entries.forEach((en) => {
+      const a = anchors.get(en.target);
+      if (!a) return;
+      const b = en.borderBoxSize && en.borderBoxSize[0];
+      a.w = b ? b.inlineSize : en.target.offsetWidth;
+      a.h = b ? b.blockSize : en.target.offsetHeight;
+      placeAnchor(en.target, a);  // same frame as the size change (RO runs after layout, before paint)
+    });
+  }) : null;
+  function anchorPos(a, p) {
+    const W = paneSize.w, H = paneSize.h, w = a.w || 260, h = a.h || 160;
+    let x = p.x + 16, y = p.y + 16;
+    if (x + w > W - 6) x = p.x - w - 16;
+    if (y + h > H - 6) y = p.y - h - 16;
+    // keep the whole box on screen; clamping is continuous so it stays smooth at the edges
+    x = Math.min(Math.max(4, x), Math.max(4, W - w - 4));
+    y = Math.min(Math.max(4, y), Math.max(4, H - h - 4));
+    return [snapPx(x), snapPx(y)];
+  }
+  function placeAnchor(el, a) {
+    if (el.classList.contains("hidden")) return;
+    const ll = a.get();
+    if (!ll || ll[0] == null || ll[1] == null) return;
+    const xy = anchorPos(a, map.project(ll));
+    const t = "translate3d(" + xy[0] + "px," + xy[1] + "px,0)";
+    if (t !== a.pos) { el.style.transform = t; a.pos = t; el.dataset.ax = xy[0]; el.dataset.ay = xy[1]; }
+  }
+  function placeAnchors() { anchors.forEach((a, el) => placeAnchor(el, a)); }
+  let anchorRaf = 0;
+  function scheduleAnchors() {
+    if (anchorRaf) return;
+    anchorRaf = requestAnimationFrame(() => { anchorRaf = 0; placeAnchors(); });
+  }
+  function anchorBox(el, get) {
+    if (!el) return;
+    let a = anchors.get(el);
+    if (!a) {
+      a = { get, w: el.offsetWidth, h: el.offsetHeight, pos: "" };
+      anchors.set(el, a);
+      if (anchorRO) anchorRO.observe(el);
+    } else a.get = get;
+    el.style.willChange = "transform";
+    placeAnchor(el, a);
+  }
+  function unanchorBox(el) {
+    if (!el || !anchors.has(el)) return;
+    anchors.delete(el);
+    if (anchorRO) anchorRO.unobserve(el);
+  }
+  // same frame as the map: pan, zoom, rotate, pitch and fly animations all emit "move"
+  map.on("move", placeAnchors);
+  map.on("render", () => { if (map.isMoving()) placeAnchors(); });
+
   const hoverEl = document.getElementById("hover-card");
-  let hoverLastHtml = "", hoverLastPos = "";
+  let hoverLastHtml = "";
   function paintHover() {
     if (!hoverEl) return;
     if (state.hoverDirty && !(state.hover && state.hover.pinned)) {
@@ -1059,7 +1137,7 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
     const h = state.hover;
     const r = hoverRecord(h);
     if (!h || !r || state.view === "alt") {
-      if (hoverLastHtml) { hoverEl.classList.add("hidden"); hoverLastHtml = ""; hoverLastPos = ""; }
+      if (hoverLastHtml) { hoverEl.classList.add("hidden"); hoverLastHtml = ""; unanchorBox(hoverEl); }
       return;
     }
     const html = hoverHtml(h, r) + (h.pinned ? '<div class="hc-foot">Esc eller tryck på kartan stänger</div>' : "");
@@ -1069,15 +1147,8 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
       hoverEl.classList.toggle("pinned", !!h.pinned);
       hoverLastHtml = html;
     }
-    const p = map.project([r._lng, r._lat]);
-    const pane = map.getContainer();
-    const w = hoverEl.offsetWidth || 240, hh = hoverEl.offsetHeight || 160;
-    let x = Math.round(p.x + 16), y = Math.round(p.y + 16);
-    if (x + w > pane.clientWidth - 6) x = Math.round(p.x - w - 16);
-    if (y + hh > pane.clientHeight - 6) y = Math.round(p.y - hh - 16);
-    x = Math.max(4, x); y = Math.max(4, y);
-    const pos = `translate(${snapPx(x)}px, ${snapPx(y)}px)`;
-    if (pos !== hoverLastPos) { hoverEl.style.transform = pos; hoverLastPos = pos; }
+    // the anchor reads the live record, so data ticks move the box only as far as the target moved
+    anchorBox(hoverEl, () => { const q = hoverRecord(state.hover); return q ? [q._lng, q._lat] : null; });
   }
   map.on("mousemove", (e) => { state.hoverPoint = e.point; state.hoverDirty = true; });
   map.getCanvas().addEventListener("mouseleave", () => { state.hoverPoint = null; state.hoverDirty = true; });
@@ -1855,6 +1926,7 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
     "feed-notam": () => window.STV40 && window.STV40.toggleFeed("notam"),
     "layer-rinex": () => window.STV40 && window.STV40.toggleRinexLayer(),
     "layer-radio": () => window.STV40 && window.STV40.toggleRadioLayer(),
+    "radio-player": () => window.STV40 && window.STV40.setRadioPlayerPref(!window.STV40.radioPrefs().radio_player),
   };
   const PB_ONLY = new Set(["pb-play", "pb-back1", "pb-fwd1", "pb-back10", "pb-fwd10", "pb-first", "pb-last", "pb-speed"]);
   function runAction(id) {
@@ -1862,6 +1934,8 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
     if (!fn) return false;
     if (PB_ONLY.has(id) && !state.playback.active) return false;
     fn();
+    // keys, buttons and scripted calls all repaint the lit/aria-pressed state at once (not on the next tick)
+    try { paintControls(); paintTopbar(); } catch (_) { /* before first paint */ }
     return true;
   }
 
@@ -1896,6 +1970,7 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
     if (k === "g" && e.shiftKey) return "wizard";
     if (k === "s" && e.shiftKey) return "layer-rinex";
     if (k === "f" && e.shiftKey) return "layer-radio";
+    if (k === "m" && e.shiftKey) return "radio-player";
     if (k === "Tab" && e.shiftKey) return "alert-prev";
     if (state.playback.active) {
       if (PB_KEYMAP[k]) return PB_KEYMAP[k];
@@ -2017,6 +2092,8 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
       case "pb-play": return pb.active && pb.playing;
       case "trend": return state.trend;
       case "help": return state.help;
+      case "settings": return !!state.setDlg;
+      case "sensors": return !!state.snDlg;
       case "alert-detail": return !!state.selectedId;
       default:
         if (window.STV40 && window.STV40.pressed) {
@@ -2031,7 +2108,23 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
     if (id === "ingest") return state.playback.active;
     return false;
   }
+  /* Topbar window buttons are toggles too: lit (aria-expanded + .active) exactly while their window is open. */
+  function paintTopbar() {
+    const dr = document.getElementById("dr-win");
+    const want = {
+      "settings-btn": !!state.setDlg, "sensors-btn": !!state.snDlg, "reglage-btn": !!state.controls,
+      "help-btn": !!state.help, "dr-btn": !!dr && !dr.classList.contains("hidden"),
+    };
+    Object.keys(want).forEach((id) => {
+      const b = document.getElementById(id);
+      if (!b) return;
+      const v = want[id] ? "true" : "false";
+      if (b.getAttribute("aria-expanded") !== v) b.setAttribute("aria-expanded", v);
+      if (b.classList.contains("active") !== want[id]) b.classList.toggle("active", want[id]);
+    });
+  }
   function paintControls() {
+    paintTopbar();
     if (!ctlEl || !state.controls) return;
     ctlEl.querySelectorAll("button[data-act]").forEach((btn) => {
       const id = btn.dataset.act;
@@ -2040,6 +2133,7 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
         const want = on ? "true" : "false";
         if (btn.getAttribute("aria-pressed") !== want) btn.setAttribute("aria-pressed", want);
         if (btn.classList.contains("on") !== !!on) btn.classList.toggle("on", !!on);
+        if (btn.classList.contains("active") !== !!on) btn.classList.toggle("active", !!on);
       }
       const dis = controlDisabled(id);
       if (btn.disabled !== dis) btn.disabled = dis;
@@ -2279,6 +2373,6 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
   });
 
   document.querySelectorAll("#status-bar > span[id]").forEach((el) => { if (el.id !== "st-hint" && el.textContent) setText(el, el.textContent); });
-  window.STV = { statusFull, fitStatus, VIEWS, VIEW_LABEL, map, state, home, setView, cycleView, setRange, ACTIONS, runAction, setControlsOpen, hoverHtml, setRingMode, regionView, openHomeDialog, openCtxMenu, openSettings, closeSettings, openSensors, closeSensors, sensorHere, setPlayback, stepPlayback, togglePlay, cycleSpeed, loadFrame, playbackTick, paintClock, paintPlayback, tsMs, ownerPass, cycleOwnerFilter, setSensors, sensorLabels, fmtSource, openCtxAtCenter };
+  window.STV = { pickFeature, anchorBox, unanchorBox, placeAnchors, statusFull, fitStatus, VIEWS, VIEW_LABEL, map, state, home, setView, cycleView, setRange, ACTIONS, runAction, setControlsOpen, hoverHtml, setRingMode, regionView, openHomeDialog, openCtxMenu, openSettings, closeSettings, openSensors, closeSensors, sensorHere, setPlayback, stepPlayback, togglePlay, cycleSpeed, loadFrame, playbackTick, paintClock, paintPlayback, tsMs, ownerPass, cycleOwnerFilter, setSensors, sensorLabels, fmtSource, openCtxAtCenter };
   window.dispatchEvent(new Event("stv:ready"));
 })();

@@ -38,6 +38,58 @@
     else if (which === "quality") show($("qual-dlg"), false);
   });
 
+  /* ---- Window manager: one shared z-order for every window ----
+     Each top-level window (REGLAGE, MOTTAGARE, DYGNSRAPPORT, LÄGESSTATISTIK, HJÄLP, all dialogs)
+     comes to the front when it opens and when it is clicked or focused. The radio window opened by
+     LYSSNA is therefore always on top. Context menu and toasts stay above all windows. */
+  const WM_BASE = 1700, WM_MAX = 7900;
+  let wmTop = WM_BASE;
+  function wmWindows() {
+    return [...document.querySelectorAll("body > [role=dialog]")].filter((el) => !el.classList.contains("follow-card"));
+  }
+  function bringToFront(el) {
+    if (!el) return;
+    if (Number(el.style.zIndex) === wmTop && wmTop > WM_BASE) return;
+    if (wmTop >= WM_MAX) {  // renumber, keeping the current order
+      const order = wmWindows().filter((w) => w.style.zIndex).sort((a, b) => Number(a.style.zIndex) - Number(b.style.zIndex));
+      wmTop = WM_BASE;
+      order.forEach((w) => { w.style.zIndex = String(++wmTop); });
+    }
+    el.style.zIndex = String(++wmTop);
+  }
+  (function initWindowManager() {
+    const seen = new WeakSet();
+    const watch = (el) => {
+      if (seen.has(el)) return;
+      seen.add(el);
+      new MutationObserver(() => { if (!el.classList.contains("hidden")) bringToFront(el); })
+        .observe(el, { attributes: true, attributeFilter: ["class"] });
+      el.addEventListener("pointerdown", () => bringToFront(el), true);
+      el.addEventListener("focusin", () => bringToFront(el));
+    };
+    wmWindows().forEach(watch);
+    /* Målrutor (aircraft/vessel/airport/ATC boxes) take part in the same order: their layer is
+       lifted out of the isolated map pane into a fixed layer over the map, so an opened or
+       clicked målruta can come above REGLAGE and the other windows (and they above it). */
+    const stack = $("follow-stack"), pane = $("c2-pane");
+    if (stack && pane) {
+      document.body.appendChild(stack);
+      stack.style.position = "fixed";
+      const fit = () => {
+        const r = pane.getBoundingClientRect();
+        const vis = r.width > 0 && r.height > 0 && getComputedStyle(pane).display !== "none";
+        stack.style.display = vis ? "" : "none";
+        stack.style.left = r.left + "px"; stack.style.top = r.top + "px";
+        stack.style.width = r.width + "px"; stack.style.height = r.height + "px";
+        stack.style.right = "auto"; stack.style.bottom = "auto";
+      };
+      fit();
+      if (typeof ResizeObserver === "function") new ResizeObserver(fit).observe(pane);
+      window.addEventListener("resize", fit);
+      stack.addEventListener("pointerdown", () => bringToFront(stack), true);
+    }
+  })();
+
   /* ---- Follow-target info cards ---- */
   const cards = []; // {kind, key, el}
   function cardId(kind, key) { return kind + ":" + key; }
@@ -61,21 +113,12 @@
     return (h || "") + (ses && ses.startsWith("Ses av") ? '<div class="hc-src">' + escapeHtml(ses) + "</div>" : "") +
       '<div class="hc-actions"><button type="button" class="copy-btn">KOPIERA</button></div>';
   }
+  /* Pinned målrutor follow their target through STV.anchorBox (app.js): positioned in the map's
+     own render frame with translate3d on whole pixels, sizes cached, no per-frame reflow. */
   function placeCard(card) {
     const stv = window.STV;
-    if (!stv || !stv.map) return;
-    const r = recordOf(card.kind, card.key);
-    if (!r || r._lat == null) return;
-    const p = stv.map.project([r._lng, r._lat]);
-    const el = card.el, w = el.offsetWidth || 260, h = el.offsetHeight || 160;
-    const pane = stv.map.getContainer();
-    let x = p.x + 16, y = p.y + 16;
-    if (x + w > pane.clientWidth - 6) x = p.x - w - 16;
-    if (y + h > pane.clientHeight - 6) y = p.y - h - 16;
-    // keep the whole card on screen even when the target is outside the visible map
-    x = Math.min(Math.max(4, x), Math.max(4, pane.clientWidth - w - 4));
-    y = Math.min(Math.max(4, y), Math.max(4, pane.clientHeight - h - 4));
-    el.style.transform = "translate(" + snap(x) + "px," + snap(y) + "px)";
+    if (!stv || !stv.anchorBox) return;
+    stv.anchorBox(card.el, () => { const r = recordOf(card.kind, card.key); return r && r._lat != null ? [r._lng, r._lat] : null; });
   }
   function openCard(kind, key) {
     const stv = window.STV;
@@ -96,14 +139,45 @@
       cards.push(card);
     }
     card.el.querySelector(".follow-body").innerHTML = cardHtml(kind, r0);
+    if (kind === "ac" && !card.photoDone) { card.photoDone = true; paintPhoto(card, r0); }
+    bringToFront(stack0());
     const copy = card.el.querySelector(".copy-btn");
-    if (copy) copy.onclick = () => copyText(card.el.innerText.replace("✕", "").trim());
+    if (copy) copy.onclick = () => copyText(card.el.querySelector(".follow-body").innerText.trim());
     placeCard(card);
     paintCloseAll();
+  }
+  /* Aircraft photo (Planespotters.net): looked up once per opened card, never for every aircraft.
+     The thumbnail is loaded straight from Planespotters (unchanged URL), credited to the
+     photographer, and the image links to the photo page as their API terms require. */
+  async function paintPhoto(card, r) {
+    let el = card.el.querySelector(".ac-photo");
+    if (!radioPrefs.aircraft_photos) { if (el) el.remove(); return; }
+    if (!el) {
+      el = document.createElement("div");
+      el.className = "ac-photo";
+      card.el.querySelector(".follow-body").after(el);
+    }
+    el.innerHTML = "<div class='ac-photo-ph'>HÄMTAR FOTO…</div>";
+    r = r || recordOf(card.kind, card.key) || {};
+    const q = "hex=" + encodeURIComponent(String(r.icao || card.key || "")) + "&reg=" + encodeURIComponent(String(r.reg || ""));
+    let ph = null;
+    try {
+      const d = await (await fetch("/api/photo?" + q)).json();
+      ph = d && d.ok ? d.photo : null;
+    } catch (_) { ph = null; }
+    if (!card.el.isConnected) return;
+    if (!ph) { el.innerHTML = "<div class='ac-photo-ph'>INGET FOTO</div>"; return; }
+    const src = ph.thumbnail_large || ph.thumbnail;
+    el.innerHTML = "<a class='ac-photo-link' href='" + escapeHtml(ph.link) + "' target='_blank' title='Öppna fotot på Planespotters.net'>"
+      + "<img alt='Foto av luftfartyget' referrerpolicy='strict-origin-when-cross-origin' src='" + escapeHtml(src) + "'></a>"
+      + "<div class='ac-photo-cred'><a href='" + escapeHtml(ph.link) + "' target='_blank'>© " + escapeHtml(ph.photographer) + " / Planespotters.net</a></div>";
+    const img = el.querySelector("img");
+    img.addEventListener("error", () => { el.innerHTML = "<div class='ac-photo-ph'>INGET FOTO</div>"; });
   }
   function closeCard(id) {
     const i = cards.findIndex((c) => c.id === id);
     if (i < 0) return;
+    if (window.STV && window.STV.unanchorBox) window.STV.unanchorBox(cards[i].el);
     cards[i].el.remove();
     cards.splice(i, 1);
     paintCloseAll();
@@ -127,10 +201,11 @@
       if (body && body.innerHTML !== html) {
         body.innerHTML = html;
         const copy = c.el.querySelector(".copy-btn");
-        if (copy) copy.onclick = () => copyText(c.el.innerText.replace("✕", "").trim());
+        if (copy) copy.onclick = () => copyText(c.el.querySelector(".follow-body").innerText.trim());
       }
-      placeCard(c);
     });
+    // content refresh never moves a box by itself; the anchor tracker places it (target may have moved)
+    if (cards.length && window.STV && window.STV.placeAnchors) window.STV.placeAnchors();
   }
   async function copyText(text) {
     try { await navigator.clipboard.writeText(text); } catch (_) {
@@ -175,14 +250,16 @@
       if (m) setAtcVisible(atcOn);
     })) return null;
     map.addSource("atc", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+    // ATC is a separate overlay drawn UNDER the always-on airport symbols; it never hides them.
+    const below = map.getLayer("radio-pt") ? "radio-pt" : undefined;
     map.addLayer({
-      id: "atc-fill", type: "fill", source: "atc",
+      id: "atc-fill", type: "fill", source: "atc", layout: { visibility: atcOn ? "visible" : "none" },
       paint: { "fill-color": ["match", ["get", "typ"], "CTR", "#3dffc8", "TMAS", "#5ad0ff", "#f5a623"], "fill-opacity": 0.12 },
-    });
+    }, below);
     map.addLayer({
-      id: "atc-line", type: "line", source: "atc",
+      id: "atc-line", type: "line", source: "atc", layout: { visibility: atcOn ? "visible" : "none" },
       paint: { "line-color": ["match", ["get", "typ"], "CTR", "#3dffc8", "TMAS", "#5ad0ff", "#f5a623"], "line-width": 1.2, "line-opacity": 0.8 },
-    });
+    }, below);
     map.addLayer({
       id: "atc-label", type: "symbol", source: "atc", minzoom: 3.5,
       layout: {
@@ -194,8 +271,12 @@
         "text-color": ["match", ["get", "typ"], "CTR", "#3dffc8", "TMAS", "#8fdcff", "#f5c36a"],
         "text-halo-color": "#0b0f0d", "text-halo-width": 1.2,
       },
-    });
+    }, below);
     map.on("click", "atc-fill", (e) => {
+      // a click on an airport symbol opens the airport, not the sector underneath
+      if (map.getLayer("radio-pt") && map.queryRenderedFeatures(e.point, { layers: ["radio-pt"] }).length) return;
+      // an aircraft/vessel/alarm symbol under the pointer opens its own target box, not the sector too
+      if (window.STV && window.STV.pickFeature && window.STV.pickFeature(e.point, 14)) return;
       const f = e.features && e.features[0];
       if (f) openAtcBox(f, e.lngLat);
     });
@@ -220,10 +301,10 @@
       if (map.getLayer("atc-label")) map.setLayoutProperty("atc-label", "visibility", atcOn ? "visible" : "none");
     }
     if (atcOn && !atcData) loadAtc().catch(() => {});
+    repaintControls();
   }
   function toggleAtc() {
     setAtcVisible(!atcOn);
-    if (atcOn && !atcData) loadAtc().catch(() => {});
   }
   function openAtcBox(f, lngLat) {
     const p = f.properties || {};
@@ -236,14 +317,18 @@
     if (p.icao) html += "<span>ICAO</span><span>" + escapeHtml(p.icao) + "</span>";
     html += "<span>Höjd</span><span>" + escapeHtml((p.lower || "—") + " – " + (p.upper || "—")) + "</span>";
     if (p.wef) html += "<span>WEF</span><span>" + escapeHtml(p.wef) + "</span>";
+    const atcStreams = [];
     (radio || []).forEach((r) => {
-      html += "<span>" + escapeHtml(r.call || r.role) + "</span><span>" + escapeHtml((r.freqs || []).join(" / ") || "—");
-      if (r.listen) html += ' <button type="button" class="atc-listen" data-url="https://flygradiolive.se/" title="Öppnar flygradiolive.se i webbläsaren">LYSSNA ↗</button>';
-      html += "</span>";
+      html += "<span>" + escapeHtml(r.call || r.role) + "</span><span>" + escapeHtml((r.freqs || []).join(" / ") || "—") + "</span>";
+      (r.streams || []).forEach((x) => {
+        atcStreams.push({ icao: r.icao || p.icao || "", name: x.name, freq: x.freq, key: x.key });
+        html += "<span class='muted'>Flygradio Live</span><span>" + escapeHtml(x.freq) + " <span class='muted'>" + escapeHtml(x.name) + "</span>"
+          + " <button type='button' class='atc-listen' data-i='" + (atcStreams.length - 1) + "' title='" + (radioPrefs.radio_player ? "Spela i STV:s mottagare" : "Öppnar flygradiolive.se i webbläsaren") + "'>LYSSNA</button></span>";
+      });
     });
     html += "</div>";
     html += "<div class='atc-actions'><button type='button' class='atc-copy' title='Kopiera sektor och frekvenser'>KOPIERA</button></div>";
-    html += "<p class='note'>" + (radioPrefs.radio_player ? "LYSSNA spelar strömmen från Flygradio Live i STV:s mottagarfönster." : "LYSSNA öppnar Flygradio Live (flygradiolive.se) i webbläsaren; STV spelar inte upp ljud själv.")
+    html += "<p class='note'>" + (atcStreams.length ? (radioPrefs.radio_player ? "LYSSNA spelar kanalen från Flygradio Live i STV:s mottagarfönster." : "LYSSNA öppnar Flygradio Live (flygradiolive.se) i webbläsaren.") : "Flygradio Live sänder inte den här sektorns kanaler.")
       + " Luftrumsdata: LFV (CC BY 4.0). Inte för navigering; kartläggning ungefärlig.</p>";
     body.innerHTML = html;
     const copyText = [(TYP[p.typ] || p.typ || "ATC") + " " + (p.name || ""), p.icao ? "ICAO " + p.icao : "", "Höjd " + (p.lower || "—") + " – " + (p.upper || "—")]
@@ -253,28 +338,30 @@
       try { await navigator.clipboard.writeText(copyText); cb.textContent = "KOPIERAT"; } catch (_) { cb.textContent = "MARKERA OCH KOPIERA"; }
       setTimeout(() => { cb.textContent = "KOPIERA"; }, 1500);
     });
-    body.querySelectorAll(".atc-listen").forEach((b, i) => b.addEventListener("click", () => {
-      const r = (radio || []).filter((q) => q.listen)[i] || {};
-      listen({ icao: p.icao || "", name: r.call || p.name, freq: (r.freqs || [])[0] || "" });
-    }));
+    body.querySelectorAll(".atc-listen").forEach((b) => b.addEventListener("click", () => listen(atcStreams[Number(b.dataset.i)] || {})));
     show(box, true);
-    if (lngLat && window.STV && window.STV.map) {
-      const pt = window.STV.map.project([lngLat.lng, lngLat.lat]);
-      const host = $("follow-stack") || $("c2-pane");
-      const W = host ? host.clientWidth : window.innerWidth, H = host ? host.clientHeight : window.innerHeight;
-      const x = Math.round(Math.max(8, Math.min(pt.x + 12, W - 340))), y = Math.round(Math.max(8, Math.min(pt.y + 12, H - 260)));
-      box.style.transform = "translate(" + snap(x) + "px," + snap(y) + "px)";
-      box.style.position = "absolute";
-      const stack = $("follow-stack") || $("c2-pane");
-      if (stack && box.parentElement !== stack) stack.appendChild(box);
-    }
+    anchorFixed(box, lngLat);
+  }
+  /* ATC sector and airport boxes stay with the clicked point while the map moves. */
+  function stack0() { return $("follow-stack"); }
+  function anchorFixed(box, lngLat) {
+    bringToFront(stack0());
+    if (!lngLat || !window.STV || !window.STV.anchorBox) return;
+    box.style.position = "absolute";
+    const stack = $("follow-stack") || $("c2-pane");
+    if (stack && box.parentElement !== stack) stack.appendChild(box);
+    const ll = [lngLat.lng, lngLat.lat];
+    window.STV.anchorBox(box, () => ll);
   }
   if ($("atc-box-close")) $("atc-box-close").addEventListener("click", () => show($("atc-box"), false));
 
-  /* ---- FLYGPLATSER (RADIO) (Shift+F): aerodromes heard on Flygradio Live ----
+  /* ---- FLYGPLATSER (Shift+F): base-map airports, always on; Flygradio Live stations + largest others ----
      ICAO-style chart symbols drawn as SVG: civil = ring with a runway bar, military = ring
      with runway bar and an inner ring, joint civil/military = civil symbol in a square frame. */
-  let radioOn = false, radioData = null, radioWaiting = false;
+  /* FLYGPLATSER is part of the base map: ON by default and independent of the ATC layer.
+     Shift+F hides it for this session only, so an old saved "off" can never hide it after an upgrade. */
+  let radioOn = true, radioData = null, radioWaiting = false;
+  try { window.localStorage.removeItem("stv.radio"); } catch (_) { /* ignore */ }
   const RADIO_COL = "#3dffc8";
   function radioSvg(kind) {
     const c = RADIO_COL, bg = "#0b0f0d";
@@ -308,14 +395,27 @@
       id: "radio-pt", type: "symbol", source: "radio",
       layout: {
         visibility: radioOn ? "visible" : "none",
-        "icon-image": ["concat", "rad-", ["get", "kind"]], "icon-size": 1, "icon-allow-overlap": true, "icon-ignore-placement": true,
-        "text-field": ["format", ["get", "icao"], { "text-font": ["literal", ["Noto Sans Bold"]] }, "\n", {}, ["get", "short"], { "font-scale": 0.85 }],
-        "text-font": ["Noto Sans Regular"], "text-size": 10, "text-offset": [0, 1.25], "text-anchor": "top",
-        "text-optional": true, "text-padding": 2,
+        // symbols always drawn (every zoom); labels give way to each other, streamed/large first
+        "icon-image": ["concat", "rad-", ["get", "kind"]],
+        "icon-size": ["interpolate", ["linear"], ["zoom"], 3, 0.7, 6, 0.85, 9, 1],
+        "icon-allow-overlap": true, "icon-ignore-placement": true,
+        "symbol-sort-key": ["get", "rank"],
+        "text-field": ["step", ["zoom"], ["get", "icao"], 6.5,
+          ["format", ["get", "icao"], { "text-font": ["literal", ["Noto Sans Bold"]] }, "\n", {}, ["get", "short"], { "font-scale": 0.85 }]],
+        "text-font": ["Noto Sans Regular"], "text-size": ["interpolate", ["linear"], ["zoom"], 3, 9, 7, 10.5],
+        "text-offset": [0, 1.1], "text-anchor": "top",
+        "text-optional": true, "text-padding": 3, "text-allow-overlap": false,
       },
-      paint: { "text-color": "#bff5e4", "text-halo-color": "#0b0f0d", "text-halo-width": 1.3 },
+      paint: {
+        "text-color": ["case", ["get", "stream"], "#bff5e4", "#9fc9b8"],
+        "text-halo-color": "#0b0f0d", "text-halo-width": 1.3,
+        "icon-opacity": ["case", ["get", "stream"], 1, 0.85],
+      },
     });
-    map.on("click", "radio-pt", (e) => { const f = e.features && e.features[0]; if (f) openRadioBox(f.properties, e.lngLat); });
+    map.on("click", "radio-pt", (e) => {
+      if (window.STV && window.STV.pickFeature && window.STV.pickFeature(e.point, 6)) return;  // a target right on top wins
+      const f = e.features && e.features[0]; if (f) openRadioBox(f.properties, e.lngLat);
+    });
     map.on("mouseenter", "radio-pt", () => { map.getCanvas().style.cursor = "pointer"; });
     map.on("mouseleave", "radio-pt", () => { map.getCanvas().style.cursor = ""; });
     return map;
@@ -330,16 +430,18 @@
       if (!radioData) radioData = await (await fetch("/api/radio/airports")).json();
       (radioData.features || []).forEach((f) => { f.properties.short = shortName(f.properties.name); });
       if (map.getSource("radio")) map.getSource("radio").setData(radioData);
-      toast40("FLYGPLATSER (RADIO): " + (radioData.features || []).length + " med radio på Flygradio Live");
     } catch (_) { /* ignore */ }
   }
   function toggleRadioLayer() {
     radioOn = !radioOn;
     const map = window.STV && window.STV.map;
     if (map && map.getLayer("radio-pt")) map.setLayoutProperty("radio-pt", "visibility", radioOn ? "visible" : "none");
-    try { window.localStorage.setItem("stv.radio", radioOn ? "1" : "0"); } catch (_) { /* ignore */ }
-    if (radioOn) paintRadioLayer();
-    else show($("rad-box"), false);
+    if (radioOn) {
+      paintRadioLayer().then(() => {
+        const n = (radioData && radioData.features) || [];
+        toast40("FLYGPLATSER: " + n.length + " flygplatser, " + n.filter((f) => f.properties.stream).length + " med ström på Flygradio Live");
+      });
+    } else show($("rad-box"), false);
     repaintControls();
   }
   function openRadioBox(p, lngLat) {
@@ -348,18 +450,25 @@
     const freqs = typeof p.freqs === "string" ? JSON.parse(p.freqs || "[]") : (p.freqs || []);
     const KIND = { civil: "CIVIL", "militär": "MILITÄR", gemensam: "CIVIL/MIL" };
     let html = "<div class='hc-head atc-head'><span class='hc-tag'>" + escapeHtml(p.icao || "") + "</span><span class='hc-title'>" + escapeHtml(p.name || "") + "</span></div>";
+    const stream = !(p.stream === false || p.stream === "false");
     html += "<div class='kv'><span>Typ</span><span>" + escapeHtml(KIND[p.kind] || p.kind || "") + " flygplats</span>";
+    if (p.country) html += "<span>Land</span><span>" + escapeHtml(p.country) + "</span>";
     freqs.forEach((f, i) => {
       html += "<span>" + escapeHtml(f.role_sv || f.role) + "</span><span>" + escapeHtml(f.freq) + " MHz <span class='muted'>" + escapeHtml(f.name || "") + "</span>"
-        + (radioPrefs.radio_player ? " <button type='button' class='rad-play' data-i='" + i + "' title='Spela i STV'>▶</button>" : "") + "</span>";
+        + (stream && radioPrefs.radio_player ? " <button type='button' class='rad-play' data-i='" + i + "' title='Spela i STV'>▶</button>" : "") + "</span>";
     });
+    if (!freqs.length) html += "<span>Frekvens</span><span class='muted'>saknas i öppna data</span>";
     html += "</div>";
     html += "<div class='atc-actions'><button type='button' class='atc-copy rad-copy'>KOPIERA</button>"
-      + "<button type='button' class='atc-listen rad-listen' title='Öppnar flygradiolive.se i webbläsaren'>LYSSNA ↗</button></div>";
-    html += "<p class='note'>" + (radioPrefs.radio_player
-      ? "LYSSNA spelar stationens öppna ström direkt från Flygradio Live i STV:s mottagarfönster (inbyggd flygradio är PÅ i INSTÄLLNINGAR). Inget spelas in eller sparas."
-      : "LYSSNA öppnar Flygradio Live (flygradiolive.se) i webbläsaren; STV spelar inte upp, bäddar in eller vidarebefordrar ljudet.")
-      + " Frekvenser från Flygradio Live, position från OurAirports. Inte för navigering.</p>";
+      + (stream
+        ? "<button type='button' class='atc-listen rad-listen' title='Öppnar flygradiolive.se i webbläsaren'>LYSSNA ↗</button>"
+        : "<button type='button' class='atc-listen rad-listen-off' disabled aria-disabled='true' title='Ingen ström'>LYSSNA</button>") + "</div>";
+    html += "<p class='note'>" + (!stream
+      ? "Ingen ström på Flygradio Live för den här flygplatsen. Frekvenser från OurAirports (public domain), kan vara inaktuella; position från OurAirports."
+      : (radioPrefs.radio_player
+        ? "LYSSNA spelar stationens öppna ström direkt från Flygradio Live i STV:s mottagarfönster (inbyggd flygradio är PÅ i INSTÄLLNINGAR). Inget spelas in eller sparas."
+        : "LYSSNA öppnar Flygradio Live (flygradiolive.se) i webbläsaren; STV spelar inte upp, bäddar in eller vidarebefordrar ljudet.")
+        + " Frekvenser från Flygradio Live, position från OurAirports.") + " Inte för navigering.</p>";
     body.innerHTML = html;
     const text = [p.icao + " " + (p.name || "")].concat(freqs.map((f) => (f.role || "") + " " + f.freq + " MHz (" + (f.name || "") + ")")).join("\n");
     const cb = body.querySelector(".rad-copy");
@@ -367,18 +476,20 @@
       try { await navigator.clipboard.writeText(text); cb.textContent = "KOPIERAT"; } catch (_) { cb.textContent = "MARKERA OCH KOPIERA"; }
       setTimeout(() => { cb.textContent = "KOPIERA"; }, 1500);
     });
-    body.querySelector(".rad-listen").addEventListener("click", () => {
+    if (body.querySelector(".rad-listen")) body.querySelector(".rad-listen").addEventListener("click", () => {
       const f = freqs[0] || {};
-      listen({ icao: p.icao, name: f.name || p.name, freq: f.freq });
+      listen({ icao: p.icao, name: f.name || p.name, freq: f.freq, key: f.key || "" });
     });
     body.querySelectorAll(".rad-play").forEach((b) => b.addEventListener("click", () => {
       const f = freqs[Number(b.dataset.i)] || {};
-      listen({ icao: p.icao, name: f.name || p.name, freq: f.freq });
+      listen({ icao: p.icao, name: f.name || p.name, freq: f.freq, key: f.key || "" });
     }));
     // Future in-app player: fill #rad-player here (kept empty and hidden for now).
     show(box, true);
-    {
-      const pt = lngLat && window.STV && window.STV.map ? window.STV.map.project([lngLat.lng, lngLat.lat]) : { x: 46, y: 46 };
+    if (lngLat && window.STV && window.STV.anchorBox) anchorFixed(box, lngLat);
+    else {
+      if (window.STV && window.STV.unanchorBox) window.STV.unanchorBox(box);
+      const pt = { x: 46, y: 46 };
       const host = $("follow-stack") || $("c2-pane");
       if (host && box.parentElement !== host) host.appendChild(box);
       const W = host ? host.clientWidth : window.innerWidth, H = host ? host.clientHeight : window.innerHeight;
@@ -394,18 +505,37 @@
      address is resolved per click (/api/radio/resolve reads their page); nothing is proxied,
      recorded or cached. One stream at a time; closing the window stops it and drops the
      connection. */
-  const radioPrefs = { radio_player: false };
+  const radioPrefs = { radio_player: true, aircraft_photos: true };
   async function loadPrefs() {
     try { Object.assign(radioPrefs, await (await fetch("/api/prefs")).json()); } catch (_) { /* ignore */ }
     paintPrefButton();
     return radioPrefs;
   }
   function paintPrefButton() {
+    repaintControls();  // REGLAGE "INBYGGD FLYGRADIO" shares this one state
     const b = $("set-radio-player");
     if (!b) return;
     b.setAttribute("aria-pressed", radioPrefs.radio_player ? "true" : "false");
+    b.classList.toggle("on", !!radioPrefs.radio_player);
     b.textContent = "INBYGGD FLYGRADIO: " + (radioPrefs.radio_player ? "PÅ" : "AV");
+    const ph = $("set-photos");
+    if (ph) {
+      ph.setAttribute("aria-pressed", radioPrefs.aircraft_photos ? "true" : "false");
+      ph.classList.toggle("on", !!radioPrefs.aircraft_photos);
+      ph.textContent = "FLYGPLANSFOTON: " + (radioPrefs.aircraft_photos ? "PÅ" : "AV");
+    }
   }
+  async function setPhotosPref(on) {
+    radioPrefs.aircraft_photos = !!on;
+    paintPrefButton();
+    try {
+      const r = await fetch("/api/prefs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ aircraft_photos: !!on }) });
+      Object.assign(radioPrefs, await r.json());
+    } catch (_) { /* ignore */ }
+    paintPrefButton();
+    cards.forEach((c) => { if (c.kind === "ac") paintPhoto(c); });
+  }
+  if ($("set-photos")) $("set-photos").addEventListener("click", () => setPhotosPref(!radioPrefs.aircraft_photos));
   async function setRadioPlayerPref(on) {
     radioPrefs.radio_player = !!on;
     paintPrefButton();
@@ -415,6 +545,7 @@
     } catch (_) { /* ignore */ }
     paintPrefButton();
     if (!radioPrefs.radio_player) stopRadio(true);
+    toast40("INBYGGD FLYGRADIO: " + (radioPrefs.radio_player ? "PÅ — LYSSNA spelar i STV" : "AV — LYSSNA öppnar flygradiolive.se"));
   }
   if ($("set-radio-player")) $("set-radio-player").addEventListener("click", () => setRadioPlayerPref(!radioPrefs.radio_player));
   let rp = null; // { audio, ctx, analyser, gain, raf, buf }
@@ -467,60 +598,140 @@
   }
   function tickRadio() {
     if (!rp) return;
-    rp.analyser.getFloatTimeDomainData(rp.buf);
-    let sum = 0;
-    for (let i = 0; i < rp.buf.length; i++) sum += rp.buf[i] * rp.buf[i];
-    const db = 20 * Math.log10(Math.sqrt(sum / rp.buf.length) + 1e-9);
-    rp.db = rp.db == null ? db : Math.max(db, rp.db - 1.5); // fast attack, slow release
-    drawVu(Math.max(-90, rp.db));
+    if (rp.analyser) {
+      rp.analyser.getFloatTimeDomainData(rp.buf);
+      let sum = 0;
+      for (let i = 0; i < rp.buf.length; i++) sum += rp.buf[i] * rp.buf[i];
+      const db = 20 * Math.log10(Math.sqrt(sum / rp.buf.length) + 1e-9);
+      rp.db = rp.db == null ? db : Math.max(db, rp.db - 1.5); // fast attack, slow release
+      drawVu(Math.max(-90, rp.db));
+    }
     const a = rp.audio;
     let ahead = 0;
     try { if (a.buffered.length) ahead = a.buffered.end(a.buffered.length - 1) - a.currentTime; } catch (_) { /* ignore */ }
     const health = a.readyState >= 3 && !a.paused ? Math.min(1, 0.4 + ahead / 5) : a.readyState >= 2 ? 0.3 : 0.05;
     leds("radio-signal", health);
-    if (a.readyState >= 3 && !a.paused && !rp.err) {
+    if (!rp.analyser && a.readyState >= 3 && !a.paused && !rp.err) setState("SPELAR", "rx");
+    else if (a.readyState >= 3 && !a.paused && !rp.err) {
       // MOTTAGNING while someone talks (level above the noise floor), TYST otherwise
       if (rp.db > -42) { rp.lastRx = performance.now(); }
       setState(performance.now() - (rp.lastRx || 0) < 600 ? "MOTTAGNING" : "TYST", performance.now() - (rp.lastRx || 0) < 600 ? "rx" : "");
     }
     rp.raf = requestAnimationFrame(tickRadio);
   }
+  function radioErr(why, url) {
+    const box = $("radio-err");
+    if (!box) return;
+    box.classList.toggle("hidden", !why);
+    if (why) {
+      $("radio-err-why").textContent = why;
+      $("radio-err-link").href = url || "https://flygradiolive.se/";
+    }
+  }
+  /* Plays the station's public stream straight from Flygradio Live (never proxied, stored or recorded).
+     Root cause of "no stream plays" (2026-12-04): their Icecast server sends
+     Access-Control-Allow-Origin twice ("*, *"). Chromium/WebView2 then blocks every CORS request
+     from another origin, so <audio crossOrigin> (needed for the Web Audio level meter) and fetch()
+     always fail; their own page works because it is same-origin. STV therefore checks CORS once per
+     click and, when it is broken, plays the stream as a plain <audio> element (no CORS): sound works,
+     but Chromium buffers the 8 kbit/s MP3 for roughly 30-40 s before the first sound and the NIVÅ
+     meter is unavailable. The LYSSNA click is the user gesture, so autoplay is allowed. */
+  async function corsOk(url) {
+    const ac = new AbortController();
+    const t = setTimeout(() => ac.abort(), 6000);
+    try { const r = await fetch(url + (url.includes("?") ? "&" : "?") + "cors=" + Date.now(), { signal: ac.signal, cache: "no-store" }); ac.abort(); return r.ok; } catch (_) { return false; } finally { clearTimeout(t); }
+  }
   async function playRadio(st) {
     stopRadio(false);
     radioWin(true);
+    bringToFront($("radio-win"));  // LYSSNA: the receiver is always the top window
+    radioErr("");
     try { $("radio-win").focus({ preventScroll: true }); } catch (_) { /* ignore */ }
     $("radio-name").textContent = st.name || "–";
     $("radio-freq").textContent = st.freq || "–––.–––";
     $("radio-icao").textContent = st.icao || "–";
     lastStation = st;
     setState("SÖKER STRÖM…", "");
+    // create the audio context inside the click (user gesture) before any await
+    let ctx = null;
+    try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (_) { ctx = null; }
     let res;
     try {
       const q = new URLSearchParams({ icao: st.icao || "", freq: st.freq || "", key: st.key || "" });
       res = await (await fetch("/api/radio/resolve?" + q)).json();
     } catch (_) { res = { ok: false, error: "Kunde inte nå STV." }; }
-    if (!res || !res.ok) { setState((res && res.error) || "Ingen ström.", "err"); return; }
+    if (!res || !res.ok) {
+      try { if (ctx) ctx.close(); } catch (_) { /* ignore */ }
+      setState("STRÖM EJ TILLGÄNGLIG", "err");
+      radioErr((res && res.error) || "Ingen ström.", "https://flygradiolive.se/");
+      return;
+    }
     $("radio-name").textContent = res.name || st.name || "–";
     $("radio-freq").textContent = res.freq || st.freq || "–––.–––";
     $("radio-src").href = res.source || "https://flygradiolive.se/";
+    const vol = Number($("radio-volume").value) / 100;
+    const cors = await corsOk(res.url);
+    const t0 = performance.now();
     const audio = new Audio();
-    audio.crossOrigin = "anonymous";
-    audio.preload = "none";
-    const ctx = new (window.AudioContext || window.webkitAudioContext)();
-    const srcNode = ctx.createMediaElementSource(audio);
-    const analyser = ctx.createAnalyser();
-    analyser.fftSize = 1024;
-    const gain = ctx.createGain();
-    gain.gain.value = Number($("radio-volume").value) / 100;
-    srcNode.connect(analyser); analyser.connect(gain); gain.connect(ctx.destination);
-    rp = { audio, ctx, analyser, gain, raf: 0, buf: new Float32Array(analyser.fftSize), db: null, url: res.url };
+    if (cors) audio.crossOrigin = "anonymous";
+    audio.preload = "auto";
+    audio.volume = cors ? 1 : vol;
+    rp = { audio, ctx: null, analyser: null, gain: null, raf: 0, buf: null, db: null, url: res.url, cors, t0 };
+    const mine = rp;
+    const ok = await new Promise((resolve) => {
+      let done = false;
+      const finish = (v) => { if (!done) { done = true; clearInterval(iv); resolve(v); } };
+      audio.addEventListener("playing", () => finish(true), { once: true });
+      audio.addEventListener("error", () => finish(false), { once: true });
+      // the 8 kbit/s stream needs up to ~40 s of buffering before Chromium starts it
+      const iv = setInterval(() => {
+        if (rp !== mine) return finish(false);
+        const s = Math.round((performance.now() - t0) / 1000);
+        setState("ANSLUTEN — BUFFRAR " + s + " s", "");
+        if (s >= 75) finish(false);
+      }, 1000);
+      audio.src = res.url + (res.url.includes("?") ? "&" : "?") + "v=" + Date.now();
+      audio.play().catch(() => { /* the playing/error events decide */ });
+    });
+    if (rp !== mine) return;  // stopped or another station chosen meanwhile
+    if (!ok) {
+      try { audio.pause(); audio.removeAttribute("src"); audio.load(); } catch (_) { /* ignore */ }
+      try { if (ctx) ctx.close(); } catch (_) { /* ignore */ }
+      rp = null;
+      setState("STRÖM EJ TILLGÄNGLIG", "err");
+      radioErr("Stationen sänder inte just nu (inget ljud på 75 s) eller strömmen kunde inte spelas här.", res.source || "https://flygradiolive.se/");
+      return;
+    }
+    if (cors && ctx) {
+      try {
+        const srcNode = ctx.createMediaElementSource(audio);
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 1024;
+        const gain = ctx.createGain();
+        gain.gain.value = vol;
+        srcNode.connect(analyser); analyser.connect(gain); gain.connect(ctx.destination);
+        if (ctx.state === "suspended") await ctx.resume();
+        Object.assign(rp, { ctx, analyser, gain, buf: new Float32Array(analyser.fftSize) });
+      } catch (_) { audio.volume = vol; }
+    } else {
+      try { if (ctx) ctx.close(); } catch (_) { /* ignore */ }
+      const t = $("radio-db"); if (t) { t.textContent = "–"; t.title = "Nivåmätaren kräver CORS, som Flygradio Live-servern skickar felaktigt"; }
+    }
     audio.addEventListener("waiting", () => { if (rp) setState("BUFFRAR…", ""); });
-    audio.addEventListener("error", () => { if (rp) { rp.err = true; setState("Strömmen är inte tillgänglig just nu (stationen sänder kanske inte).", "err"); } });
-    audio.src = res.url;
-    try { if (ctx.state === "suspended") await ctx.resume(); await audio.play(); } catch (_) { /* error event reports it */ }
+    audio.addEventListener("error", () => {
+      if (!rp) return;
+      rp.err = true;
+      setState("STRÖM EJ TILLGÄNGLIG", "err");
+      radioErr("Strömmen bröts.", res.source || "https://flygradiolive.se/");
+    });
+    setState("SPELAR", "rx");
     tickRadio();
   }
-  if ($("radio-volume")) $("radio-volume").addEventListener("input", (e) => { if (rp) rp.gain.gain.value = Number(e.target.value) / 100; });
+  if ($("radio-volume")) $("radio-volume").addEventListener("input", (e) => {
+    if (!rp) return;
+    const v = Number(e.target.value) / 100;
+    if (rp.gain) rp.gain.gain.value = v; else rp.audio.volume = v;
+  });
   if ($("radio-stop")) $("radio-stop").addEventListener("click", () => stopRadio(false));
   if ($("radio-play")) $("radio-play").addEventListener("click", () => { if (lastStation) playRadio(lastStation); });
   if ($("radio-win")) $("radio-win").addEventListener("keydown", (e) => {
@@ -555,6 +766,8 @@
     });
     head.addEventListener("pointerup", () => { on = false; });
   })();
+  /* LYSSNA: in-app MOTTAGARE (default). Only a user who turned the player off in INSTÄLLNINGAR
+     gets the website; an unplayable stream shows STRÖM EJ TILLGÄNGLIG with a link instead. */
   function listen(st) {
     if (radioPrefs.radio_player) playRadio(st);
     else window.open("https://flygradiolive.se/", "_blank", "noopener");
@@ -1108,16 +1321,27 @@
     } catch (err) { feeds[id] = before; toast40("Kunde inte ändra källan: " + err); }
     repaintControls();
   }
+  function dlgOpen(id) { const d = $(id); return !!d && !d.classList.contains("hidden"); }
+  /* Single source of truth for every toggle button: REGLAGE paints aria-pressed + .on/.active from
+     this on every tick, so the lit state follows clicks, shortcuts, saved settings and other code. */
   function pressed(id) {
+    if (id === "atc") return atcOn;
+    if (id === "debug") return dlgOpen("debug-dlg");
+    if (id === "osint") return dlgOpen("osint-dlg");
+    if (id === "cases") return dlgOpen("cases-dlg");
+    if (id === "quality") return dlgOpen("qual-dlg");
+    if (id === "daily-report") return drOpen();
+    if (id === "wizard") return dlgOpen("wiz-dlg");
     if (id === "layer-pairwise") return pwOn;
     if (id === "layer-rinex") return rinexOn;
     if (id === "layer-radio") return radioOn;
+    if (id === "radio-player") return !!radioPrefs.radio_player;
     if (id === "sound") return !audio.mute;
     if (id.startsWith("feed-")) return feeds[id.slice(5)] !== false;
     return undefined;
   }
   function repaintControls() {
-    document.querySelectorAll("#reglage button[data-act]").forEach((btn) => {
+    document.querySelectorAll("#reglage button[data-act], .stv-toggle[data-act]").forEach((btn) => {
       const v = pressed(btn.dataset.act);
       if (v === undefined) return;
       btn.setAttribute("aria-pressed", String(!!v));
@@ -1134,6 +1358,7 @@
     setInterval(paintPairwise, 60000);
     try { if (window.localStorage.getItem("stv.pw") === "1") togglePairwise(); } catch (_) { /* ignore */ }
     hookMapClicks();
+    paintRadioLayer();  // airports are part of the base map, always drawn at start
     try { if (window.localStorage.getItem("stv.atc") === "1") setAtcVisible(true); } catch (_) { /* ignore */ }
     paintJammer();
     paintQualityBanner();
@@ -1318,10 +1543,10 @@
     })();
   }
   window.STV40 = {
-    closeAllCards, openCard, toggleAtc, openDaily, closeDaily, toggleDaily, setAtcVisible, atcOn: () => atcOn,
+    bringToFront, closeAllCards, openCard, toggleAtc, openDaily, closeDaily, toggleDaily, setAtcVisible, atcOn: () => atcOn,
     toggleDebug, openDebug, openReport, openArchive, openWizard, beep,
     toggleOsint, openOsint, toggleCases, openCases, toggleQuality, openQuality,
-    togglePairwise, toggleRinexLayer, toggleRadioLayer, openRadioBox, playRadio, stopRadio, setRadioPlayerPref, loadPrefs, toggleSound, setSound, toggleFeed, loadFeeds, pressed, repaintControls,
+    togglePairwise, toggleRinexLayer, toggleRadioLayer, isRadioOn: () => radioOn, setPhotosPref, paintPhoto, radioPrefs: () => ({ ...radioPrefs }), radioState: () => (rp ? { url: rp.url, cors: !!rp.cors, time: rp.audio ? rp.audio.currentTime : 0, playing: !!rp.audio && !rp.audio.paused && rp.audio.readyState >= 2 } : null), openRadioBox, playRadio, stopRadio, setRadioPlayerPref, loadPrefs, toggleSound, setSound, toggleFeed, loadFeeds, pressed, repaintControls,
     CLOSE_ALL: CLOSE_ALL(),
   };
 })();
