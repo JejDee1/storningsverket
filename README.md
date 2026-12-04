@@ -44,8 +44,10 @@ Kör den nya installationsfilen ovanpå den gamla – avinstallera inte först. 
 | Inbyggd flygradio (eget bruk, av som standard; bilden med simulerad ström) | SENSORER (`N`) med egen GNSS-mottagare |
 | ![REGLAGE och KÄLLOR](docs/screenshots/reglage-kallor.png) | ![HJÄLP](docs/screenshots/hjalp.png) |
 | REGLAGE (`B`) med KÄLLOR | HJÄLP (`?`) |
-| ![Topplisten](docs/screenshots/topplist-symmetri.png) | ![Bottenlisten](docs/screenshots/bottenlist.png) |
-| Topplisten med KARTLÄGE | Bottenlisten: etikett över värde |
+| ![DYGNSRAPPORT](docs/screenshots/dygnsrapport.png) | ![Topplisten](docs/screenshots/topplist-symmetri.png) |
+| DYGNSRAPPORT (`Shift+D`) per område, bläddra mellan dygn | Topplisten med KARTLÄGE och DYGNSRAPPORT |
+| ![Bottenlisten](docs/screenshots/bottenlist.png) | |
+| Bottenlisten: etikett över värde | |
 
 Mer om allt nytt: [docs/v040.md](docs/v040.md).
 
@@ -117,7 +119,7 @@ Mörk C2-/radar-yta, tangentbordsstyrd. `1`–`6` zoomar 5/20/50/100/200/500 km 
 - **LAGER** — LUFTFARTYG (`Q`), FARTYG (AIS) (`F`), H3-HEX (`X`), RINGAR (`R`), SVEP / RUTNÄT (`G`), LARMMARKÖRER (`L`), SPOOFING (`P`), SANNOLIKHET (`K`), VISA: ALLA / MILITÄRA / STATLIGA / CIVILA (`J`), RÄKNA OM (`Shift+K`)
 - **LARM OCH MÅL** — FÖREGÅENDE (`Shift+Tab`), NÄSTA (`Tab`), DETALJ (`Enter`), STÄNG (`Esc`)
 - **UPPSPELNING** — HISTORIK (`Y`), SPELA/PAUSA (mellanslag), HAST 1×/10×/60× (`M`), FÖRSTA (`Home`), -10 STEG (`[`), -1 STEG (`,`), +1 STEG (`.`), +10 STEG (`]`), SISTA (`End`)
-- **DATA** — HÄMTA NU (`I`), LÄGESSTATISTIK (`T`), GEOJSON (`E`), KML (`Shift+E`), HJÄLP (`?`), SENSORER (`N`), DEBUG (`U`), ATC-SEKTORER (`Z`), RAPPORTARKIV (`Shift+R`), OSINT (`Å`), HÄNDELSEARKIV (`Shift+C`), LOKALISERING (`Shift+L`), LJUD (`Ö`), STARTGUIDE (`Shift+G`), STÄNG MÅLRUTOR (`Shift+Esc`), KARTMENY (`M`), INSTÄLLNINGAR (`O`)
+- **DATA** — HÄMTA NU (`I`), LÄGESSTATISTIK (`T`), GEOJSON (`E`), KML (`Shift+E`), HJÄLP (`?`), SENSORER (`N`), DEBUG (`U`), ATC-SEKTORER (`Z`), DYGNSRAPPORT (`Shift+D`), RAPPORTARKIV (`Shift+R`), OSINT (`Å`), HÄNDELSEARKIV (`Shift+C`), LOKALISERING (`Shift+L`), LJUD (`Ö`), STARTGUIDE (`Shift+G`), STÄNG MÅLRUTOR (`Shift+Esc`), KARTMENY (`M`), INSTÄLLNINGAR (`O`)
 - **KÄLLOR** — pausa eller starta varje dataflöde: ADS-B NÄT, AIS DIGITRAFFIC, AIS KYSTVERKET, AIS AISSTREAM, AIS AISHUB, AIS BARENTSWATCH, EGNA SENSORER, OSINT, GNSS-REFERENS, NOTAM
 
 Knapparna och tangenterna anropar samma funktioner, så av/på-lägen (lager, vy, zoomförval, uppspelning, trend, hjälp) visas alltid lika oavsett väg. Uppspelningsknapparna är gråa tills HISTORIK är på. Dra i rubriken för att flytta panelen; den håller sig inom fönstret och kommer ihåg både läge och om den var öppen (webbläsarens `localStorage`).
@@ -132,7 +134,7 @@ Hela listan med förklaringar finns i [docs/v040.md](docs/v040.md). I korthet:
 - **Lokalisering:** F3-ellips (50 %/90 %) med MGRS, X1 parvisa horisontskärningar som kartlager (`Ä`), X9 egen GNSS-sensor som villkor, X8 varning när underlaget är tunt, och **X4 GNSS-referensstationer** (alla 64 EUREF/IGS-realtidsstationer i Norden och Östersjön via BKG, fri) med SNR per band, LOESS och Z-score, grupperade per land och som kartlager (`Shift+S`).
 - **Flygradio:** FLYGPLATSER (RADIO) (`Shift+F`) med ICAO-symboler och frekvenser; LYSSNA öppnar flygradiolive.se, eller – om du slår på *Inbyggd flygradio (eget bruk)* i INSTÄLLNINGAR – spelar den öppna strömmen i STV:s eget mottagarfönster (av som standard, inget spelas in eller vidarebefordras).
 - **Hela området:** NOTAM för ESAA, ENOR, EFIN, EKDK, EETT, EVRR, EYVL, EPWW och UMKK, sjövarningar för hela Östersjön och nyheter från Norden och Baltikum som OSINT-tips; LÄGESSTATISTIK och dagsrapporten per område (Finska viken, Baltikum, Gotland m.fl.).
-- **Dagsrapport 21:00 UTC** som popup, RAPPORTARKIV (`Shift+R`), PDF och TXT. **HÄNDELSEARKIV** (`Shift+C`).
+- **Dagsrapport 21:00 UTC** som popup och via knappen **DYGNSRAPPORT** (`Shift+D`) i topplisten: eget flyttbart fönster med nivå, tabell per område och sammanfattning; bläddra med ◀ FÖREGÅENDE / NÄSTA ▶ eller ← / →, välj dygn och område. RAPPORTARKIV (`Shift+R`), PDF och TXT. **HÄNDELSEARKIV** (`Shift+C`).
 - **LÄGESSTATISTIK** (`T`): G1 NIC-andel, G2 störningsområden, G3 militärt flyg, G5 förra veckan, med tidsaxel.
 - **OSINT** (`Å`): tips med källa — valfri X-sökning (egen token), LFV:s restriktionsområden, navigationsvarningar, rymdväder och nyhetsflöden — aldrig som fakta.
 - **ATC** (`Z`): flygledningssektorer och knappen LYSSNA som öppnar flygradiolive.se (ingen direktlänk till ljudet).

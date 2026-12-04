@@ -113,6 +113,10 @@ def main() -> int:
                 if page.inner_text("#radio-state") == "MOTTAGNING":
                     break
                 page.wait_for_timeout(150)
+            page.bring_to_front()
+            page.evaluate("() => window.STV.map.triggerRepaint()")
+            page.wait_for_timeout(1500)
+            page.wait_for_function("() => window.STV.map.areTilesLoaded()", timeout=15000)
             page.screenshot(path=SHOT)
         n0 = len(stream_hits)
         page.click("#radio-stop")

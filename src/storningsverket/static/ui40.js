@@ -5,6 +5,9 @@
   const CLOSE_ALL = () => T().closeAllCards || "STÄNG MÅLRUTOR";
 
   function $(id) { return document.getElementById(id); }
+  /* Whole device pixels for anything we place with transform/left/top: fractional offsets blur text,
+     especially at 125 % / 150 % Windows scaling. */
+  function snap(v) { const d = window.devicePixelRatio || 1; return Math.round(v * d) / d; }
   function show(el, on) {
     if (!el) return;
     el.classList.toggle("hidden", !on);
@@ -54,7 +57,8 @@
   function cardHtml(kind, r) {
     const h = window.STV && window.STV.hoverHtml && window.STV.hoverHtml({ kind, key: kind === "ac" ? r.icao : r.mmsi, pinned: true }, r);
     const ses = sourcesLine(r);
-    return (h || "") + (ses ? '<div class="hc-src">' + escapeHtml(ses) + "</div>" : "") +
+    // one source is already the KÄLLA row; only add the line when several sources see the target
+    return (h || "") + (ses && ses.startsWith("Ses av") ? '<div class="hc-src">' + escapeHtml(ses) + "</div>" : "") +
       '<div class="hc-actions"><button type="button" class="copy-btn">KOPIERA</button></div>';
   }
   function placeCard(card) {
@@ -65,10 +69,13 @@
     const p = stv.map.project([r._lng, r._lat]);
     const el = card.el, w = el.offsetWidth || 260, h = el.offsetHeight || 160;
     const pane = stv.map.getContainer();
-    let x = Math.round(p.x + 16), y = Math.round(p.y + 16);
-    if (x + w > pane.clientWidth - 6) x = Math.round(p.x - w - 16);
-    if (y + h > pane.clientHeight - 6) y = Math.round(p.y - h - 16);
-    el.style.transform = "translate(" + Math.max(4, x) + "px," + Math.max(4, y) + "px)";
+    let x = p.x + 16, y = p.y + 16;
+    if (x + w > pane.clientWidth - 6) x = p.x - w - 16;
+    if (y + h > pane.clientHeight - 6) y = p.y - h - 16;
+    // keep the whole card on screen even when the target is outside the visible map
+    x = Math.min(Math.max(4, x), Math.max(4, pane.clientWidth - w - 4));
+    y = Math.min(Math.max(4, y), Math.max(4, pane.clientHeight - h - 4));
+    el.style.transform = "translate(" + snap(x) + "px," + snap(y) + "px)";
   }
   function openCard(kind, key) {
     const stv = window.STV;
@@ -256,7 +263,7 @@
       const host = $("follow-stack") || $("c2-pane");
       const W = host ? host.clientWidth : window.innerWidth, H = host ? host.clientHeight : window.innerHeight;
       const x = Math.round(Math.max(8, Math.min(pt.x + 12, W - 340))), y = Math.round(Math.max(8, Math.min(pt.y + 12, H - 260)));
-      box.style.transform = "translate(" + x + "px," + y + "px)";
+      box.style.transform = "translate(" + snap(x) + "px," + snap(y) + "px)";
       box.style.position = "absolute";
       const stack = $("follow-stack") || $("c2-pane");
       if (stack && box.parentElement !== stack) stack.appendChild(box);
@@ -377,7 +384,7 @@
       const W = host ? host.clientWidth : window.innerWidth, H = host ? host.clientHeight : window.innerHeight;
       const x = Math.round(Math.max(8, Math.min(pt.x + 14, W - 340))), y = Math.round(Math.max(8, Math.min(pt.y + 14, H - 280)));
       box.style.position = "absolute";
-      box.style.transform = "translate(" + x + "px," + y + "px)";
+      box.style.transform = "translate(" + snap(x) + "px," + snap(y) + "px)";
     }
   }
   if ($("rad-box-close")) $("rad-box-close").addEventListener("click", () => show($("rad-box"), false));
@@ -417,6 +424,13 @@
     if (!w) return;
     w.classList.toggle("hidden", !on);
     w.setAttribute("aria-hidden", on ? "false" : "true");
+    if (on) {
+      // pin to whole device pixels and keep inside the window (also after a resize/zoom change)
+      const r = w.getBoundingClientRect();
+      const x = snap(Math.max(0, Math.min(window.innerWidth - r.width, r.left)));
+      const y = snap(Math.max(0, Math.min(window.innerHeight - r.height, r.top)));
+      w.style.left = x + "px"; w.style.top = y + "px"; w.style.right = "auto";
+    }
   }
   function stopRadio(close) {
     if (rp) {
@@ -535,8 +549,8 @@
     });
     head.addEventListener("pointermove", (e) => {
       if (!on) return;
-      const x = Math.round(Math.max(0, Math.min(window.innerWidth - w.offsetWidth, ox + e.clientX - sx)));
-      const y = Math.round(Math.max(0, Math.min(window.innerHeight - w.offsetHeight, oy + e.clientY - sy)));
+      const x = snap(Math.max(0, Math.min(window.innerWidth - w.offsetWidth, ox + e.clientX - sx)));
+      const y = snap(Math.max(0, Math.min(window.innerHeight - w.offsetHeight, oy + e.clientY - sy)));
       w.style.left = x + "px"; w.style.top = y + "px"; w.style.right = "auto";
     });
     head.addEventListener("pointerup", () => { on = false; });
@@ -1136,8 +1150,175 @@
   if (window.STV && window.STV.map) boot();
   else window.addEventListener("stv:ready", boot, { once: true });
 
+
+  /* ---- DYGNSRAPPORT (Shift+D): own draggable window, browse days and areas ---- */
+  const dr = { days: [], idx: -1, meta: null, cells: null, area: "" };
+  function drWin() { return $("dr-win"); }
+  function drOpen() { const w = drWin(); return !!w && !w.classList.contains("hidden"); }
+  function drPlace() {
+    const w = drWin();
+    if (!w || w.dataset.placed) return;
+    const r = w.getBoundingClientRect();
+    w.style.left = snap(Math.max(8, (window.innerWidth - r.width) / 2)) + "px";
+    w.style.top = snap(Math.max(8, Math.min(72, window.innerHeight - r.height - 44))) + "px";
+    w.dataset.placed = "1";
+  }
+  function drKeepInside() {
+    const w = drWin();
+    if (!w || !drOpen()) return;
+    const r = w.getBoundingClientRect();
+    w.style.left = snap(Math.max(0, Math.min(window.innerWidth - r.width, r.left))) + "px";
+    w.style.top = snap(Math.max(0, Math.min(window.innerHeight - r.height, r.top))) + "px";
+  }
+  window.addEventListener("resize", drKeepInside);
+  function fmtPct(v) { return v == null ? "–" : Math.round(Number(v)) + " %"; }
+  function drSetNav() {
+    const has = dr.days.length > 0;
+    $("dr-prev").disabled = !has || dr.idx >= dr.days.length - 1;
+    $("dr-next").disabled = !has || dr.idx <= 0;
+    $("dr-day").disabled = !has;
+    ["dr-copy", "dr-txt", "dr-pdf"].forEach((id) => { $(id).disabled = !has || !dr.meta; });
+  }
+  function drRender() {
+    const box = $("dr-content");
+    const title = $("dr-title");
+    const areaRow = $("dr-area-row");
+    if (!dr.days.length) {
+      title.textContent = "DYGNSRAPPORT";
+      areaRow.classList.add("hidden");
+      box.innerHTML = "<div class='dr-empty'><b>INGEN DYGNSRAPPORT ÄNNU</b><p>Rapporten skapas varje dag kl. 21:00 UTC (22:00 svensk normaltid) och täcker de senaste 24 timmarna för hela området, per område. Låt STV vara igång över en rapporttid så visas den här.</p><p>Äldre rapporter hittar du sedan med ◀ FÖREGÅENDE / NÄSTA ▶ eller piltangenterna.</p></div>";
+      drSetNav();
+      return;
+    }
+    const m = dr.meta;
+    const day = dr.days[dr.idx].day;
+    title.textContent = "DYGNSRAPPORT · " + day;
+    if (!m) { box.innerHTML = "<div class='dr-empty'>Hämtar …</div>"; drSetNav(); return; }
+    if (m.error) { box.innerHTML = "<div class='dr-empty'>Kunde inte läsa rapporten: " + escapeHtml(m.error) + "</div>"; drSetNav(); return; }
+    const regions = m.regions || [];
+    const sel = $("dr-area");
+    if (regions.length > 1) {
+      areaRow.classList.remove("hidden");
+      sel.innerHTML = "<option value=''>HELA OMRÅDET (" + regions.length + " områden)</option>" +
+        regions.map((g) => "<option value='" + escapeHtml(g.region) + "'>" + escapeHtml(g.region) + "</option>").join("");
+      if (!regions.some((g) => g.region === dr.area)) dr.area = "";
+      sel.value = dr.area;
+    } else { areaRow.classList.add("hidden"); dr.area = ""; }
+    const lvl = String(m.alarm_level || (dr.days[dr.idx].level) || "ok");
+    const info = dr.days[dr.idx];
+    const pick = dr.area ? regions.find((g) => g.region === dr.area) : null;
+    let html = "<div class='dr-level " + escapeHtml(lvl) + "'><span class='dr-badge'>" + escapeHtml(info.level_label || lvl) + "</span>" +
+      "<span class='dr-win-note'>" + escapeHtml(m.window && m.window.start ? String(m.window.start).slice(0, 16).replace("T", " ") + " – " + String(m.window.end || "").slice(0, 16).replace("T", " ") + " UTC" : "21:00–21:00 UTC") + "</span></div>";
+    const kpi = pick
+      ? [["RÖDA CELLER", pick.n_red], ["GULA CELLER", pick.n_yellow], ["MAX ANDEL STÖRDA", fmtPct(pick.max_pct_bad)], ["ANDEL AV RÖDA", m.n_red_cells ? fmtPct(100 * pick.n_red / m.n_red_cells) : "–"]]
+      : [["RÖDA CELLER", m.n_red_cells], ["GULA CELLER", m.n_yellow_cells], ["STÖRDA LUFTFARTYG", m.n_degraded_aircraft], ["SPOOFING", m.n_spoof_events]];
+    html += "<div class='dr-kpi'>" + kpi.map(([k, v]) => "<div><span>" + k + "</span><b>" + escapeHtml(String(v == null ? "–" : v)) + "</b></div>").join("") + "</div>";
+    if (regions.length) {
+      const rows = (pick ? [pick] : regions).map((g) =>
+        "<tr data-area='" + escapeHtml(g.region) + "' class='" + (g.n_red ? "red" : g.n_yellow ? "yellow" : "") + "'><td>" + escapeHtml(g.region) +
+        "</td><td>" + g.n_red + "</td><td>" + g.n_yellow + "</td><td>" + fmtPct(g.max_pct_bad) + "</td></tr>").join("");
+      html += "<h3>PER OMRÅDE</h3><table class='dr-table'><thead><tr><th>OMRÅDE</th><th>RÖDA</th><th>GULA</th><th>MAX</th></tr></thead><tbody>" + rows + "</tbody></table>";
+    } else {
+      html += "<p class='dr-note'>Fördelning per område finns i rapporter från v0.4.0 och senare.</p>";
+    }
+    if (pick) {
+      const cells = (dr.cells || []).filter((c) => c.region === pick.region);
+      html += "<h3>CELLER I " + escapeHtml(pick.region.toUpperCase()) + "</h3>" + (cells.length
+        ? "<table class='dr-table'><thead><tr><th>H3-CELL</th><th>NIVÅ</th><th>MAX</th><th>TID (UTC)</th></tr></thead><tbody>" +
+          cells.slice(0, 40).map((c) => "<tr class='" + (c.n_red ? "red" : "yellow") + "'><td class='mono'>" + escapeHtml(c.h3_cell || "") + "</td><td>" + (c.n_red ? "RÖD" : "GUL") +
+            "</td><td>" + fmtPct(c.max_pct_bad) + "</td><td>" + escapeHtml(String(c.first || "").slice(11, 16)) + "–" + escapeHtml(String(c.last || "").slice(11, 16)) + "</td></tr>").join("") + "</tbody></table>"
+        : "<p class='dr-note'>Cellista per område finns i rapporter som skapats av v0.4.0.</p>");
+    }
+    html += "<h3>SAMMANFATTNING</h3><pre class='dr-sum'>" + escapeHtml(m.summary || "") + "</pre>";
+    box.innerHTML = html;
+    box.querySelectorAll("tr[data-area]").forEach((tr) => tr.addEventListener("click", () => { dr.area = dr.area === tr.dataset.area ? "" : tr.dataset.area; drRender(); }));
+    drSetNav();
+    drKeepInside();
+  }
+  async function drLoad(idx) {
+    if (!dr.days.length) { dr.idx = -1; drRender(); return; }
+    dr.idx = Math.max(0, Math.min(dr.days.length - 1, idx));
+    $("dr-day").value = dr.days[dr.idx].day;
+    dr.meta = null; dr.cells = null;
+    drRender();
+    const day = dr.days[dr.idx].day;
+    try {
+      const r = await fetch("/api/reports/" + day);
+      const m = await r.json();
+      if (!r.ok) throw new Error(m.error || r.status);
+      if (dr.days[dr.idx].day !== day) return;
+      dr.meta = m;
+      const gj = m.files && m.files.geojson;
+      if (gj) {
+        try {
+          const g = await (await fetch("/api/reports/" + day + "/" + gj)).json();
+          dr.cells = (g.features || []).filter((f) => f.properties && f.properties.typ === "störning" && f.properties.region).map((f) => f.properties)
+            .sort((a, b) => (b.n_red - a.n_red) || (b.max_pct_bad - a.max_pct_bad));
+        } catch (_) { dr.cells = []; }
+      }
+    } catch (err) { dr.meta = { error: String(err.message || err) }; }
+    drRender();
+  }
+  async function openDaily(day) {
+    const w = drWin();
+    if (!w) return;
+    show(w, true);
+    if ($("dr-btn")) $("dr-btn").setAttribute("aria-expanded", "true");
+    drPlace();
+    try { w.focus({ preventScroll: true }); } catch (_) { /* ignore */ }
+    try {
+      const d = await (await fetch("/api/reports")).json();
+      dr.days = d.reports || [];
+    } catch (_) { dr.days = []; }
+    $("dr-day").innerHTML = dr.days.length ? "" : "<option value=''>INGA RAPPORTER</option>";
+    $("dr-day").innerHTML += dr.days.map((r) => "<option value='" + escapeHtml(r.day) + "'>" + escapeHtml(r.day) + " · " + escapeHtml(String(r.level || "ok").toUpperCase()) + "</option>").join("");
+    const i = day ? dr.days.findIndex((r) => r.day === day) : 0;
+    await drLoad(i < 0 ? 0 : i);
+    drKeepInside();
+  }
+  function closeDaily() {
+    show(drWin(), false);
+    if ($("dr-btn")) { $("dr-btn").setAttribute("aria-expanded", "false"); }
+  }
+  function toggleDaily() { if (drOpen()) closeDaily(); else openDaily(); }
+  if (drWin()) {
+    $("dr-btn") && $("dr-btn").addEventListener("click", toggleDaily);
+    $("dr-close").addEventListener("click", closeDaily);
+    $("dr-prev").addEventListener("click", () => drLoad(dr.idx + 1));
+    $("dr-next").addEventListener("click", () => drLoad(dr.idx - 1));
+    $("dr-day").addEventListener("change", (e) => drLoad(dr.days.findIndex((r) => r.day === e.target.value)));
+    $("dr-area").addEventListener("change", (e) => { dr.area = e.target.value; drRender(); });
+    $("dr-copy").addEventListener("click", () => copyText((dr.meta && dr.meta.summary) || ""));
+    const dl = (ext) => { if (!dr.days.length) return; const day = dr.days[dr.idx].day; const a = document.createElement("a"); a.href = "/api/reports/" + day + "/rapport-" + day + "." + ext; a.download = "rapport-" + day + "." + ext; a.click(); };
+    $("dr-txt").addEventListener("click", () => dl("txt"));
+    $("dr-pdf").addEventListener("click", () => dl("pdf"));
+    drWin().addEventListener("keydown", (e) => {
+      const tag = e.target && e.target.tagName;
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeDaily(); return; }
+      if (tag === "SELECT" || tag === "INPUT") return;
+      if (e.key === "ArrowLeft") { e.preventDefault(); e.stopPropagation(); drLoad(dr.idx + 1); }
+      else if (e.key === "ArrowRight") { e.preventDefault(); e.stopPropagation(); drLoad(dr.idx - 1); }
+      else if (e.key === "ArrowUp" || e.key === "ArrowDown" || e.key === "PageUp" || e.key === "PageDown") e.stopPropagation();
+    });
+    (function dragDaily() {
+      const head = $("dr-head"), w = drWin();
+      let sx = 0, sy = 0, ox = 0, oy = 0, on = false;
+      head.addEventListener("pointerdown", (e) => {
+        if (e.target.closest("button")) return;
+        on = true; sx = e.clientX; sy = e.clientY;
+        const r = w.getBoundingClientRect(); ox = r.left; oy = r.top;
+        head.setPointerCapture(e.pointerId);
+      });
+      head.addEventListener("pointermove", (e) => {
+        if (!on) return;
+        w.style.left = snap(Math.max(0, Math.min(window.innerWidth - w.offsetWidth, ox + e.clientX - sx))) + "px";
+        w.style.top = snap(Math.max(0, Math.min(window.innerHeight - w.offsetHeight, oy + e.clientY - sy))) + "px";
+      });
+      head.addEventListener("pointerup", () => { on = false; });
+    })();
+  }
   window.STV40 = {
-    closeAllCards, openCard, toggleAtc, setAtcVisible, atcOn: () => atcOn,
+    closeAllCards, openCard, toggleAtc, openDaily, closeDaily, toggleDaily, setAtcVisible, atcOn: () => atcOn,
     toggleDebug, openDebug, openReport, openArchive, openWizard, beep,
     toggleOsint, openOsint, toggleCases, openCases, toggleQuality, openQuality,
     togglePairwise, toggleRinexLayer, toggleRadioLayer, openRadioBox, playRadio, stopRadio, setRadioPlayerPref, loadPrefs, toggleSound, setSound, toggleFeed, loadFeeds, pressed, repaintControls,

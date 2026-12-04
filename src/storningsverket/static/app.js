@@ -1,4 +1,6 @@
 /* Störningsverket C2 display — keyboard-first, dark-only, no official insignia. */
+/* whole device pixels for placed panels: fractional offsets blur text at 125/150 % scaling */
+function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v * d) / d; }
 (() => {
   // Benämningar (pejlplats, sensor, sensorplats) kommer från terms.js – ändras där.
   const TERMS = window.STV_TERMS || { place: "PEJLPLATS", placeLc: "pejlplats", placeDef: "pejlplatsen", sensor: "SENSOR", sensorLc: "sensor", sensors: "SENSORER", sensorsLc: "sensorer", sensorPlace: "SENSORPLATS", sensorPlaceLc: "sensorplats" };
@@ -1074,7 +1076,7 @@
     if (x + w > pane.clientWidth - 6) x = Math.round(p.x - w - 16);
     if (y + hh > pane.clientHeight - 6) y = Math.round(p.y - hh - 16);
     x = Math.max(4, x); y = Math.max(4, y);
-    const pos = `translate(${x}px, ${y}px)`;
+    const pos = `translate(${snapPx(x)}px, ${snapPx(y)}px)`;
     if (pos !== hoverLastPos) { hoverEl.style.transform = pos; hoverLastPos = pos; }
   }
   map.on("mousemove", (e) => { state.hoverPoint = e.point; state.hoverDirty = true; });
@@ -1663,7 +1665,7 @@
     const w = ctxMenu.offsetWidth || 200, h = ctxMenu.offsetHeight || 60;
     const r = ctxMenu.getBoundingClientRect();
     if (r.bottom > window.innerHeight - 4 || r.right > window.innerWidth - 4) {
-      ctxMenu.style.transform = `translate(${Math.max(4, Math.min(r.left, window.innerWidth - w - 6))}px, ${Math.max(4, Math.min(r.top, window.innerHeight - h - 6))}px)`;
+      ctxMenu.style.transform = `translate(${snapPx(Math.max(4, Math.min(r.left, window.innerWidth - w - 6)))}px, ${snapPx(Math.max(4, Math.min(r.top, window.innerHeight - h - 6)))}px)`;
     }
     if (open && focusFirst) { const b = ctxSub.querySelector("button"); if (b) b.focus(); }
   }
@@ -1675,7 +1677,7 @@
     ctxMenu.classList.remove("hidden");
     const w = ctxMenu.offsetWidth || 200, h = ctxMenu.offsetHeight || 60;
     const x = Math.min(clientX, window.innerWidth - w - 6), y = Math.min(clientY, window.innerHeight - h - 6);
-    ctxMenu.style.transform = `translate(${Math.max(4, x)}px, ${Math.max(4, y)}px)`;
+    ctxMenu.style.transform = `translate(${snapPx(Math.max(4, x))}px, ${snapPx(Math.max(4, y))}px)`;
     const btn = ctxMenu.querySelector("button");
     if (btn) btn.focus();
   }
@@ -1763,6 +1765,8 @@
     loadHeatmap(true);
   }
   function escapeAction() {
+    const drw = document.getElementById("dr-win");
+    if (drw && !drw.classList.contains("hidden") && window.STV40) { window.STV40.closeDaily(); return; }
     if (state.trend) { toggleTrend(); return; }
     if (state.hover && state.hover.pinned) { state.hover = null; return; }
     state.selectedId = null;
@@ -1829,6 +1833,7 @@
     "debug": () => window.STV40 && window.STV40.toggleDebug(),
     "atc": () => window.STV40 && window.STV40.toggleAtc(),
     "report-archive": () => window.STV40 && window.STV40.openArchive(),
+    "daily-report": () => window.STV40 && window.STV40.toggleDaily(),
     "osint": () => window.STV40 && window.STV40.toggleOsint(),
     "cases": () => window.STV40 && window.STV40.toggleCases(),
     "quality": () => window.STV40 && window.STV40.toggleQuality(),
@@ -1885,6 +1890,7 @@
     if (k === "e" && e.shiftKey) return "export-kml";
     if (k === "h" && e.shiftKey) return "home-set";
     if (k === "r" && e.shiftKey) return "report-archive";
+    if (k === "d" && e.shiftKey) return "daily-report";
     if (k === "c" && e.shiftKey) return "cases";
     if (k === "l" && e.shiftKey) return "quality";
     if (k === "g" && e.shiftKey) return "wizard";
@@ -1958,8 +1964,8 @@
   function placeControls(x, y, save) {
     if (!ctlEl) return;
     const p = clampControls(x, y);
-    ctlEl.style.left = p.x + "px";
-    ctlEl.style.top = p.y + "px";
+    ctlEl.style.left = snapPx(p.x) + "px";
+    ctlEl.style.top = snapPx(p.y) + "px";
     state.controlsPos = p;
     if (save) lsSet(CTL_POS_KEY, JSON.stringify(p));
   }

@@ -31,6 +31,7 @@
         <button type="button" id="sensors-btn" class="help-btn" aria-haspopup="dialog" aria-controls="sn-dlg" data-t-title="{sensors} (N)" title="Sensorer (N)">SENSORER</button>
         <button type="button" id="reglage-btn" class="help-btn reglage-btn" aria-controls="reglage" aria-expanded="false" title="Reglage: knappanel för alla tangentbordsfunktioner (B)">REGLAGE</button>
         <button type="button" id="help-btn" class="help-btn" aria-label="Hjälp" aria-haspopup="dialog" aria-controls="help" aria-expanded="false" title="Hjälp (?)">?</button>
+        <button type="button" id="dr-btn" class="help-btn dr-btn" aria-haspopup="dialog" aria-controls="dr-win" aria-expanded="false" title="Dygnsrapport kl. 21:00 UTC per område, bläddra bakåt (Shift+D)">DYGNSRAPPORT</button>
         <button type="button" id="close-all-cards" class="help-btn hud-close-all hidden" data-t="closeAllCards" title="Stäng alla målrutor (Shift+Esc)">STÄNG MÅLRUTOR</button>
       </div>
       <div class="clock" id="clock-box">
@@ -233,6 +234,7 @@
           <button type="button" data-act="sensors" title="Sensorer och sensorplatser"><span class="lbl" data-t="sensors">SENSORER</span><kbd>N</kbd></button>
           <button type="button" data-act="debug" title="Live diagnostik"><span class="lbl">DEBUG</span><kbd>U</kbd></button>
           <button type="button" data-act="atc" title="ATC-sektorer och CTR (LFV)"><span class="lbl">ATC-SEKTORER</span><kbd>Z</kbd></button>
+          <button type="button" data-act="daily-report" title="Dygnsrapport per område, bläddra mellan dygn"><span class="lbl">DYGNSRAPPORT</span><kbd>Shift+D</kbd></button>
           <button type="button" data-act="report-archive" title="Arkiv med dygnsrapporter"><span class="lbl">RAPPORTARKIV</span><kbd>Shift+R</kbd></button>
           <button type="button" data-act="osint" title="OSINT-tips (aldrig faktum)"><span class="lbl">OSINT</span><kbd>Å</kbd></button>
           <button type="button" data-act="cases" title="Störningsfall"><span class="lbl">HÄNDELSEARKIV</span><kbd>Shift+C</kbd></button>
@@ -372,6 +374,7 @@
           <tr><td>SENSORER (N)</td><td>Egna mottagare, se nedan.</td></tr>
           <tr><td>REGLAGE (B)</td><td>Flyttbar knappanel med alla funktioner och källorna.</td></tr>
           <tr><td>? </td><td>Denna hjälp.</td></tr>
+          <tr><td>DYGNSRAPPORT (Shift+D)</td><td>Dygnsrapporten (kl. 21:00 UTC) i ett eget flyttbart fönster: nivå, röda/gula celler, störda luftfartyg och spoofing, tabell <b>per område</b> och sammanfattning. Bläddra med ◀ FÖREGÅENDE / NÄSTA ▶ eller ← / →, välj dygn i DATUM och område i OMRÅDE (klick på en rad i tabellen väljer också området och visar dess celler). KOPIERA, EXPORTERA TXT/PDF. ✕ eller Esc stänger.</td></tr>
           <tr><td>STÄNG MÅLRUTOR (Shift+Esc)</td><td>Stänger alla fastnålade infokort. Alla fönster har ✕ och stängs med Esc.</td></tr>
         </table>
         <h2 id="h-sens">Sensorer (N)</h2>
@@ -397,7 +400,7 @@
         <p><b>LYSSNA</b> öppnar flygradiolive.se i webbläsaren. Slår du på <b>Inbyggd flygradio (eget bruk)</b> i INSTÄLLNINGAR spelar LYSSNA i stället stationens öppna ström i STV:s eget mottagarfönster: frekvens, ICAO, läge MOTTAGNING/TYST, signal- och nivåmätare, volym, LYSSNA (L), STOPPA (S) och ✕. En ström åt gången, inget spelas in eller sparas. Av som standard.</p>
         <h2 id="h-ark">Arkiv, rapporter och statistik</h2>
         <table>
-          <tr><td>Dagsrapport</td><td>Skrivs efter 21:00 UTC och visas en gång som ruta: störda områden per region, spoofing, lokalisering. PDF och TXT.</td></tr>
+          <tr><td>Dagsrapport</td><td>Skrivs efter 21:00 UTC och visas en gång som ruta: störda områden per region, spoofing, lokalisering. PDF och TXT. Öppna den när som helst med DYGNSRAPPORT (Shift+D) i topplisten.</td></tr>
           <tr><td>RAPPORTARKIV (Shift+R)</td><td>Alla dagsrapporter med nivå, öppna som PDF eller TXT.</td></tr>
           <tr><td>HÄNDELSEARKIV (Shift+C)</td><td>Störningsfall med start, slut, berörda mål och export.</td></tr>
           <tr><td>LÄGESSTATISTIK (T)</td><td>Tidsaxel 6/24/72 h: andel störda per område (Skagerrak/Kattegat, Södra Östersjön, Kaliningrad/Gdańskbukten, Gotland, Baltikum/Rigabukten, Finska viken, Ålands hav, Bottniska viken, Nordkalotten, Norges kust m.fl.), antal störningsområden, militärt flyg och samma tid förra veckan.</td></tr>
@@ -423,6 +426,7 @@
           <tr><td>Å</td><td>OSINT-panel: tips med källänk (NOTAM, sjövarningar, rymdväder Kp, nyheter, valfri X-bevakning). Aldrig faktum.</td></tr>
           <tr><td>Ä</td><td>Lager: parvisa horisontskärningar (10 km-rutor, rå räkning och avvikelse från medel).</td></tr>
           <tr><td>Ö</td><td>Ljud på/av för larmsignaler.</td></tr>
+          <tr><td>Shift+D</td><td>DYGNSRAPPORT – dygnsrapport per område; ← / → bläddrar mellan dygn när fönstret är markerat.</td></tr>
           <tr><td>Shift+R</td><td>Rapportarkiv (dygnsrapporter, PDF/TXT).</td></tr>
           <tr><td>Shift+C</td><td>Händelsearkiv (störningsfall med start, slut, berörda mål, export).</td></tr>
           <tr><td>Shift+L</td><td>Lokalisering: metoderna sida vid sida och geometrikvalitet.</td></tr>
@@ -593,6 +597,26 @@
     <button type="button" class="dlg-x" id="atc-box-close" aria-label="Stäng" title="Stäng (Esc)">✕</button>
     <div id="atc-box-body"></div>
   </div>
+  <div id="dr-win" class="dr-win hidden" role="dialog" tabindex="-1" aria-labelledby="dr-title" aria-hidden="true">
+    <div class="dr-head" id="dr-head">
+      <span id="dr-title">DYGNSRAPPORT</span>
+      <button type="button" class="dlg-x" id="dr-close" aria-label="Stäng" title="Stäng (Esc)">✕</button>
+    </div>
+    <div class="dr-body">
+      <div class="dr-nav">
+        <button type="button" id="dr-prev" title="Föregående dygn (←)">◀ FÖREGÅENDE</button>
+        <label class="dr-pick"><span>DATUM</span><select id="dr-day" aria-label="Välj dygn"></select></label>
+        <button type="button" id="dr-next" title="Nästa dygn (→)">NÄSTA ▶</button>
+      </div>
+      <label class="dr-pick dr-area-row" id="dr-area-row"><span>OMRÅDE</span><select id="dr-area" aria-label="Välj område"></select></label>
+      <div id="dr-content" class="dr-content" tabindex="0"></div>
+      <div class="dr-actions">
+        <button type="button" id="dr-copy">KOPIERA</button>
+        <button type="button" id="dr-txt">EXPORTERA TXT</button>
+        <button type="button" id="dr-pdf">EXPORTERA PDF</button>
+      </div>
+    </div>
+  </div>
   <div id="radio-win" class="radio-win hidden" role="dialog" tabindex="-1" aria-labelledby="radio-win-title" aria-hidden="true">
     <div class="radio-win-head" id="radio-win-head">
       <span id="radio-win-title">FLYGRADIO · MOTTAGARE</span>
@@ -609,8 +633,8 @@
       <div class="rw-btns">
         <button type="button" id="radio-play">LYSSNA <kbd>L</kbd></button>
         <button type="button" id="radio-stop">STOPPA <kbd>S</kbd></button>
-        <a id="radio-src" href="https://flygradiolive.se/" target="_blank" rel="noopener">källa: flygradio live ↗</a>
       </div>
+      <div class="rw-src"><a id="radio-src" href="https://flygradiolive.se/" target="_blank" rel="noopener">KÄLLA: FLYGRADIO LIVE ↗</a></div>
     </div>
   </div>
   <div id="rad-box" class="follow-card hidden atc-box rad-box" role="dialog" aria-label="Flygplats med radio">

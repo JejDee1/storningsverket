@@ -153,7 +153,7 @@ def to_geojson(rep: dict[str, Any]) -> dict[str, Any]:
     for h in rep["hexes"]:
         feats.append({
             "type": "Feature",
-            "properties": {"typ": "störning", **{k: h[k] for k in ("h3_cell", "level", "first", "last", "max_pct_bad", "n_red", "n_yellow", "max_n_bad", "range_km", "bearing")}},
+            "properties": {"typ": "störning", **{k: h[k] for k in ("h3_cell", "level", "first", "last", "max_pct_bad", "n_red", "n_yellow", "max_n_bad", "range_km", "bearing")}, "region": h.get("region") or ""},
             "geometry": {"type": "Polygon", "coordinates": [h3_boundary_lonlat(h["h3_cell"])]},
         })
     for s in rep["spoof"]:
