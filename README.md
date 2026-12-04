@@ -132,7 +132,7 @@ Hela listan med förklaringar finns i [docs/v040.md](docs/v040.md). I korthet:
 - **AIS efter 31 december 2026.** aisstream.io stängs; STV varnar och visar AISHub (gratis för den som delar data) och hur man bygger en egen AIS-station.
 - **AIS-spoofing (F1)** som eget larm: orimliga hopp, position på land, slingor och kluster. Hamnar, ankringar, förtöjda fartyg, basstationer/AtoN och skärgårdstrafik ger inga larm; ett larm per kluster, P2.
 - **Lokalisering:** F3-ellips (50 %/90 %) med MGRS, X1 parvisa horisontskärningar som kartlager (`Ä`), X9 egen GNSS-sensor som villkor, X8 varning när underlaget är tunt, och **X4 GNSS-referensstationer** (alla 64 EUREF/IGS-realtidsstationer i Norden och Östersjön via BKG, fri) med SNR per band, LOESS och Z-score, grupperade per land och som kartlager (`Shift+S`).
-- **Flygplatser och flygradio:** FLYGPLATSER i grundkartan, alltid på och oberoende av ATC: alla svenska linjeflygplatser och stora militära, de största i Norden, Baltikum och Polen samt Kaliningrad (122 st, OurAirports). LYSSNA spelar strömmen i STV:s fönster FLYGRADIO · MOTTAGARE (*Inbyggd flygradio*, på som standard, i REGLAGE och INSTÄLLNINGAR, `Shift+M`); flygplatser utan ström visar frekvenser och en grå LYSSNA. Om strömmen inte går att spela: STRÖM EJ TILLGÄNGLIG med länk till webbläsaren. Startfördröjning 30–40 s, se [docs/v040.md](docs/v040.md).
+- **Flygplatser och flygradio:** FLYGPLATSER i grundkartan, alltid på och oberoende av ATC: alla svenska linjeflygplatser och stora militära, de största i Norden, Baltikum och Polen samt Kaliningrad (122 st, OurAirports). LYSSNA spelar strömmen i STV:s fönster FLYGRADIO · MOTTAGARE (*Inbyggd flygradio*, på som standard, i REGLAGE och INSTÄLLNINGAR, `Shift+M`); flygplatser utan ström visar frekvenser och en grå LYSSNA. Flera stationer samtidigt (högst 6), ett fönster per station med egen volym och TYST; – minimerar till en docka ovanför statusraden (`Shift+A`: alla). Ljud inom ~5 s via en lokal genomkoppling på 127.0.0.1 (byten vidare direkt, inget spelas in, cachas eller sparas). Om strömmen inte går att spela: STRÖM EJ TILLGÄNGLIG med länk till webbläsaren, se [docs/v040.md](docs/v040.md).
 - **Flygplansfoton:** litet foto från Planespotters.net i luftfartygets målruta (bara vid klick, med fotograf och länk; kan stängas av i INSTÄLLNINGAR).
 - **Lugnare H3-hex:** inga kantlinjer för friska celler, finare celler när du zoomar in.
 - **Hela området:** NOTAM för ESAA, ENOR, EFIN, EKDK, EETT, EVRR, EYVL, EPWW och UMKK, sjövarningar för hela Östersjön och nyheter från Norden och Baltikum som OSINT-tips; LÄGESSTATISTIK och dagsrapporten per område (Finska viken, Baltikum, Gotland m.fl.).
@@ -229,7 +229,7 @@ Flaggning: NIC under den inlärda baslinjen (högst den fasta gränsen 7) eller 
 | [Sjöfartsverket](https://navvarn.sjofartsverket.se/) | Navigationsvarningar/NAVTEX | Offentliga varningar |
 | [NOAA SWPC](https://www.swpc.noaa.gov/) | Rymdväder (Kp) | Public domain |
 | [LFV](https://www.lfv.se/) | Luftrum, ATC-sektorer och restriktionsområden | CC BY 4.0 |
-| [Flygradio Live](https://flygradiolive.se/) | Stationslista (namn, frekvenser) och uppspelning av deras öppna strömmar | Ljudet kommer direkt från deras server; STV spelar inte in eller vidarebefordrar |
+| [Flygradio Live](https://flygradiolive.se/) | Stationslista (namn, frekvenser) och uppspelning av deras öppna strömmar | Ljudet hämtas från deras öppna ström via STV:s lokala genomkoppling (127.0.0.1, bara byten vidare live); STV spelar inte in, cachar eller sparar |
 | [OurAirports](https://ourairports.com/) | Flygplatser (namn, positioner) och frekvenser för flygplatser utan ström | Public domain |
 | [Planespotters.net](https://www.planespotters.net/) | Flygplansfoton i målrutan (foto-API) | Fotografen krediteras med länk; bilden visas direkt från Planespotters, svaret sparas högst 24 h |
 | [OpenFreeMap](https://openfreemap.org/) / OpenStreetMap | Bakgrundskarta | ODbL (© OpenStreetMap-bidragsgivare) |
@@ -244,7 +244,7 @@ Programvara: FastAPI, SQLite, MapLibre GL JS, Leaflet, H3, PyInstaller och Inno 
 - Landmodellen för AIS-spoofing är grov; alla AIS-spoofinglarm är tips.
 - NOTAM och navigationsvarningar läses från offentliga webbsidor och kan behöva justeras om sidorna ändras.
 - ATC-sektorer finns bara för Sverige (grannländerna saknar motsvarande fria data).
-- Flygradio Lives strömmar sänds bara när deras mottagare är igång. Deras server skickar ett dubbelt CORS-huvud, så strömmen startar efter 30–40 s buffring och nivåmätaren är tom.
+- Flygradio Lives strömmar sänds bara när deras mottagare är igång. Deras server skickar ett dubbelt CORS-huvud (`*, *`), som webbläsaren avvisar; därför går ljudet via STV:s **lokala genomkoppling**: en liten server som bara lyssnar på 127.0.0.1 (egen, slumpad port), hämtar `https://flygradiolive.se/live/<station>.mp3` och skickar byten vidare direkt med ett giltigt CORS-huvud samt Referer och User-Agent. Inget spelas in, cachas eller skrivs till disk; en uppkoppling per öppet mottagarfönster (högst 6), som stängs när fönstret stängs. Den tar bara emot Flygradio Lives stationsnamn och är ingen öppen proxy.
 - aisstream.io stängs 31 december 2026.
 
 ## CI (GitHub Actions)
