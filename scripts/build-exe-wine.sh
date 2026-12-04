@@ -21,6 +21,9 @@ if [[ -z "$VERSION" ]]; then
 print(re.search(r'(?m)^version\s*=\s*\"([^\"]+)\"', t).group(1))")"
 fi
 
+# Never let a developer's API key reach the Windows build (Wine inherits the environment).
+unset AISSTREAM_API_KEY AISSTREAM_KEY STV_AISSTREAM_KEY AISHUB_USERNAME BARENTSWATCH_CLIENT_SECRET 2>/dev/null || true
+
 export WINEPREFIX="${WINEPREFIX:-$REPO_ROOT/.wine-build}"
 export WINEARCH=win64
 export WINEDLLOVERRIDES="${WINEDLLOVERRIDES:-mscoree=d;mshtml=d;winemenubuilder.exe=d}"
