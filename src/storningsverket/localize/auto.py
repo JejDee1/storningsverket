@@ -30,6 +30,21 @@ def _history(conn: Any, now: float, minutes: float = 75.0) -> list[dict[str, Any
     return [{"t": jam._ts(r["ts"]), "track_id": r["track_id"], "lat": r["lat"], "lon": r["lon"], "area_50_km2": r["area_50_km2"]} for r in rows]
 
 
+def _recent_vessels(conn: Any, now: float, max_age_s: float = 1200.0) -> list[dict[str, Any]]:
+    from storningsverket.lookup import enrich_vessel
+
+    since = jam._iso(now - max_age_s)
+    try:
+        last = conn.execute("SELECT MAX(ts) AS ts FROM ais_observations WHERE ts >= ?", (since,)).fetchone()
+        if not last or not last["ts"]:
+            return []
+        rows = conn.execute("SELECT mmsi, name, ship_type, lat, lon, sog, cog, heading FROM ais_observations WHERE ts = ?",
+                            (last["ts"],)).fetchall()
+    except Exception:  # noqa: BLE001
+        return []
+    return [enrich_vessel(dict(r)) for r in rows]
+
+
 def run_once(settings: Any, *, now: float | None = None, store: bool = True, minutes: float | None = None) -> dict[str, Any]:
     from storningsverket.db import connect, insert_heatmap, session
     from storningsverket.geo import to_mgrs
@@ -41,9 +56,18 @@ def run_once(settings: Any, *, now: float | None = None, store: bool = True, min
         try:
             rows = jam.window_rows(conn, minutes=minutes, now=now)
             hist = _history(conn, now)
+            vessels = _recent_vessels(conn, now)
         finally:
             conn.close()
         res = jam.estimate(rows, now=now, minutes=minutes)
+        try:  # v0.5.0 (c): OSINT site list as a prior that the data can override
+            from storningsverket.localize.sites import apply_prior, load as load_sites
+
+            site_list = load_sites(settings)
+            for e in res["estimates"]:
+                apply_prior(e, site_list)
+        except Exception:  # noqa: BLE001 - the prior is optional
+            pass
         ests = jam.track([{**h} for h in hist], res["estimates"], now)
         for e in ests:
             th = [h for h in hist if h["track_id"] == e["track_id"]] + [{"t": now, "lat": e["lat"], "lon": e["lon"], "area_50_km2": e["area_50_km2"]}]
@@ -51,6 +75,16 @@ def run_once(settings: Any, *, now: float | None = None, store: bool = True, min
             e["track"] = [[round(h["lon"], 4), round(h["lat"], 4), jam._iso(h["t"])] for h in th[-24:]]
             e["mgrs"] = jam_mgrs = to_mgrs(e["lat"], e["lon"], 4)
             mv = f" · rörlig ≈ {e['speed_kn']:.0f} kn mot {e['course_deg']}° (trolig fartygsburen)" if e.get("moving") else ""
+            if e.get("moving"):
+                from storningsverket.localize.shipcorr import candidates
+
+                e["ship_candidates"] = candidates(e, vessels)
+                if e["ship_candidates"]:
+                    c0 = e["ship_candidates"][0]
+                    mv += f" · kandidatfartyg (ej bekräftat): {c0['name'] or c0['mmsi']}" + (
+                        f" +{len(e['ship_candidates']) - 1}" if len(e["ship_candidates"]) > 1 else "")
+            if e.get("site"):
+                mv += f" · nära OSINT-plats {e['site']['name']} ({e['site']['dist_km']} km)"
             e["label"] = (f"STÖRKÄLLA {e['track_id']} ≈ {jam_mgrs} · {e['lat']:.2f} N {e['lon']:.2f} E · 50 %: {int(e['area_50_km2'] or 0)} km²"
                           f" · {e['quality'].upper()}{mv}")
         res["ts"] = jam._iso(now)

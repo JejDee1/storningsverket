@@ -2158,6 +2158,8 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
     "map-menu": () => openCtxAtCenter(),
     "owner-filter": () => cycleOwnerFilter(),
     "layer-pairwise": () => window.STV40 && window.STV40.togglePairwise(),
+    "layer-jamsites": () => window.STV40 && window.STV40.toggleJamSites(),
+    "jamsites-edit": () => window.STV40 && window.STV40.toggleJamSitesEdit(),
     "sound": () => window.STV40 && window.STV40.toggleSound(),
     "feed-adsb": () => window.STV40 && window.STV40.toggleFeed("adsb"),
     "feed-digitraffic": () => window.STV40 && window.STV40.toggleFeed("digitraffic"),
@@ -2218,6 +2220,8 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
     if (k === "m" && e.shiftKey) return "radio-player";
     if (k === "t" && e.shiftKey) return "layer-tracks";
     if (k === "n" && e.shiftKey) return "labels";
+    if (k === "p" && e.shiftKey) return "layer-jamsites";
+    if (k === "o" && e.shiftKey) return "jamsites-edit";
     if (k === "j" && e.shiftKey) return "vs-type-cycle";
     if (k === "a" && e.shiftKey) return "radio-min-all";
     if (k === "Tab" && e.shiftKey) return "alert-prev";

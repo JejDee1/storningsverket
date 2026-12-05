@@ -36,6 +36,7 @@
     else if (which === "osint") show($("osint-dlg"), false);
     else if (which === "cases") show($("cases-dlg"), false);
     else if (which === "quality") show($("qual-dlg"), false);
+    else if (which === "jamsites") show($("js-dlg"), false);
   });
 
   /* ---- Window manager: one shared z-order for every window ----
@@ -1406,6 +1407,7 @@
       layout: { "text-field": ["get", "label"], "text-size": 11, "text-offset": [0, 1.2], "text-anchor": "top", "text-font": ["Noto Sans Regular"] },
       paint: { "text-color": "#ffd8b0", "text-halo-color": "#070908", "text-halo-width": 1 },
     });
+    map.on("click", "jam-pt", (e) => { const f = e.features && e.features[0]; if (f) jamCard(f.properties.track_id); });
     return map;
   }
   function orientedEllipse(lat, lon, aKm, bKm, bearingDeg, hpd) {
@@ -1453,11 +1455,148 @@
           feats.push({ type: "Feature", properties: { kind: "track" }, geometry: { type: "LineString", coordinates: e.track.map((p) => [p[0], p[1]]) } });
         }
         if (e.show_point) {
-          feats.push({ type: "Feature", properties: { kind: "peak", label: e.label || "STÖRKÄLLA" }, geometry: { type: "Point", coordinates: [e.lon, e.lat] } });
+          feats.push({ type: "Feature", properties: { kind: "peak", label: e.label || "STÖRKÄLLA", track_id: e.track_id }, geometry: { type: "Point", coordinates: [e.lon, e.lat] } });
         }
       }
       if (map.getSource("jam")) map.getSource("jam").setData({ type: "FeatureCollection", features: feats });
       if (window.STV && window.STV.jamStatus) window.STV.jamStatus(j);
+    } catch (_) { /* ignore */ }
+  }
+
+  /* ---- v0.5.0 (c): known / suspected jammer sites (OSINT tips) – layer (Shift+P) and editor (Shift+O) ---- */
+  let jsOn = (() => { try { return window.localStorage.getItem("stv.jamsites") !== "0"; } catch (_) { return true; } })();
+  let jsSites = [];
+  const JS_COL = ["match", ["get", "confidence"], "hög", "#c78bff", "medel", "#a47be0", "#8a7aa8"];
+  function ensureJsLayer() {
+    const map = window.STV && window.STV.map;
+    if (!map || map.getSource("jamsites")) return map;
+    if (!styleReady(map, "jamsites", paintJamSites)) return null;
+    map.addSource("jamsites", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+    const vis = jsOn ? "visible" : "none";
+    map.addLayer({ id: "js-fill", type: "fill", source: "jamsites", filter: ["==", ["get", "kind"], "area"], layout: { visibility: vis },
+      paint: { "fill-color": JS_COL, "fill-opacity": ["case", ["==", ["get", "status"], "historisk"], 0.03, 0.08] } });
+    map.addLayer({ id: "js-line", type: "line", source: "jamsites", filter: ["==", ["get", "kind"], "area"], layout: { visibility: vis },
+      paint: { "line-color": JS_COL, "line-width": 1.2, "line-dasharray": [3, 2], "line-opacity": ["case", ["==", ["get", "status"], "historisk"], 0.4, 0.85] } });
+    map.addLayer({ id: "js-pt", type: "circle", source: "jamsites", filter: ["==", ["get", "kind"], "point"], layout: { visibility: vis },
+      paint: { "circle-radius": 4, "circle-color": "#070908", "circle-stroke-color": JS_COL, "circle-stroke-width": 2 } });
+    map.addLayer({ id: "js-label", type: "symbol", source: "jamsites", filter: ["==", ["get", "kind"], "point"], minzoom: 4.5, layout: { visibility: vis,
+      "text-field": ["get", "label"], "text-font": ["Noto Sans Regular"], "text-size": 10.5, "text-offset": [0, 1.1], "text-anchor": "top", "text-optional": true },
+      paint: { "text-color": "#d9c2ff", "text-halo-color": "#070908", "text-halo-width": 1.2 } });
+    map.on("click", "js-pt", (e) => { const f = e.features && e.features[0]; if (f) siteCard(f.properties.id); });
+    return map;
+  }
+  async function paintJamSites() {
+    const map = ensureJsLayer();
+    if (!map) return;
+    try {
+      const d = await (await fetch("/api/jammer-sites")).json();
+      jsSites = d.sites || [];
+      if (map.getSource("jamsites")) map.getSource("jamsites").setData(d.geojson);
+    } catch (_) { /* ignore */ }
+  }
+  function toggleJamSites() {
+    const map = ensureJsLayer();
+    jsOn = !jsOn;
+    if (map) ["js-fill", "js-line", "js-pt", "js-label"].forEach((id) => { if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", jsOn ? "visible" : "none"); });
+    try { window.localStorage.setItem("stv.jamsites", jsOn ? "1" : "0"); } catch (_) { /* ignore */ }
+    if (jsOn) paintJamSites();
+    toast40(jsOn ? "STÖRPLATSER (OSINT) visas – tips, inte fakta" : "STÖRPLATSER (OSINT) dolda");
+    repaintControls();
+  }
+  const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  function srcLinks(srcs) {
+    return (srcs || []).map((x) => x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.title || x.url)}</a>` : esc(x.title)).join("<br>");
+  }
+  function siteCard(id) {
+    const st = jsSites.find((x) => x.id === id);
+    if (!st) return;
+    showInfo(`OSINT: ${esc(st.name)}`, `<p>${esc(st.kind)} · säkerhet <b>${esc(st.confidence)}</b> · ${esc(st.status)} · radie ${esc(st.radius_km)} km<br>${Number(st.lat).toFixed(4)} N ${Number(st.lon).toFixed(4)} E</p><p>${esc(st.note)}</p><p class="set-note">Källor:<br>${srcLinks(st.sources)}</p><p class="set-note">Tips från öppna källor, inte fakta. Används som svag förhandsvikt som data kan köra över.</p>`);
+  }
+  function showInfo(title, html) {
+    const dlg = $("js-dlg");
+    if (!dlg) return;
+    $("js-title").textContent = title;
+    $("js-body").innerHTML = html;
+    $("js-actions-edit").style.display = "none";
+    show(dlg, true);
+  }
+  function siteRow(st, i) {
+    const srcTxt = (st.sources || []).map((x) => (x.title || "") + (x.url ? " | " + x.url : "")).join("\n");
+    const sel = (name, opts, v) => `<select data-f="${name}">${opts.map((o) => `<option${o === v ? " selected" : ""}>${o}</option>`).join("")}</select>`;
+    return `<fieldset class="js-row" data-i="${i}"><legend>${esc(st.name || "Ny plats")}</legend>
+      <input type="hidden" data-f="id" value="${esc(st.id)}">
+      <label>Namn <input data-f="name" value="${esc(st.name)}"></label>
+      <label>Lat <input data-f="lat" inputmode="decimal" size="8" value="${esc(st.lat)}"></label>
+      <label>Lon <input data-f="lon" inputmode="decimal" size="8" value="${esc(st.lon)}"></label>
+      <label>Radie km <input data-f="radius_km" inputmode="decimal" size="5" value="${esc(st.radius_km)}"></label>
+      <label>Säkerhet ${sel("confidence", ["hög", "medel", "låg"], st.confidence || "låg")}</label>
+      <label>Status ${sel("status", ["aktiv", "historisk"], st.status || "aktiv")}</label>
+      <label>Typ <input data-f="kind" value="${esc(st.kind || "störning")}"></label>
+      <label class="wide">Anteckning <textarea data-f="note" rows="2">${esc(st.note)}</textarea></label>
+      <label class="wide">Källor (en per rad: titel | https://…) <textarea data-f="sources" rows="3">${esc(srcTxt)}</textarea></label>
+      <div class="set-note">${srcLinks(st.sources)}</div>
+      <button type="button" class="js-del" data-i="${i}">TA BORT</button></fieldset>`;
+  }
+  async function openJamSites() {
+    const dlg = $("js-dlg");
+    if (!dlg) return;
+    await paintJamSites();
+    $("js-title").textContent = "STÖRPLATSER (OSINT)";
+    $("js-actions-edit").style.display = "";
+    $("js-msg").textContent = "";
+    $("js-body").innerHTML = `<p class="set-note">Kända eller misstänkta störplatser från öppna källor, med källa och säkerhet. Tips, inte fakta. Listan används som svag förhandsvikt i den automatiska pejlingen, och data kör alltid över den. Historiska platser visas men används inte.</p>` + jsSites.map(siteRow).join("");
+    show(dlg, true);
+  }
+  function readRows() {
+    return [...document.querySelectorAll("#js-body .js-row")].map((fs) => {
+      const o = {};
+      fs.querySelectorAll("[data-f]").forEach((el) => { o[el.dataset.f] = el.value; });
+      o.sources = String(o.sources || "").split("\n").map((l) => l.trim()).filter(Boolean).map((l) => {
+        const k = l.lastIndexOf("|");
+        return k >= 0 ? { title: l.slice(0, k).trim(), url: l.slice(k + 1).trim() } : (l.startsWith("http") ? { title: l, url: l } : { title: l, url: "" });
+      });
+      return o;
+    });
+  }
+  async function saveJamSites() {
+    const msg = $("js-msg");
+    try {
+      const r = await fetch("/api/jammer-sites", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sites: readRows() }) });
+      const d = await r.json();
+      if (!r.ok || !d.ok) { msg.textContent = "Kunde inte spara: " + (d.error || r.status); return; }
+      jsSites = d.sites;
+      const map = ensureJsLayer();
+      if (map && map.getSource("jamsites")) map.getSource("jamsites").setData(d.geojson);
+      msg.textContent = "Sparat (" + d.sites.length + " platser). Används från nästa beräkning.";
+      openJamSites().then(() => { $("js-msg").textContent = "Sparat (" + d.sites.length + " platser)."; });
+    } catch (err) { msg.textContent = "Kunde inte spara: " + err; }
+  }
+  document.addEventListener("click", (e) => {
+    if (e.target.closest("#js-add")) {
+      jsSites = readRows().concat([{ id: "", name: "Ny plats", lat: 57.5, lon: 20.0, radius_km: 20, confidence: "låg", status: "aktiv", kind: "störning", note: "", sources: [] }]);
+      $("js-body").innerHTML = jsSites.map(siteRow).join("");
+    } else if (e.target.closest("#js-save")) {
+      saveJamSites();
+    } else if (e.target.closest(".js-del")) {
+      const i = Number(e.target.closest(".js-del").dataset.i);
+      jsSites = readRows().filter((_, k) => k !== i);
+      $("js-body").innerHTML = jsSites.map(siteRow).join("");
+    }
+  });
+  function toggleJamSitesEdit() {
+    const dlg = $("js-dlg");
+    if (dlg && !dlg.classList.contains("hidden")) show(dlg, false); else openJamSites();
+  }
+  /* click on an automatic jammer estimate: details, OSINT site nearby, AIS candidates (never certain) */
+  async function jamCard(trackId) {
+    try {
+      const j = await (await fetch("/api/jammers")).json();
+      const e = (j.estimates || []).find((x) => String(x.track_id) === String(trackId));
+      if (!e) return;
+      const site = e.site ? `<p>Nära OSINT-plats: <b>${esc(e.site.name)}</b> (${esc(e.site.dist_km)} km, säkerhet ${esc(e.site.confidence)}).</p>` : "";
+      const cands = (e.ship_candidates || []).map((c) => `<li>${esc(c.name || "(namnlös)")} · MMSI ${esc(c.mmsi)} · ${esc(c.ship_type_label)} – ${esc(c.why)}</li>`).join("");
+      const ships = e.moving ? (cands ? `<p><b>Kandidatfartyg</b> (ej bekräftat; AIS kan vara avstängd eller falsk, och en störsändare kan finnas ombord på ett fartyg utan AIS):</p><ul>${cands}</ul>` : "<p>Rörlig källa men inget AIS-fartyg passar i läge, fart och kurs.</p>") : "";
+      showInfo("STÖRKÄLLA " + esc(e.track_id), `<p>${esc(e.label)}</p><p>${esc(e.n_aircraft)} flygplan, ${esc(e.n_boundary)} gränspassager. Radiohorisont-modell; uppskattning, inte en exakt position.${e.prior_applied ? " OSINT-listan har använts som svag förhandsvikt." : ""}</p>${site}${ships}`);
     } catch (_) { /* ignore */ }
   }
 
@@ -1821,6 +1960,8 @@
     if (id === "daily-report") return drOpen();
     if (id === "wizard") return dlgOpen("wiz-dlg");
     if (id === "layer-pairwise") return pwOn;
+    if (id === "layer-jamsites") return jsOn;
+    if (id === "jamsites-edit") return dlgOpen("js-dlg");
     if (id === "layer-rinex") return rinexOn;
     if (id === "layer-radio") return radioOn;
     if (id === "radio-player") return !!radioPrefs.radio_player;
@@ -1849,6 +1990,7 @@
     paintRadioLayer();  // airports are part of the base map, always drawn at start
     try { if (window.localStorage.getItem("stv.atc") === "1") setAtcVisible(true); } catch (_) { /* ignore */ }
     paintJammer();
+    paintJamSites();
     paintQualityBanner();
     let noAuto = false;  // automated UI tests: no automatic popups (report / first-run guide)
     try { noAuto = window.localStorage.getItem("stv.test.noauto") === "1"; } catch (_) { /* ignore */ }
@@ -2034,7 +2176,7 @@
     bringToFront, closeAllCards, toggleCards, cardsOpen: () => cards.length, openCard, toggleAtc, openDaily, closeDaily, toggleDaily, setAtcVisible, atcOn: () => atcOn,
     toggleDebug, openDebug, openReport, openArchive, openWizard, beep,
     toggleOsint, openOsint, toggleCases, openCases, toggleQuality, openQuality,
-    togglePairwise, toggleRinexLayer, toggleRadioLayer, isRadioOn: () => radioOn, setPhotosPref, paintPhoto, radioPrefs: () => ({ ...radioPrefs }), radioState: () => radioStateOf(radioActive), radioStates: () => [...radios.values()].map(radioStateOf), toggleMinAll, minimizeRadio: (key, on) => { const r = radios.get(key); if (r) minimize(r, on !== false); }, setRadioMuted: (key, on) => { const r = radios.get(key); if (r) setMuted(r, on); }, closeRadio: (key) => { const r = radios.get(key); if (r) closeOne(r); }, radioMax: RADIO_MAX, openRadioBox, playRadio, stopRadio, setRadioPlayerPref, loadPrefs, toggleSound, setSound, toggleFeed, loadFeeds, pressed, repaintControls, paintJammer,
+    togglePairwise, toggleRinexLayer, toggleRadioLayer, isRadioOn: () => radioOn, setPhotosPref, paintPhoto, radioPrefs: () => ({ ...radioPrefs }), radioState: () => radioStateOf(radioActive), radioStates: () => [...radios.values()].map(radioStateOf), toggleMinAll, minimizeRadio: (key, on) => { const r = radios.get(key); if (r) minimize(r, on !== false); }, setRadioMuted: (key, on) => { const r = radios.get(key); if (r) setMuted(r, on); }, closeRadio: (key) => { const r = radios.get(key); if (r) closeOne(r); }, radioMax: RADIO_MAX, openRadioBox, playRadio, stopRadio, setRadioPlayerPref, loadPrefs, toggleSound, setSound, toggleFeed, loadFeeds, pressed, repaintControls, paintJammer, toggleJamSites, toggleJamSitesEdit, paintJamSites, jamCard,
     CLOSE_ALL: CLOSE_ALL(),
   };
 })();

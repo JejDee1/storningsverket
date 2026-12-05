@@ -787,3 +787,15 @@ a.ext-link { font-size: 10.5px; text-transform: uppercase; white-space: nowrap; 
 #rad-box .rad-ctl-role { color: #ffb000; }
 #rad-box .rad-ctl, #rad-box .rad-ctl-role { cursor: help; }
 .rad-ctl-badge { margin-left: auto; padding: 0 5px; border: 1px solid #ffb000; color: #ffb000; font-size: 10px; font-weight: 700; line-height: 14px; border-radius: 2px; cursor: help; }
+
+/* v0.5.0 (c): STÖRPLATSER editor */
+.js-card { max-width: 920px; }
+#js-body { max-height: 62vh; overflow: auto; }
+.js-row { border: 1px solid var(--line, #24332c); margin: 0 0 10px; padding: 6px 10px; display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: flex-end; }
+.js-row legend { color: #d9c2ff; letter-spacing: .06em; }
+.js-row label { display: flex; flex-direction: column; font-size: 11px; gap: 2px; }
+.js-row label.wide { flex-basis: 100%; }
+.js-row input, .js-row select, .js-row textarea { background: #070908; color: inherit; border: 1px solid #2b3d34; font: inherit; padding: 3px 5px; }
+.js-row textarea { width: 100%; box-sizing: border-box; }
+.js-row .set-note { flex-basis: 100%; overflow-wrap: anywhere; }
+#js-body a { color: #c78bff; }

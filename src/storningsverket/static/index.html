@@ -200,6 +200,8 @@
           <button type="button" class="wide" data-act="owner-filter" title="Visa alla, militära, statliga eller civila luftfartyg"><span class="lbl" id="ctl-owner-label">VISA: ALLA</span><kbd>J</kbd></button>
           <button type="button" data-act="heat-recompute"><span class="lbl">RÄKNA OM</span><kbd>Shift+K</kbd></button>
           <button type="button" data-act="layer-pairwise" aria-pressed="false" title="Parvisa horisontskärningar per 10 km-ruta"><span class="lbl">SKÄRNINGAR</span><kbd>Ä</kbd></button>
+          <button type="button" data-act="layer-jamsites" aria-pressed="true" title="Kända/misstänkta störplatser från öppna källor (tips, inte fakta)"><span class="lbl">STÖRPLATSER (OSINT)</span><kbd>Shift+P</kbd></button>
+          <button type="button" data-act="jamsites-edit" aria-pressed="false" title="Visa och redigera listan över störplatser med källor och säkerhet"><span class="lbl">REDIGERA STÖRPLATSER</span><kbd>Shift+O</kbd></button>
           <button type="button" data-act="layer-rinex" aria-pressed="false" title="GNSS-referensstationer (EUREF/IGS) i hela Norden och Östersjön"><span class="lbl">REFERENSSTATIONER</span><kbd>Shift+S</kbd></button>
           <button type="button" data-act="layer-radio" aria-pressed="true" title="Flygplatser i grundkartan (alltid på från start, oberoende av ATC-sektorer). Shift+F döljer dem tillfälligt."><span class="lbl">FLYGPLATSER</span><kbd>Shift+F</kbd></button>
           <button type="button" data-act="radio-player" aria-pressed="true" title="Inbyggd flygradio: LYSSNA spelar i STV:s MOTTAGARE (PÅ) eller öppnar flygradiolive.se (AV). Samma inställning som i INSTÄLLNINGAR."><span class="lbl">FLYGRADIO</span><kbd>Shift+M</kbd></button>
@@ -500,6 +502,8 @@
           <tr><td>Home / End</td><td>Uppspelning: första / sista bilden</td></tr>
           <tr><td>M (under uppspelning)</td><td>Uppspelning: hastighet 1× / 10× / 60×</td></tr>
           <tr><td>K</td><td>Lager: sannolikhetskarta för störkällans position</td></tr>
+          <tr><td>Shift+P</td><td>Störplatser (OSINT) på kartan av/på</td></tr>
+          <tr><td>Shift+O</td><td>Visa och redigera störplatser med källor och säkerhet</td></tr>
           <tr><td>Shift+N</td><td>Namnetiketter på luftfartyg och fartyg av/på</td></tr>
           <tr><td>Shift+J</td><td>Fartygstyper: alla, sedan en typ i taget (välj flera i REGLAGE → FARTYGSTYPER)</td></tr>
           <tr><td>Shift+K</td><td>Räkna om störkällorna nu (annars automatiskt var 5:e minut)</td></tr>
@@ -718,6 +722,18 @@
       <div class="home-actions">
         <button type="button" id="cases-export">EXPORTERA TXT</button>
         <button type="button" data-close="cases">STÄNG</button>
+      </div>
+    </div>
+  </div>
+  <div id="js-dlg" class="home-dlg hidden" role="dialog" aria-modal="true" aria-labelledby="js-title" aria-hidden="true">
+    <div class="home-card js-card">
+      <div class="home-head"><h1 id="js-title">STÖRPLATSER (OSINT)</h1>
+        <button type="button" class="dlg-x" data-close="jamsites" aria-label="Stäng" title="Stäng (Esc)">✕</button></div>
+      <div id="js-body" class="osint-list">Hämtar …</div>
+      <div id="js-msg" class="set-note" aria-live="polite"></div>
+      <div class="home-actions">
+        <span id="js-actions-edit"><button type="button" id="js-add">LÄGG TILL</button> <button type="button" id="js-save">SPARA</button></span>
+        <button type="button" data-close="jamsites">STÄNG</button>
       </div>
     </div>
   </div>

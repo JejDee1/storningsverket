@@ -1406,6 +1406,26 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         out["interval_s"] = INTERVAL_S
         return out
 
+    @app.get("/api/jammer-sites")
+    def api_jammer_sites() -> dict[str, Any]:
+        """v0.5.0 (c): known / suspected jammer sites (OSINT tips with sources and confidence)."""
+        from storningsverket.localize.sites import geojson, load
+
+        sites = load(settings)
+        return {"sites": sites, "geojson": geojson(sites)}
+
+    @app.put("/api/jammer-sites")
+    def api_jammer_sites_put(request: Request, body: dict[str, Any] = Body(...)) -> Any:
+        if (bad := _foreign(request)) is not None:
+            return bad
+        from storningsverket.localize.sites import geojson, save
+
+        try:
+            sites = save(settings, list(body.get("sites") or []))
+        except ValueError as exc:
+            return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
+        return {"ok": True, "sites": sites, "geojson": geojson(sites)}
+
     @app.get("/api/lage-stats")
     def api_lage_stats(hours: float = Query(default=24.0, ge=1.0, le=168.0)) -> dict[str, Any]:
         from storningsverket.lage_stats import build_series
