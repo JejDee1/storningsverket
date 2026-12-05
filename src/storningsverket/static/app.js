@@ -214,6 +214,7 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
     const f = (base) => (own ? ["all", base, own] : base);
     if (map.getLayer("ac-dot")) map.setFilter("ac-dot", f(["!=", ["get", "degraded"], 1]));
     if (map.getLayer("ac-deg")) map.setFilter("ac-deg", f(["==", ["get", "degraded"], 1]));
+    if (map.getLayer("ac-lbl")) map.setFilter("ac-lbl", own);
     setText("st-owner", "VISA " + OWNER_FILTER_TXT[state.ownerFilter]);
     setClass("st-owner", state.ownerFilter === "all" ? "" : "warn");
     setText("ctl-owner-label", "VISA: " + OWNER_FILTER_TXT[state.ownerFilter]);
@@ -223,6 +224,42 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
     try { localStorage.setItem("stv.owner.filter", state.ownerFilter); } catch (_) { /* private mode */ }
     applyOwnerFilter();
     window.dispatchEvent(new Event("stv:data"));
+  }
+  /* ---- v0.5.0 vessel-type filter (REGLAGE → FARTYGSTYPER, Shift+J cycles one type at a time) ---- */
+  const VS_TYPES = ["cargo", "tanker", "passenger", "fishing", "tug", "hsc", "leisure", "authority", "military", "other", "unknown"];
+  const VS_TYPE_TXT = { cargo: "LAST", tanker: "TANK", passenger: "PASSAGERARE", fishing: "FISKE", tug: "BOGSER/ARBETE", hsc: "SNABBGÅENDE",
+    leisure: "SEGEL/FRITID", authority: "MYNDIGHET/SAR/LOTS", military: "MILITÄRA", other: "ÖVRIGA", unknown: "OKÄND TYP" };
+  state.vsHidden = (() => { try { return new Set(JSON.parse(localStorage.getItem("stv.vs.hidden") || "[]").filter((t) => VS_TYPES.includes(t))); } catch (_) { return new Set(); } })();
+  function vsTypeFilter() {
+    return state.vsHidden.size ? ["!", ["in", ["coalesce", ["get", "vclass"], "unknown"], ["literal", [...state.vsHidden]]]] : null;
+  }
+  function applyVesselFilter() {
+    const f = vsTypeFilter();
+    for (const id of ["vs-dot", "vs-vec", "vs-lbl"]) if (map.getLayer(id)) map.setFilter(id, f);
+    const shown = VS_TYPES.filter((t) => !state.vsHidden.has(t));
+    const txt = shown.length === VS_TYPES.length ? "ALLA" : shown.length === 1 ? VS_TYPE_TXT[shown[0]] : shown.length + "/" + VS_TYPES.length + " TYPER";
+    setText("ctl-vstype-label", "FARTYG: " + txt);
+    try { localStorage.setItem("stv.vs.hidden", JSON.stringify([...state.vsHidden])); } catch (_) { /* private mode */ }
+  }
+  function toggleVesselType(t) {
+    if (state.vsHidden.has(t)) state.vsHidden.delete(t); else state.vsHidden.add(t);
+    applyVesselFilter();
+  }
+  function cycleVesselType() {
+    // ALLA → only LAST → only TANK → … → ALLA
+    const shown = VS_TYPES.filter((t) => !state.vsHidden.has(t));
+    let next = null;
+    if (shown.length === 1) next = VS_TYPES[VS_TYPES.indexOf(shown[0]) + 1] || null;
+    else if (shown.length === VS_TYPES.length) next = VS_TYPES[0];
+    state.vsHidden = new Set(next ? VS_TYPES.filter((t) => t !== next) : []);
+    applyVesselFilter();
+  }
+  /* ---- v0.5.0 name labels for aircraft (callsign/reg) and vessels (name), Shift+N ---- */
+  state.labels = (() => { try { return localStorage.getItem("stv.labels") === "1"; } catch (_) { return false; } })();
+  function toggleLabels() {
+    state.labels = !state.labels;
+    try { localStorage.setItem("stv.labels", state.labels ? "1" : "0"); } catch (_) { /* private mode */ }
+    applyLayerVisibility();
   }
   function applyLayerVisibility() {
     const set = (id, on) => {
@@ -238,6 +275,9 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
     applyOwnerFilter();
     set("vs-dot", state.layers.vessels);
     set("vs-vec", state.layers.vessels);
+    set("ac-lbl", state.layers.aircraft && state.labels);
+    set("vs-lbl", state.layers.vessels && state.labels);
+    applyVesselFilter();
     set("rings-line", state.layers.rings);
     set("home-pt", state.layers.rings);
     set("alert-pt", state.layers.alerts);
@@ -264,7 +304,7 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
      display size × density like the aircraft, so edges stay sharp. ---- */
   const VS_COLORS = {
     cargo: "#58d06a", tanker: "#ff5c5c", passenger: "#4f8dff", fishing: "#ff9a3c", tug: "#3de0e8",
-    hsc: "#f2e04a", leisure: "#d67cff", authority: "#ffffff", other: "#a3b3ad", unknown: "#7f8c87",
+    hsc: "#f2e04a", leisure: "#d67cff", authority: "#ffffff", military: "#ff5fb4", other: "#a3b3ad", unknown: "#7f8c87",
   };
   const VS_SIZES = { s: 11, m: 15, l: 20, x: 26 }; // hull length in css px per zoom bucket
   const VS_ZOOM_STEPS = [6.5, 9.5, 12];
@@ -374,6 +414,8 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
         "icon-allow-overlap": true,
         "icon-ignore-placement": true,
       },
+      // v0.5.0: no new position for 60–120 s → fades before it is removed
+      paint: { "icon-opacity": ["-", 1, ["*", 0.7, ["coalesce", ["get", "stale"], 0]]] },
     };
   }
 
@@ -499,6 +541,27 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
         "icon-ignore-placement": true,
         "symbol-sort-key": ["case", ["==", ["get", "moving"], true], 1, 0],
       },
+      paint: { "icon-opacity": ["-", 1, ["*", 0.7, ["coalesce", ["get", "stale"], 0]]] },
+    });
+    map.addLayer({
+      id: "ac-lbl", type: "symbol", source: "aircraft", minzoom: 5,
+      layout: {
+        visibility: "none",
+        "text-field": ["coalesce", ["get", "flight"], ["get", "reg"], ["upcase", ["get", "icao"]]],
+        "text-font": ["Noto Sans Regular"], "text-size": 10.5, "text-offset": [0, 1.25], "text-anchor": "top",
+        "text-letter-spacing": 0.04, "text-optional": true,
+      },
+      paint: { "text-color": "#bfe8cf", "text-halo-color": "#070908", "text-halo-width": 1.3 },
+    });
+    map.addLayer({
+      id: "vs-lbl", type: "symbol", source: "vessels", minzoom: 6.5,
+      filter: ["has", "name"],
+      layout: {
+        visibility: "none",
+        "text-field": ["get", "name"],
+        "text-font": ["Noto Sans Regular"], "text-size": 10, "text-offset": [0, 1.15], "text-anchor": "top", "text-optional": true,
+      },
+      paint: { "text-color": ["match", ["get", "vclass"], ...Object.entries(VS_COLORS).flat(), VS_COLORS.unknown], "text-halo-color": "#070908", "text-halo-width": 1.3 },
     });
     /* SPÅR: last 2/5/10 min per aircraft, one segment per fix, coloured by that fix's NIC, fading with age */
     map.addLayer({
@@ -2038,6 +2101,20 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
     "view-split": () => setView("split"),
     "view-cycle": () => cycleView(),
     "layer-aircraft": () => toggleLayer("aircraft"),
+    "labels": () => toggleLabels(),
+    "vs-type-cycle": () => cycleVesselType(),
+    "vs-type-all": () => { state.vsHidden = new Set(); applyVesselFilter(); },
+    "vs-type-cargo": () => toggleVesselType("cargo"),
+    "vs-type-tanker": () => toggleVesselType("tanker"),
+    "vs-type-passenger": () => toggleVesselType("passenger"),
+    "vs-type-fishing": () => toggleVesselType("fishing"),
+    "vs-type-tug": () => toggleVesselType("tug"),
+    "vs-type-hsc": () => toggleVesselType("hsc"),
+    "vs-type-leisure": () => toggleVesselType("leisure"),
+    "vs-type-authority": () => toggleVesselType("authority"),
+    "vs-type-military": () => toggleVesselType("military"),
+    "vs-type-other": () => toggleVesselType("other"),
+    "vs-type-unknown": () => toggleVesselType("unknown"),
     "layer-vessels": () => toggleLayer("vessels"),
     "layer-hex": () => toggleLayer("hex"),
     "radio-min-all": () => window.STV40 && window.STV40.toggleMinAll(),
@@ -2140,6 +2217,8 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
     if (k === "f" && e.shiftKey) return "layer-radio";
     if (k === "m" && e.shiftKey) return "radio-player";
     if (k === "t" && e.shiftKey) return "layer-tracks";
+    if (k === "n" && e.shiftKey) return "labels";
+    if (k === "j" && e.shiftKey) return "vs-type-cycle";
     if (k === "a" && e.shiftKey) return "radio-min-all";
     if (k === "Tab" && e.shiftKey) return "alert-prev";
     if (state.playback.active) {
@@ -2270,6 +2349,8 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
       case "close-cards": return !!(window.STV40 && window.STV40.cardsOpen && window.STV40.cardsOpen() > 0);
       case "layer-aircraft": return L.aircraft;
       case "layer-vessels": return L.vessels;
+      case "labels": return !!state.labels;
+      case "vs-type-all": return state.vsHidden.size === 0;
       case "layer-hex": return L.hex;
       case "layer-tracks": return L.tracks;
       case "radio-min-all": return !!(window.STV40 && window.STV40.radioStates && window.STV40.radioStates().some((s) => s.min));
@@ -2286,6 +2367,7 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
       case "sensors": return !!state.snDlg;
       case "alert-detail": return !!state.selectedId;
       default:
+        if (id.startsWith("vs-type-") && VS_TYPES.includes(id.slice(8))) return !state.vsHidden.has(id.slice(8));
         if (window.STV40 && window.STV40.pressed) {
           const v = window.STV40.pressed(id);
           if (v !== undefined) return v;

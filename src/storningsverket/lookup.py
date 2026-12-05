@@ -99,16 +99,29 @@ def ship_type_label(code: Any) -> str | None:
 
 
 # ---- Vessel map symbol class (colour on the map) ----
-VESSEL_CLASSES = ("cargo", "tanker", "passenger", "fishing", "tug", "hsc", "leisure", "authority", "other", "unknown")
+VESSEL_CLASSES = ("cargo", "tanker", "passenger", "fishing", "tug", "hsc", "leisure", "authority", "military", "other", "unknown")
 VESSEL_CLASS_LABELS_SV = {
     "cargo": "Last", "tanker": "Tank", "passenger": "Passagerare", "fishing": "Fiske", "tug": "Bogser / arbete",
-    "hsc": "Snabbgående (HSC/WIG)", "leisure": "Segel / fritid", "authority": "Myndighet / SAR / lots / militär",
+    "hsc": "Snabbgående (HSC/WIG)", "leisure": "Segel / fritid", "authority": "Myndighet / SAR / lots", "military": "Militär",
     "other": "Övrigt", "unknown": "Okänd typ",
 }
 
 
-def vessel_class(code: Any, mmsi: Any = None) -> str:
-    """AIS ship type -> map colour class."""
+# Naval name prefixes in the region (AIS name field). A hint only: many warships sail without AIS.
+_NAVY_PREFIX = ("HMS ", "HSWMS ", "KNM ", "HDMS ", "FGS ", "ORP ", "EML ", "LNS ", "LVNS ", "BNS ", "HNLMS ",
+                "USNS ", "USS ", "FS ", "ESPS ", "ITS ", "NRP ", "TCG ", "HNOMS ", "FNS ", "SMS ")
+
+
+def vessel_class(code: Any, mmsi: Any = None, name: Any = None) -> str:
+    """AIS ship type -> map colour class (v0.5.0: military is its own class)."""
+    try:
+        if int(code) == 35:
+            return "military"
+    except (TypeError, ValueError):
+        pass
+    nm = " ".join(str(name or "").upper().split()) + " "
+    if any(nm.startswith(p) for p in _NAVY_PREFIX) or nm.startswith("WARSHIP "):
+        return "military"
     if str(mmsi or "").startswith("111"):
         return "authority"  # SAR aircraft
     try:
@@ -129,7 +142,7 @@ def vessel_class(code: Any, mmsi: Any = None) -> str:
         return "hsc"
     if n in (36, 37):
         return "leisure"
-    if n in (35, 50, 51, 55, 58):
+    if n in (50, 51, 55, 58):
         return "authority"
     if n <= 0:
         return "unknown"
@@ -216,7 +229,7 @@ def owner_category(db_flags: Any, flight: Any = None, operator: Any = None) -> s
 def enrich_vessel(props: dict[str, Any]) -> dict[str, Any]:
     props["ship_type_label"] = ship_type_label(props.get("ship_type"))
     props["flag"] = flag_from_mmsi(props.get("mmsi"))
-    props["vclass"] = vessel_class(props.get("ship_type"), props.get("mmsi"))
+    props["vclass"] = vessel_class(props.get("ship_type"), props.get("mmsi"), props.get("name"))
     rot, moving = vessel_course(props.get("heading"), props.get("cog"), props.get("sog"))
     props["rot"] = rot
     props["moving"] = moving

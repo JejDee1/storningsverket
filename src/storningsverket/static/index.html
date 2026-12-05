@@ -196,6 +196,7 @@
           <button type="button" data-act="layer-alerts" aria-pressed="false"><span class="lbl">LARMMARKÖRER</span><kbd>L</kbd></button>
           <button type="button" data-act="layer-spoof" aria-pressed="false"><span class="lbl">SPOOFING</span><kbd>P</kbd></button>
           <button type="button" data-act="layer-heat" aria-pressed="false"><span class="lbl">SANNOLIKHET</span><kbd>K</kbd></button>
+          <button type="button" data-act="labels" aria-pressed="false" title="Namnetiketter: anropssignal/registrering på luftfartyg, namn på fartyg"><span class="lbl">NAMNETIKETTER</span><kbd>Shift+N</kbd></button>
           <button type="button" class="wide" data-act="owner-filter" title="Visa alla, militära, statliga eller civila luftfartyg"><span class="lbl" id="ctl-owner-label">VISA: ALLA</span><kbd>J</kbd></button>
           <button type="button" data-act="heat-recompute"><span class="lbl">RÄKNA OM</span><kbd>Shift+K</kbd></button>
           <button type="button" data-act="layer-pairwise" aria-pressed="false" title="Parvisa horisontskärningar per 10 km-ruta"><span class="lbl">SKÄRNINGAR</span><kbd>Ä</kbd></button>
@@ -203,6 +204,24 @@
           <button type="button" data-act="layer-radio" aria-pressed="true" title="Flygplatser i grundkartan (alltid på från start, oberoende av ATC-sektorer). Shift+F döljer dem tillfälligt."><span class="lbl">FLYGPLATSER</span><kbd>Shift+F</kbd></button>
           <button type="button" data-act="radio-player" aria-pressed="true" title="Inbyggd flygradio: LYSSNA spelar i STV:s MOTTAGARE (PÅ) eller öppnar flygradiolive.se (AV). Samma inställning som i INSTÄLLNINGAR."><span class="lbl">FLYGRADIO</span><kbd>Shift+M</kbd></button>
           <button type="button" data-act="radio-min-all" aria-pressed="false" title="Mottagarfönster: minimera alla till dockan ovanför statusraden / återställ alla (ljudet fortsätter)"><span class="lbl">RADIODOCKA</span><kbd>Shift+A</kbd></button>
+        </div>
+      </section>
+      <section class="reglage-group" aria-label="Fartygstyper">
+        <h3>FARTYGSTYPER</h3>
+        <div class="reglage-grid">
+          <button type="button" class="wide" data-act="vs-type-cycle" title="Bläddra: alla typer, sedan en typ i taget"><span class="lbl" id="ctl-vstype-label">FARTYG: ALLA</span><kbd>Shift+J</kbd></button>
+          <button type="button" data-act="vs-type-all" aria-pressed="true" title="Visa alla fartygstyper"><span class="lbl">ALLA TYPER</span></button>
+          <button type="button" data-act="vs-type-cargo" aria-pressed="true" title="Visa/dölj last"><span class="lbl">LAST</span></button>
+          <button type="button" data-act="vs-type-tanker" aria-pressed="true" title="Visa/dölj tank"><span class="lbl">TANK</span></button>
+          <button type="button" data-act="vs-type-passenger" aria-pressed="true" title="Visa/dölj passagerare"><span class="lbl">PASSAGERARE</span></button>
+          <button type="button" data-act="vs-type-fishing" aria-pressed="true" title="Visa/dölj fiske"><span class="lbl">FISKE</span></button>
+          <button type="button" data-act="vs-type-tug" aria-pressed="true" title="Visa/dölj bogser/arbete"><span class="lbl">BOGSER/ARBETE</span></button>
+          <button type="button" data-act="vs-type-hsc" aria-pressed="true" title="Visa/dölj snabbgående"><span class="lbl">SNABBGÅENDE</span></button>
+          <button type="button" data-act="vs-type-leisure" aria-pressed="true" title="Visa/dölj segel/fritid"><span class="lbl">SEGEL/FRITID</span></button>
+          <button type="button" data-act="vs-type-authority" aria-pressed="true" title="Visa/dölj myndighet/sar/lots"><span class="lbl">MYNDIGHET/SAR/LOTS</span></button>
+          <button type="button" data-act="vs-type-military" aria-pressed="true" title="Visa/dölj militära"><span class="lbl">MILITÄRA</span></button>
+          <button type="button" data-act="vs-type-other" aria-pressed="true" title="Visa/dölj övriga"><span class="lbl">ÖVRIGA</span></button>
+          <button type="button" data-act="vs-type-unknown" aria-pressed="true" title="Visa/dölj okänd typ"><span class="lbl">OKÄND TYP</span></button>
         </div>
       </section>
       <section class="reglage-group" aria-label="Larm Och Mål">
@@ -418,7 +437,7 @@
         <p><b>ATC (Z):</b> svenska flygledningssektorer och kontrollzoner från LFV med namn, ritade under flygplatssymbolerna. Klick ger namn, höjder, anrop och frekvenser, KOPIERA och LYSSNA för de kanaler som Flygradio Live faktiskt sänder (till exempel Sweden Control, Stockholm Control, Göteborg Control och tornen).</p>
         <p><b>INBYGGD FLYGRADIO</b> (REGLAGE och INSTÄLLNINGAR, samma inställning, Shift+M) är <b>på</b> som standard. LYSSNA öppnar ett eget fönster <b>MOTTAGARE</b> per station, överst: frekvens, ICAO, läge, SIGNAL, NIVÅ, volym, LYSSNA (L), STOPPA (S), TYST (M), – (minimera) och ✕ (Esc). Du kan lyssna på <b>flera stationer samtidigt</b> (högst 6; den sjunde nekas med ett besked). Samma station igen lyfter fram det fönster som redan finns. <b>–</b> minimerar fönstret till <b>dockan</b> längst ned i kartytan, ovanför statusraden: ett chip per mottagare med ICAO, frekvens, en liten aktivitetslampa (grön vid tal) och LJUD av/på; ljudet fortsätter. Klick på ett chip återställer fönstret. <b>Shift+A</b> minimerar eller återställer alla. Ljudet börjar normalt inom ~5 s. Ljudet går via STV:s lokala genomkoppling: en liten server på 127.0.0.1 (egen port, bara den här datorn) som hämtar Flygradio Lives öppna ström och skickar byten vidare direkt med rätt CORS-, Referer- och User-Agent-huvuden. Inget spelas in, cachas eller skrivs till disk; en uppkoppling per öppet mottagarfönster, och den stängs när fönstret stängs. STRÖM EJ TILLGÄNGLIG visas bara när ett riktigt uppspelningsförsök misslyckats (strömmen svarar med fel, t.ex. stationen sänder inte, eller inget ljud inom 15 s). Fungerar i Firefox, Edge och Chrome: Chrome/Edge spelar via Media Source; Firefox (och reserv om Media Source inte ger ljud inom 4 s) avkodar ljudet i webbläsarens WebAudio i små bitar som spelas och släpps direkt. DEBUG-raden i fönstret visar värd, ljudväg (relä MSE / relä WebAudio), buffert, inkomna kB och senaste fel. Av: LYSSNA öppnar flygradiolive.se i webbläsaren.</p>
         <p class="vs-legend"><b>Fartygssymboler (AIS):</b> ett skrov som pekar i fartygets kurs (stävriktning, annars kurs över grund) när det går minst 0,5 knop; en rund symbol när det ligger still eller saknar kurs. Från zoom ca 8 visar ett kort streck var fartyget är om 6 minuter med nuvarande fart. Färg efter fartygstyp:
-          <span class="vs-key" style="--c:#58d06a">LAST</span> <span class="vs-key" style="--c:#ff5c5c">TANK</span> <span class="vs-key" style="--c:#4f8dff">PASSAGERARE</span> <span class="vs-key" style="--c:#ff9a3c">FISKE</span> <span class="vs-key" style="--c:#3de0e8">BOGSER/ARBETE</span> <span class="vs-key" style="--c:#f2e04a">SNABBGÅENDE</span> <span class="vs-key" style="--c:#d67cff">SEGEL/FRITID</span> <span class="vs-key" style="--c:#ffffff">MYNDIGHET/SAR/LOTS</span> <span class="vs-key" style="--c:#a3b3ad">ÖVRIGT</span> <span class="vs-key" style="--c:#7f8c87">OKÄND</span>.
+          <span class="vs-key" style="--c:#58d06a">LAST</span> <span class="vs-key" style="--c:#ff5c5c">TANK</span> <span class="vs-key" style="--c:#4f8dff">PASSAGERARE</span> <span class="vs-key" style="--c:#ff9a3c">FISKE</span> <span class="vs-key" style="--c:#3de0e8">BOGSER/ARBETE</span> <span class="vs-key" style="--c:#f2e04a">SNABBGÅENDE</span> <span class="vs-key" style="--c:#d67cff">SEGEL/FRITID</span> <span class="vs-key" style="--c:#ffffff">MYNDIGHET/SAR/LOTS</span> <span class="vs-key" style="--c:#ff5fb4">MILITÄRA</span> <span class="vs-key" style="--c:#a3b3ad">ÖVRIGT</span> <span class="vs-key" style="--c:#7f8c87">OKÄND</span>.
           <b>Västkusten</b> (Bohuslän, Kattegatt, Skagerrak, Danmark) kommer från aisstream.io och kräver en gratis nyckel under INSTÄLLNINGAR (O); utan nyckel visas en gul rad överst på kartan. Nyckeln sparas bara lokalt och visas aldrig.</p>
         <p><b>Flygplansfoton:</b> klickar du på ett luftfartyg visas ett litet foto från Planespotters.net i målrutan, med fotografens namn och länk till fotosidan (öppnas i webbläsaren). Bilden hämtas bara vid klick, direkt från Planespotters; STV sparar bara uppslagets svar i högst 24 h, aldrig bilden. Saknas foto står INGET FOTO. Stängs av i INSTÄLLNINGAR → Flygplansfoton (Planespotters).</p>
         <p><b>Fönster och målrutor:</b> det fönster du öppnar eller klickar på hamnar överst; målrutor följer sitt mål mjukt när du panorerar, zoomar eller vrider kartan. Aktiva knappar lyser cyan (även när de slagits på med tangent eller sparad inställning).</p>
@@ -481,6 +500,8 @@
           <tr><td>Home / End</td><td>Uppspelning: första / sista bilden</td></tr>
           <tr><td>M (under uppspelning)</td><td>Uppspelning: hastighet 1× / 10× / 60×</td></tr>
           <tr><td>K</td><td>Lager: sannolikhetskarta för störkällans position</td></tr>
+          <tr><td>Shift+N</td><td>Namnetiketter på luftfartyg och fartyg av/på</td></tr>
+          <tr><td>Shift+J</td><td>Fartygstyper: alla, sedan en typ i taget (välj flera i REGLAGE → FARTYGSTYPER)</td></tr>
           <tr><td>Shift+K</td><td>Räkna om störkällorna nu (annars automatiskt var 5:e minut)</td></tr>
           <tr><td>P</td><td>Lager: spoofing (falsk position, rosa ringar)</td></tr>
           <tr><td>I</td><td>Hämta en ny ADS-B-snapshot nu</td></tr>

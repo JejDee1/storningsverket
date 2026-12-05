@@ -261,11 +261,11 @@
     const below = map.getLayer("radio-pt") ? "radio-pt" : undefined;
     map.addLayer({
       id: "atc-fill", type: "fill", source: "atc", layout: { visibility: atcOn ? "visible" : "none" },
-      paint: { "fill-color": ["match", ["get", "typ"], "CTR", "#3dffc8", "TMAS", "#5ad0ff", "#f5a623"], "fill-opacity": 0.12 },
+      paint: { "fill-color": ["match", ["get", "typ"], "CTR", "#3dffc8", "TMAS", "#5ad0ff", "#f5a623"], "fill-opacity": 0.06 },  // v0.5.0: 50 % more transparent
     }, below);
     map.addLayer({
       id: "atc-line", type: "line", source: "atc", layout: { visibility: atcOn ? "visible" : "none" },
-      paint: { "line-color": ["match", ["get", "typ"], "CTR", "#3dffc8", "TMAS", "#5ad0ff", "#f5a623"], "line-width": 1.2, "line-opacity": 0.8 },
+      paint: { "line-color": ["match", ["get", "typ"], "CTR", "#3dffc8", "TMAS", "#5ad0ff", "#f5a623"], "line-width": 1.2, "line-opacity": 0.4 },
     }, below);
     map.addLayer({
       id: "atc-label", type: "symbol", source: "atc", minzoom: 3.5,

@@ -132,6 +132,10 @@ Knapparna och tangenterna anropar samma funktioner, så av/på-lägen (lager, vy
 - **Gamla mål försvinner:** flygplan utan ny position bleknar efter 60 s och tas bort efter 120 s. Fartyg tas bort efter 10 min under gång och efter 20 min till ankars eller förtöjda (räknat på källans egen positionstid). Mål från källor som är pausade i REGLAGE döljs.
 - **Flödeshälsa:** statusfältet **FLÖDEN n/m** visar per källa om den levererar (OK), är tyst i 5 min (TYST), ansluter eller har fel. aisstream-anslutningen återansluts av sig själv efter 3 min utan data, och en insamlare vars tråd har dött startas om.
 - `stv --config <fil> serve` använder nu databasen och datakatalogen i den angivna filen.
+- **ATC-sektorerna** ritas 50 % mer genomskinligt (yta och kant).
+- **Fartygstyper:** REGLAGE → FARTYGSTYPER har en knapp per typ: LAST, TANK, PASSAGERARE, FISKE, BOGSER/ARBETE, SNABBGÅENDE, SEGEL/FRITID, MYNDIGHET/SAR/LOTS, **MILITÄRA**, ÖVRIGA och OKÄND TYP. `Shift+J` bläddrar mellan alla typer och en typ i taget. Militära fartyg är en egen typ med egen färg (rosa). De känns igen på AIS-typ 35 eller på marinens namnprefix (HMS, KNM, HDMS, FGS, ORP …); många örlogsfartyg sänder ingen AIS alls. Filtret för civila/militära/statliga luftfartyg finns kvar under `J`.
+- **Namnetiketter** (`Shift+N`, knapp NAMNETIKETTER under LAGER) visar anropssignal eller registrering på luftfartyg (från zoom 5) och namn på fartyg (från zoom 6,5), i fartygets färg.
+- **Egna sensorer** läses hela tiden. En TCP-, WebSocket- eller GNSS-länk som tystnar i 90 s kopplas ned och återansluts, med nytt försök minst var 30:e sekund.
 
 ### Nytt i v0.4.0
 

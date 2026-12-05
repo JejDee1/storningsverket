@@ -33,6 +33,14 @@ LABEL = {
 }
 
 
+
+IDLE_S = 90.0  # v0.5.0 watchdog: a half-open link that sends nothing for this long is reconnected
+
+
+def _idle_check(since: float) -> None:
+    if time.monotonic() - since > IDLE_S:
+        raise TimeoutError(f"ingen data på {int(IDLE_S)} s, ansluter om")
+
 class ReceiverError(ValueError):
     pass
 
@@ -265,7 +273,7 @@ class Input:
             self.connected = False
             if self.stop_event.wait(backoff):
                 return
-            backoff = min(60.0, backoff * 2)
+            backoff = min(30.0, backoff * 2)  # v0.5.0: keep retrying, at most every 30 s
 
     def run_once(self, seconds: float | None) -> None:
         """Connect and read until stopped (or for ``seconds`` - used by the connection test)."""
@@ -294,13 +302,16 @@ class Input:
             self.connected, self.error = True, None
             beast = BeastParser() if self.kind == "beast" else None
             buf = b""
+            idle = time.monotonic()
             while not self._done(deadline):
                 try:
                     chunk = sock.recv(16384)
                 except socket.timeout:
+                    _idle_check(idle)
                     continue
                 if not chunk:
                     raise ConnectionError("anslutningen stängdes av mottagaren")
+                idle = time.monotonic()
                 if beast is not None:
                     for msg in beast.feed(chunk):
                         if self.modes.feed(msg):
@@ -397,11 +408,14 @@ class Input:
         # ping_interval=None: many small AIS relays do not answer WebSocket pings.
         with ws_connect(url, open_timeout=8, close_timeout=2, max_size=4 * 1024 * 1024, ping_interval=None) as ws:
             self.connected, self.error = True, None
+            idle = time.monotonic()
             while not self._done(deadline):
                 try:
                     msg = ws.recv(timeout=1.0)
                 except TimeoutError:
+                    _idle_check(idle)
                     continue
+                idle = time.monotonic()
                 if isinstance(msg, bytes):
                     msg = msg.decode("utf-8", "ignore")
                 text = msg.strip()
@@ -448,10 +462,13 @@ class Input:
             close = sock.close
         try:
             self.connected, self.error = True, None
+            idle = time.monotonic()
             while not self._done(deadline):
                 chunk = read()
                 if not chunk:
+                    _idle_check(idle)
                     continue
+                idle = time.monotonic()
                 m0 = self.gnss.n_msgs
                 with self.lock:
                     self.gnss.feed_bytes(chunk, ubx, tail)
