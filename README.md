@@ -14,21 +14,21 @@ Allt är avsett att köras på **en vanlig Windows-PC** (t.ex. i Fotskäl), med 
 
 Du behöver **inte** installera Python eller Inno Setup. Hämta den färdiga Windows-versionen från [senaste utgåvan](https://github.com/JejDee1/storningsverket/releases/latest):
 
-1. Ladda ner **StorningsverketPejl-Setup-0.4.0.exe**.
+1. Ladda ner **StorningsverketPejl-Setup-0.5.0.exe**.
 2. Dubbelklicka på filen. Om Windows SmartScreen varnar: välj *Mer information* och sedan *Kör ändå*.
 3. Installera (ingen administratör behövs). Starta **Störningsverket – Pejl m/26** från Start-menyn.
 4. Instrumentpanelen öppnas på [http://127.0.0.1:8000](http://127.0.0.1:8000).
 5. Konfiguration, databas och loggar ligger i `%LOCALAPPDATA%\Storningsverket`.
 
-Som alternativ finns den portabla zip-filen **StorningsverketPejl-portable-0.4.0.zip**. Packa upp hela mappen och dubbelklicka på `StorningsverketPejl.exe` — exe-filen fungerar inte ensam utan katalogen `_internal`.
+Som alternativ finns den portabla zip-filen **StorningsverketPejl-portable-0.5.0.zip**. Packa upp hela mappen och dubbelklicka på `StorningsverketPejl.exe` — exe-filen fungerar inte ensam utan katalogen `_internal`.
 
 Utvecklare som vill bygga från källkod: se [docs/windows-installer.md](docs/windows-installer.md).
 
 The English description follows the Swedish sections below.
 
-## Uppgradera från 0.3.2
+## Uppgradera från 0.4.0 eller 0.3.2
 
-Kör den nya installationsfilen ovanpå den gamla – avinstallera inte först. Inställningar, nycklar, sensorer, pejlplats och databas i `%LOCALAPPDATA%\Storningsverket` behålls. Det gamla blocket `receivers:` flyttas automatiskt till listan `sensors:` och en kopia av den gamla filen sparas som `config.yaml.fore-0.4.0.bak`. Startguiden visas inte automatiskt efter en uppgradering (den finns under `Shift+G`).
+Kör den nya installationsfilen ovanpå den gamla – avinstallera inte först. Inställningar, nycklar, sensorer, pejlplats och databas i `%LOCALAPPDATA%\Storningsverket` behålls; databasen uppgraderas på plats (ny tabell för störkällor) och all historik finns kvar. Det gamla blocket `receivers:` flyttas automatiskt till listan `sensors:` och en kopia av den gamla filen sparas som `config.yaml.fore-0.4.0.bak`. Startguiden visas inte automatiskt efter en uppgradering (den finns under `Shift+G`).
 
 ## Skärmbilder (v0.4.0)
 
@@ -124,6 +124,15 @@ Mörk C2-/radar-yta, tangentbordsstyrd. `1`–`6` zoomar 5/20/50/100/200/500 km 
 
 Knapparna och tangenterna anropar samma funktioner, så av/på-lägen (lager, vy, zoomförval, uppspelning, trend, hjälp) visas alltid lika oavsett väg. Uppspelningsknapparna är gråa tills HISTORIK är på. Dra i rubriken för att flytta panelen; den håller sig inom fönstret och kommer ihåg både läge och om den var öppen (webbläsarens `localStorage`).
 
+### Nytt i v0.5.0 (etapp 1)
+
+- **Automatisk pejling av störkällor.** Var 5:e minut, utan knapptryck, räknas störkällorna fram ur de senaste 45 minuternas ADS-B-data. Metoden letar upp de punkter där flygplan går från ren (NIC ≥ 7) till störd (NIC < 7, NIC 0 räknas med) eller tillbaka. Sådana punkter ligger på störsändarens radiohorisont, som växer med flyghöjden. MLAT/TIS-B och flygplan under 3 000 ft tas bort. Störda flygplan grupperas så att varje källa får en egen uppskattning med 50 %- och 90 %-yta (ingen sammanvägd klump mellan två källor). En källa vars centrum flyttar sig stadigt (3–35 knop) markeras som *rörlig – trolig fartygsburen*. Ingen RSSI/NLS-anpassning görs, eftersom den kräver egna mottagare. **RÄKNA OM** (`Shift+K`) tvingar en beräkning direkt.
+- **Kvalitet per källa:** GOD (minst 4 gränspassager och liten yta) eller OSÄKER visas med punkt och etikett. SÖKOMRÅDE visas bara som en yta. Statusfältet **STÖRKÄLLOR** visar antal och orsak, t.ex. *för få störda flygplan (n=2)*.
+- **Levande hexlager:** rullande 60 minuter med grövre celler (H3 res 4 i regionvy, 5–6 inzoomat) och lägre golv (3 flygplan, 2 inzoomat), så att störda områden faktiskt lyser.
+- **Gamla mål försvinner:** flygplan utan ny position bleknar efter 60 s och tas bort efter 120 s. Fartyg tas bort efter 10 min under gång och efter 20 min till ankars eller förtöjda (räknat på källans egen positionstid). Mål från källor som är pausade i REGLAGE döljs.
+- **Flödeshälsa:** statusfältet **FLÖDEN n/m** visar per källa om den levererar (OK), är tyst i 5 min (TYST), ansluter eller har fel. aisstream-anslutningen återansluts av sig själv efter 3 min utan data, och en insamlare vars tråd har dött startas om.
+- `stv --config <fil> serve` använder nu databasen och datakatalogen i den angivna filen.
+
 ### Nytt i v0.4.0
 
 Hela listan med förklaringar finns i [docs/v040.md](docs/v040.md). I korthet:
@@ -203,7 +212,7 @@ Hela listan med förklaringar finns i [docs/v040.md](docs/v040.md). I korthet:
 | Spoofing-detektion | Separat från störning: positionshopp, omöjlig fart, NIC OK men inkonsekvent position, cirkelmönster, flera flygplan på samma falska position. Egen larmklass och rosa kartlager. | `P` | [docs/spoofing.md](docs/spoofing.md) |
 | Inlärd NIC-baslinje | Per transponder (ICAO) och flygplanstyp i SQLite. Flaggar bara avvikelser; fast NIC &lt; 7 tills baslinjen är mogen. | — | [docs/confidence.md](docs/confidence.md) |
 | Korsvalidering | Samma flygplan i adsb.fi och adsb.lol (urval, under adsb.lol:s dygnstak). Oense larm dämpas, konfidensen viktas. Statusrad `XS`. | — | [docs/confidence.md](docs/confidence.md) |
-| Sannolikhetskarta | Störkällans position som sannolikhet per 10 km-ruta i stället för en punkt; 50/90 %-yta i statusraden. | `K`, `Shift+K` | [docs/papers.md](docs/papers.md) |
+| Sannolikhetskarta | En uppskattning per störkälla (automatiskt var 5:e minut) med sannolikhet per ruta och 50/90 %-yta; STÖRKÄLLOR i statusraden. | `K`, `Shift+K` | [docs/papers.md](docs/papers.md) |
 | Uppspelning | Historik ur SQLite med tidslinje, spela/pausa, steg och 1×/10×/60×. | `Y`, mellanslag, `,` `.` `[` `]` `Home` `End` `M` | [docs/style.md](docs/style.md) |
 | Windows-notiser | P1-larm inom vald radie (standard 100 km) runt Fotskäl, även med panelen stängd. `stv notify-test` testar. | — | [docs/notifications.md](docs/notifications.md) |
 | AIS aisstream.io | aisstream.io (gratis nyckel) – från v0.3 över hela bevakningsområdet. Nyckeln läggs i miljövariabeln `AISSTREAM_API_KEY` eller i din lokala config — aldrig i repot. | — | [docs/ais.md](docs/ais.md) |
@@ -255,7 +264,7 @@ Programvara: FastAPI, SQLite, MapLibre GL JS, Leaflet, H3, PyInstaller och Inno 
 ## Kända begränsningar
 
 - X4 behöver några timmars hämtningar innan avvikelser i SNR blir meningsfulla.
-- Lokaliseringen ger ett sökområde, inte en exakt position; med få horisontpassager visas en varning.
+- Lokaliseringen ger ett sökområde, inte en exakt position. Modellen antar 30 m antennhöjd och en räckvidd mellan 60 och 600 km. Med få gränspassager blir det bara ett sökområde. Enstaka falska källor kan dyka upp, särskilt i utkanten av täckningen (t.ex. Nordtyskland) eller där två källors områden överlappar (södra Östersjön); de är märkta SÖKOMRÅDE eller OSÄKER.
 - Landmodellen för AIS-spoofing är grov; alla AIS-spoofinglarm är tips.
 - NOTAM och navigationsvarningar läses från offentliga webbsidor och kan behöva justeras om sidorna ändras.
 - ATC-sektorer finns bara för Sverige (grannländerna saknar motsvarande fria data).

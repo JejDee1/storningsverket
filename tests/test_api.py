@@ -17,6 +17,11 @@ def test_health_and_hex_endpoints(tmp_path, monkeypatch):
     settings.adsb.poll_seconds = 3600
     payload = json.loads(FIXTURE.read_text(encoding="utf-8"))
     result = process_payload(payload, settings, "fixture")
+    from storningsverket.db import utcnow_iso
+
+    now = utcnow_iso()  # v0.5.0: aircraft older than 120 s are hidden from the map
+    for o in result["observations"]:
+        o["ts"] = now
     with session(settings.db_path) as conn:
         insert_observations(conn, result["observations"])
         upsert_hex_stats(conn, result["hexes"])

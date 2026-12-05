@@ -202,7 +202,7 @@ def test_vessels_endpoint(tmp_path, monkeypatch):
         insert_ais_observations(
             conn,
             [{
-                "ts": "2026-11-30T12:00:00Z",
+                "ts": __import__("storningsverket.db", fromlist=["utcnow_iso"]).utcnow_iso(),
                 "mmsi": "265803000",
                 "source": "kystverket",
                 "name": "TEST",

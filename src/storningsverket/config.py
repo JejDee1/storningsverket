@@ -240,6 +240,10 @@ class AggregationConfig:
     min_sample_count: int = 5
     yellow_pct: float = 2.0
     red_pct: float = 10.0
+    # v0.5.0 live map layer (rolling window, coarser cells, lower floor)
+    live_window_minutes: int = 60
+    live_resolution: int = 4
+    live_min_sample: int = 3
 
 
 @dataclass
@@ -549,6 +553,9 @@ def load_settings(explicit: str | Path | None = None) -> Settings:
         h3_resolution=int(agg.get("h3_resolution", 5)),
         bucket_seconds=int(agg.get("bucket_seconds", 900)),
         min_sample_count=int(agg.get("min_sample_count", 5)),
+        live_window_minutes=int(agg.get("live_window_minutes", 60)),
+        live_resolution=int(agg.get("live_resolution", 4)),
+        live_min_sample=int(agg.get("live_min_sample", 3)),
         yellow_pct=float(agg.get("yellow_pct", 2.0)),
         red_pct=float(agg.get("red_pct", 10.0)),
     )

@@ -55,6 +55,7 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
       return parts[0] + (n ? " +" + n + " EGNA" : "");
     }
     if (id === "st-heat") return value.split("·")[0].replace(/KM²/g, "km²").trim();
+    if (id === "st-health") return value.split("·")[0].trim();
     if (id === "st-alert") return value.replace(/\s+P1/, " · P1");
     if (id === "st-layers") {
       const w = value.split(/\s+/).filter(Boolean);
@@ -715,11 +716,27 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
     paintControls();
   }
 
+  /* v0.5.0: the jammer estimate runs by itself in the background (every 5 min); RÄKNA OM
+     (Shift+K) forces a run now. Status text comes from /api/jammers. */
+  function jamStatus(j) {
+    if (!j) return;
+    const n = (j.estimates || []).length;
+    const head = {
+      ok: "STÖRKÄLLOR " + n,
+      too_few: "STÖRKÄLLOR FÅ STÖRDA n=" + (j.n_jammed_aircraft ?? 0),
+      no_cluster: "STÖRKÄLLOR 0",
+      pending: "STÖRKÄLLOR BERÄKNAS",
+      error: "STÖRKÄLLOR FEL",
+    }[j.state] || "STÖRKÄLLOR --";
+    setText("st-heat", head + " · " + (j.text || ""));
+  }
   async function loadHeatmap(recompute) {
     try {
       if (recompute) {
-        setText("st-heat", "SANNOLIKHET RÄKNAR…");
-        await fetch("/api/localize", { method: "POST" });
+        setText("st-heat", "STÖRKÄLLOR RÄKNAR… · tvingad beräkning");
+        const r = await fetch("/api/localize", { method: "POST" });
+        if (r.ok) jamStatus(await r.json());
+        if (window.STV40 && window.STV40.paintJammer) window.STV40.paintJammer();
       }
       const at = state.playback?.active && state.playback.frameTs ? "?at=" + encodeURIComponent(state.playback.frameTs) : "";
       const fc = await (await fetch("/api/heatmap" + at)).json();
@@ -729,17 +746,22 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
         state.heatSig = sig;
         map.getSource("heat").setData({ type: "FeatureCollection", features: fc.features || [] });
       }
-      const m = fc.meta;
-      setText("st-heat", m ? `SANNOLIKHET 50% ${Math.round(m.area_50_km2 || 0)} KM² · 90% ${Math.round(m.area_90_km2 || 0)} KM²` : "SANNOLIKHET --");
+      if (at) {
+        const m = fc.meta;
+        setText("st-heat", m ? `SANNOLIKHET 50% ${Math.round(m.area_50_km2 || 0)} KM² · 90% ${Math.round(m.area_90_km2 || 0)} KM²` : "SANNOLIKHET --");
+      } else if (!recompute) {
+        jamStatus(await (await fetch("/api/jammers")).json());
+      }
     } catch (err) {
-      setText("st-heat", "SANNOLIKHET FEL");
+      setText("st-heat", "STÖRKÄLLOR FEL");
     }
   }
 
   /* zoom-adaptive H3 resolution: stored res 5 over the region, finer cells when zoomed in */
   function hexRes() {
     const z = map.getZoom();
-    return z >= 8.5 ? 7 : 6;  // only disturbed cells are drawn, always on a fine grid
+    // v0.5.0 live layer: rolling 60 min, coarse cells over the region so jamming lights up
+    return z >= 8.5 ? 6 : z >= 6.5 ? 5 : 4;
   }
   let hexResLoaded = 0;
   map.on("zoomend", async () => {
@@ -747,7 +769,7 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
     if (r === hexResLoaded || state.playback.active) return;
     hexResLoaded = r;
     try {
-      const hex = await (await fetch("/api/hexes" + (r ? "?res=" + r : ""))).json();
+      const hex = await (await fetch("/api/hexes" + "?res=" + r + "&live=1")).json();
       if (map.getSource("hexes") && hexRes() === r) map.getSource("hexes").setData(hex);
     } catch (_) { /* next refresh retries */ }
   });
@@ -766,7 +788,7 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
     try {
       const [st, hex, ac, vs, al, sp, sn] = await Promise.all([
         fetch("/api/status").then((r) => r.json()),
-        fetch("/api/hexes" + (hexRes() ? "?res=" + hexRes() : "")).then((r) => r.json()),
+        fetch("/api/hexes" + "?res=" + hexRes() + "&live=1").then((r) => r.json()),
         fetch("/api/aircraft").then((r) => r.json()),
         fetch("/api/vessels").then((r) => r.json()),
         fetch("/api/alerts").then((r) => r.json()),
@@ -809,6 +831,11 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
     const err = feed.error ? " · " + String(feed.error).slice(0, 48) : "";
     setText("st-feed", ok ? `FEED ${(feed.source || "OK").toUpperCase()}` : `FEED FEL${err}`);
     setClass("st-feed", ok ? "ok" : "bad");
+    const fh = st.feed_health;
+    if (fh) {
+      setText("st-health", fh.text || "FLÖDEN --");
+      setClass("st-health", fh.n_active && fh.n_ok === fh.n_active ? "ok" : fh.n_ok ? "warn" : "bad");
+    }
     setText("st-upd", "UPD " + (feed.last_update ? feed.last_update.slice(11, 19) : "--:--:--"));
     setText("st-ac", "AC " + (st.counts?.aircraft || 0));
     setText("st-vs", "VS " + (st.counts?.vessels || 0));
@@ -2536,6 +2563,6 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
   });
 
   document.querySelectorAll("#status-bar > span[id]").forEach((el) => { if (el.id !== "st-hint" && el.textContent) setText(el, el.textContent); });
-  window.STV = { loadTracks, pickFeature, anchorBox, unanchorBox, placeAnchors, statusFull, fitStatus, VIEWS, VIEW_LABEL, map, state, home, setView, cycleView, setRange, ACTIONS, runAction, setControlsOpen, hoverHtml, setRingMode, regionView, openHomeDialog, openCtxMenu, openSettings, closeSettings, openSensors, closeSensors, sensorHere, setPlayback, stepPlayback, togglePlay, cycleSpeed, loadFrame, playbackTick, paintClock, paintPlayback, tsMs, ownerPass, cycleOwnerFilter, setSensors, sensorLabels, fmtSource, openCtxAtCenter };
+  window.STV = { jamStatus, loadTracks, pickFeature, anchorBox, unanchorBox, placeAnchors, statusFull, fitStatus, VIEWS, VIEW_LABEL, map, state, home, setView, cycleView, setRange, ACTIONS, runAction, setControlsOpen, hoverHtml, setRingMode, regionView, openHomeDialog, openCtxMenu, openSettings, closeSettings, openSensors, closeSensors, sensorHere, setPlayback, stepPlayback, togglePlay, cycleSpeed, loadFrame, playbackTick, paintClock, paintPlayback, tsMs, ownerPass, cycleOwnerFilter, setSensors, sensorLabels, fmtSource, openCtxAtCenter };
   window.dispatchEvent(new Event("stv:ready"));
 })();

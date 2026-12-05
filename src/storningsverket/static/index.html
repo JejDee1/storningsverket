@@ -127,6 +127,7 @@
       <span id="st-ais" class="st-click" role="button" tabindex="0" title="AIS-källor – klicka för INSTÄLLNINGAR">AIS --</span>
       <span id="st-deg">DEG 0</span>
       <span id="st-xs" title="Korsvalidering adsb.fi / adsb.lol: överens / jämförda i senaste hämtningen">XS --</span>
+      <span id="st-health" title="Hälsa per datakälla: levererar den mål (OK), tyst i 5 min (TYST) eller fel (FEL)">FLÖDEN --</span>
       <span id="st-heat" title="Sannolikhetskarta för störkällan: yta för 50 % och 90 % av sannolikheten">SANNOLIKHET --</span>
       <span id="st-spf" title="Luftfartyg med spoofingindikation">SPF 0</span>
       <span id="st-alert">LARM 0</span>
@@ -480,7 +481,7 @@
           <tr><td>Home / End</td><td>Uppspelning: första / sista bilden</td></tr>
           <tr><td>M (under uppspelning)</td><td>Uppspelning: hastighet 1× / 10× / 60×</td></tr>
           <tr><td>K</td><td>Lager: sannolikhetskarta för störkällans position</td></tr>
-          <tr><td>Shift+K</td><td>Räkna om lokalisering och sannolikhetskarta nu</td></tr>
+          <tr><td>Shift+K</td><td>Räkna om störkällorna nu (annars automatiskt var 5:e minut)</td></tr>
           <tr><td>P</td><td>Lager: spoofing (falsk position, rosa ringar)</td></tr>
           <tr><td>I</td><td>Hämta en ny ADS-B-snapshot nu</td></tr>
           <tr><td>T</td><td>LÄGESSTATISTIK: störning per område över tid (6/24/72 h)</td></tr>
@@ -514,7 +515,7 @@
           <p><span class="k">Kartmodeller.</span> C2 aggregerar unika luftfartyg i H3-hexar med GPSJAM-formeln 100 × max(0, n_dåliga - 1) / (n_bra + n_dåliga). Upplösningen följer zoomen (H3 5 över regionen, 6 och 7 inzoomat, samma tidsfönster); friska celler ritas bara som en svag ton inzoomat och utan kantlinjer, celler med för få flygplan ritas inte. RUTNÄT (rutnätsvy, GPSJAM-liknande andel störda) använder rektangulära lat/lon-rutor och andelen unika flaggade flygplan: låg &lt; 2 %, medel 2–10 %, hög &gt; 10 %. DELAD visar båda, med synkad mitt och zoom.</p>
           <p><span class="k">AIS.</span> Fartyg hämtas gratis från Fintraffic Digitraffic, Norges Kystverket (där anslutningen når) och, med nyckel, aisstream.io – över hela bevakningsområdet (Östersjön, Nordsjöns östra del och norska kusten, se docs/coverage.md).</p>
           <p><span class="k">Lokalisering.</span> Störkällan skattas ur geometrin hos berörda luftfartyg och fartyg. Resultatet är ett sökområde, inte en exakt koordinat. Underlaget är typiskt GPS L1 (civil ADS-B/AIS). L2 och övriga band kan bara infereras, inte bekräftas — ingen radiohårdvara används.</p>
-          <p><span class="k">Sannolikhetskarta.</span> I stället för en enda punkt visas hur sannolikt det är att störkällan finns i varje 10 km-ruta (lager K). Kartan byggs av samma kostnadsytor som horisont- och NLS-metoden, omräknade till relativ sannolikhet. Ljusare bärnsten är mer sannolikt; tunn kontur visar området som rymmer 50 %. Statusraden anger ytan för 50 % och 90 %. Det är en modellbaserad uppskattning, inte en kalibrerad sannolikhet. Shift+K räknar om.</p>
+          <p><span class="k">Störkällor (automatiskt).</span> Var 5:e minut räknas störkällorna fram ur de senaste 45 minuternas flygplan. Metoden använder punkterna där ett flygplan går från ren (NIC ≥ 7) till störd (NIC < 7) eller tillbaka. De ligger på störsändarens radiohorisont, som växer med flyghöjden. Varje källa får en egen uppskattning: en ellips för 50 % och 90 % och, när den är skarp nog (GOD/OSÄKER), en punkt med etikett. SÖKOMRÅDE visas bara som yta. En källa som flyttar sig stadigt markeras som rörlig, trolig fartygsburen, och får ett spår. Statusfältet STÖRKÄLLOR visar antal och orsak, t.ex. för få störda flygplan. Lager K visar sannolikheten per ruta; ljusare bärnsten är mer sannolikt. Det är en modellbaserad uppskattning, inte en kalibrerad sannolikhet. Shift+K räknar om direkt.</p>
           <p><span class="k">Uppspelning.</span> Y växlar till historikläge: kartan visar då lagrade hämtningar ur den lokala SQLite-databasen i stället för live. Spola med tidslinjen eller tangenterna, pausa med mellanslag och välj 1×, 10× eller 60× realtid. Larmlistan, spoofing, hexar och sannolikhetskartan följer den valda tidpunkten. Y igen återgår till live.</p>
           <p><span class="k">Konfidens.</span> Varje händelse får en siffra 0–1 som väger urval, metodöverensstämmelse, NOTAM, EW-klass och persistens. Det är en indikation, inte ett facit.</p>
           <p><span class="k">Tysta perioder.</span> Systemet flaggar när inga röda eller gula H3-buckor synts på 24 eller 48 timmar. Ett avbrott i störningen är i sig en signal.</p>

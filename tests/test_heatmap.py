@@ -43,28 +43,25 @@ def test_horizon_only_heatmap_and_none_without_evidence():
 
 
 def test_localize_endpoint_stores_heatmap(tmp_path, monkeypatch):
+    # v0.5.0: POST /api/localize forces the automatic transition-boundary estimator now
+    import os
+    import sys
+
+    sys.path.insert(0, os.path.dirname(__file__))
+    from jam_synth import scenario
+
     monkeypatch.chdir(tmp_path)
     settings = load_settings()
-    rows = make_scenario(jam_lat=57.5, jam_lon=13.0, fill_horizon=False, n_tracks=10)
-    db_rows = []
-    for r in rows:
-        db_rows.append({
-            "ts": "2026-11-30T12:00:00Z", "icao": r["icao"], "source": "syn", "msg_type": "adsb_icao",
-            "flight": None, "lat": r["lat"], "lon": r["lon"], "alt_baro": r.get("alt_baro"), "nic": r["nic"],
-            "nac_p": 9, "sil": 3, "rc": None, "gps_ok_before": None, "degraded": 1 if r["nic"] < 7 else 0,
-            "low_nic": 1 if r["nic"] < 7 else 0, "low_nacp": 0, "integrity_unknown": 0,
-            "excluded_reason": None, "h3_cell": None,
-        })
     with session(settings.db_path) as conn:
-        insert_observations(conn, db_rows)
+        insert_observations(conn, scenario(57.5, 13.0))
     app = create_app(settings)
     app.router.on_startup.clear()
     c = TestClient(app)
     assert c.get("/api/heatmap").json()["features"] == []
     res = c.post("/api/localize").json()
-    assert res["heatmap"]["n_cells"] > 0 and "cells" not in res["heatmap"]
+    assert res["state"] == "ok" and res["estimates"]
     fc = c.get("/api/heatmap").json()
-    assert fc["features"] and fc["meta"]["ts"] == "2026-11-30T12:00:00Z"
+    assert fc["features"] and fc["meta"]["ts"] == res["ts"]
     html = c.get("/").text
     assert "Sannolikhetskarta" in html
 

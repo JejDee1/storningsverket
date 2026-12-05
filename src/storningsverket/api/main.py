@@ -278,6 +278,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 except Exception as exc:  # noqa: BLE001
                     app.state.last_ais_error = str(exc)
                 while not stop_event.wait(interval):
+                    # v0.5.0 watchdog: restart a collector whose thread has died
+                    for col in (getattr(app.state, "aisstream", None), getattr(app.state, "kystverket", None)):
+                        try:
+                            th = getattr(col, "thread", None)
+                            if col is not None and th is not None and not th.is_alive() and not col.stop_event.is_set():
+                                col.start()
+                        except Exception:  # noqa: BLE001
+                            pass
                     try:
                         ingest_ais_once(settings)
                         app.state.last_ais_error = None
@@ -312,6 +320,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     return
 
         threading.Thread(target=rinex_runner, name="stv-rinex", daemon=True).start()
+
+        if not os.environ.get("PYTEST_CURRENT_TEST"):
+            from storningsverket.localize.auto import runner as jam_runner
+
+            # v0.5.0: automatic jammer localization every 5 min (RÄKNA OM forces one now)
+            threading.Thread(target=jam_runner, args=(settings, stop_event), name="stv-jam", daemon=True).start()
 
         def notam_runner() -> None:
             from storningsverket.db import session as db_session, upsert_notams
@@ -548,6 +562,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return JSONResponse({"ok": False, "error": f"Kunde inte skriva config.yaml: {exc.strerror or exc}"}, status_code=500)
         return JSONResponse({"ok": True, **res, "config": settings.public_dict()})
 
+    def _feed_health() -> dict[str, Any]:
+        try:
+            from storningsverket.feedhealth import health
+
+            return health(settings)
+        except Exception:  # noqa: BLE001
+            return {"feeds": [], "text": "FLÖDEN --"}
+
     @app.get("/api/status")
     def api_status() -> dict[str, Any]:
         conn = connect(settings.db_path)
@@ -583,6 +605,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "aisstream": _aisstream_status(settings),
                 **_ais_sources(settings, ais_run),
             },
+            "feed_health": _feed_health(),
             "receivers": _receiver_status(),
             "crosscheck": cross_source_term(aircraft) | {"agreement": _xs_agreement(aircraft)},
             "counts": {
@@ -599,8 +622,46 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             },
         }
 
+    _live_cache: dict[Any, Any] = {}
+
+    def _live_hexes(res: int) -> dict[str, Any]:
+        """v0.5.0 live layer: rolling window (default 60 min), coarse H3 (res 4 ≈ 22 km edge) and a
+        low sample floor, so jamming actually shows; res 5/6 when zoomed in with floor 2."""
+        import dataclasses
+        import time as _t
+
+        from storningsverket.adsb.aggregate import aggregate_hexes
+
+        agg = settings.aggregation
+        win = int(getattr(agg, "live_window_minutes", 60) or 60)
+        res = res if 3 <= res <= 6 else int(getattr(agg, "live_resolution", 4) or 4)
+        key = (res, win)
+        hit = _live_cache.get(key)
+        if hit and _t.time() - hit[0] < 30:
+            return hit[1]
+        since = (datetime.now(timezone.utc) - timedelta(minutes=win)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        conn = connect(settings.db_path)
+        try:
+            obs = [dict(r) for r in conn.execute(
+                "SELECT ts, icao, lat, lon, degraded, integrity_unknown, excluded_reason FROM observations WHERE ts >= ?", (since,)).fetchall()]
+        finally:
+            conn.close()
+        floor = int(getattr(agg, "live_min_sample", 3) or 3) if res <= 4 else 2
+        cfg = dataclasses.replace(agg, h3_resolution=res, bucket_seconds=10 ** 9, min_sample_count=floor)
+        rows = aggregate_hexes(obs, cfg)
+        for r in rows:
+            r["bucket_start"] = since
+            r["bucket_seconds"] = win * 60
+        out = {"type": "FeatureCollection", "features": [_hex_feature(r) for r in rows], "res": res, "live": True,
+               "window_min": win, "min_sample": floor,
+               "n_red": sum(1 for r in rows if r["band"] == "red"), "n_yellow": sum(1 for r in rows if r["band"] == "yellow")}
+        _live_cache[key] = (_t.time(), out)
+        return out
+
     @app.get("/api/hexes")
-    def api_hexes(res: int = 0) -> dict[str, Any]:
+    def api_hexes(res: int = 0, live: int = 0) -> dict[str, Any]:
+        if live:
+            return _live_hexes(int(res or 0))
         """Latest hex bucket. res > stored resolution (zoomed in): the same bucket re-aggregated
         from its observations on a finer H3 grid (6 ≈ 3.2 km, 7 ≈ 1.2 km edge)."""
         base = int(settings.aggregation.h3_resolution)
@@ -685,9 +746,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/api/aircraft")
     def api_aircraft() -> dict[str, Any]:
+        from storningsverket.display import aircraft_fresh
+        from storningsverket.feeds import load as feeds_load
+
         conn = connect(settings.db_path)
         try:
-            rows = latest_observations(conn)
+            rows = aircraft_fresh(latest_observations(conn), feeds_load(settings))
         finally:
             conn.close()
         home = settings.home
@@ -848,9 +912,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/api/vessels")
     def api_vessels() -> dict[str, Any]:
+        from storningsverket.display import vessels_fresh
+        from storningsverket.feeds import load as feeds_load
+
         conn = connect(settings.db_path)
         try:
-            rows = latest_vessels(conn)
+            rows = vessels_fresh(latest_vessels(conn), feeds_load(settings))
         finally:
             conn.close()
         home = settings.home
@@ -1308,33 +1375,36 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.post("/api/localize")
     def api_localize() -> JSONResponse:
-        import json
-        from storningsverket.db import insert_localization, latest_observations, session
-        from storningsverket.localize import localize_observations
+        """RÄKNA OM: run the automatic jammer localization now (it also runs every 5 min)."""
+        from storningsverket.localize.auto import run_once
 
-        from storningsverket.db import insert_heatmap
+        try:
+            return JSONResponse(run_once(settings))
+        except Exception as exc:  # noqa: BLE001
+            return JSONResponse({"state": "error", "text": f"fel vid lokalisering: {type(exc).__name__}"}, status_code=500)
 
-        with session(settings.db_path) as conn:
-            rows = latest_observations(conn, limit=20000)
-            result = localize_observations(rows, settings, heatmap=True, gnss_losses=_recent_gnss_losses(conn))
-            if result.get("heatmap"):
-                insert_heatmap(conn, result["heatmap"], ts=rows[0]["ts"] if rows else None)
-                result["heatmap"] = {k: v for k, v in result["heatmap"].items() if k != "cells"}
-            for key in ("horizon", "nls"):
-                block = result.get(key)
-                if not block:
-                    continue
-                insert_localization(
-                    conn,
-                    method=str(block.get("method") or key),
-                    lat=block.get("lat"),
-                    lon=block.get("lon"),
-                    rms_km=block.get("rms_km") or block.get("cost"),
-                    n_samples=int(block.get("n_samples") or 0),
-                    detail=json.dumps(block),
-                )
-        return JSONResponse(result)
+    @app.get("/api/jammers")
+    def api_jammers() -> dict[str, Any]:
+        """Latest automatic jammer estimates (one per source) with status text."""
+        from storningsverket.localize.auto import INTERVAL_S, last
 
+        out = last()
+        if not out:
+            conn = connect(settings.db_path)
+            try:
+                since = (datetime.now(timezone.utc) - timedelta(minutes=30)).strftime("%Y-%m-%dT%H:%M:%SZ")
+                row = conn.execute("SELECT MAX(ts) AS ts FROM jam_estimates WHERE ts >= ?", (since,)).fetchone()
+                ests = []
+                if row and row["ts"]:
+                    import json as _json
+
+                    ests = [_json.loads(r["data"]) for r in conn.execute("SELECT data FROM jam_estimates WHERE ts = ?", (row["ts"],)).fetchall()]
+            finally:
+                conn.close()
+            out = {"state": "pending" if not ests else "ok", "estimates": ests, "ts": row["ts"] if row else None,
+                   "text": "beräknas inom några minuter" if not ests else f"{len(ests)} störkällor (senaste beräkning)"}
+        out["interval_s"] = INTERVAL_S
+        return out
 
     @app.get("/api/lage-stats")
     def api_lage_stats(hours: float = Query(default=24.0, ge=1.0, le=168.0)) -> dict[str, Any]:

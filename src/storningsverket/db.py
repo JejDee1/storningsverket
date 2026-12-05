@@ -166,6 +166,24 @@ CREATE TABLE IF NOT EXISTS heatmaps (
     data TEXT NOT NULL
 );
 
+-- v0.5.0: automatic jammer estimates (one row per source and run; track_id links runs)
+CREATE TABLE IF NOT EXISTS jam_estimates (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts TEXT NOT NULL,
+    track_id INTEGER,
+    lat REAL,
+    lon REAL,
+    area_50_km2 REAL,
+    area_90_km2 REAL,
+    quality TEXT,
+    r_power_km REAL,
+    n_aircraft INTEGER,
+    n_boundary INTEGER,
+    data TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_jam_ts ON jam_estimates(ts);
+CREATE INDEX IF NOT EXISTS idx_obs_ts_icao ON observations(ts, icao);
+
 CREATE TABLE IF NOT EXISTS notifications_sent (
     key TEXT PRIMARY KEY,
     ts TEXT NOT NULL,

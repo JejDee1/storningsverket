@@ -1391,6 +1391,11 @@
       paint: { "line-color": "#ff8a3d", "line-width": ["match", ["get", "hpd"], "50", 2, 1], "line-dasharray": [2, 1] },
     });
     map.addLayer({
+      id: "jam-track", type: "line", source: "jam",
+      filter: ["==", ["get", "kind"], "track"],
+      paint: { "line-color": "#ffb070", "line-width": 1.5, "line-dasharray": [1, 1.5] },
+    });
+    map.addLayer({
       id: "jam-pt", type: "circle", source: "jam",
       filter: ["==", ["get", "kind"], "peak"],
       paint: { "circle-color": "#ff8a3d", "circle-radius": 7, "circle-stroke-color": "#ffe0c0", "circle-stroke-width": 2 },
@@ -1425,30 +1430,34 @@
     }
     return { type: "Feature", properties: { kind: "ellipse", hpd: String(hpd) }, geometry: { type: "Polygon", coordinates: [ring] } };
   }
+  /* v0.5.0: one estimate per source from the automatic background localizer (/api/jammers).
+     Each gets its 90 %/50 % ellipse; a point + label only when the estimate is sharp enough
+     (show_point), a track line for sources that move (likely ship-borne). */
   async function paintJammer() {
     const map = ensureJamLayer();
     if (!map) return;
     try {
-      const hm = await (await fetch("/api/heatmap")).json();
-      const m = hm.meta || {};
-      const peak = m.peak || (m.peak_lat != null ? { lat: m.peak_lat, lon: m.peak_lon } : null);
+      const j = await (await fetch("/api/jammers")).json();
       const feats = [];
-      const el = m.ellipse;
-      if (peak && peak.lat != null && el && el.a90_km) {
-        feats.push(orientedEllipse(el.lat, el.lon, Math.max(0.5, el.a90_km), Math.max(0.5, el.b90_km), el.bearing_deg, 90));
-        feats.push(orientedEllipse(el.lat, el.lon, Math.max(0.3, el.a50_km), Math.max(0.3, el.b50_km), el.bearing_deg, 50));
-      } else if (peak && peak.lat != null) {
-        const r50 = Math.sqrt((m.area_50_km2 || 0) / Math.PI) || 0;
-        const r90 = Math.sqrt((m.area_90_km2 || 0) / Math.PI) || 0;
-        if (r90) feats.push(ellipseFeat(peak.lat, peak.lon, r90, 90));
-        if (r50) feats.push(ellipseFeat(peak.lat, peak.lon, r50, 50));
-      }
-      if (peak && peak.lat != null) {
-        const axes = el && el.a90_km ? " · 90 %: " + el.a90_km.toFixed(0) + "×" + el.b90_km.toFixed(0) + " km, " + Math.round(el.bearing_deg) + "°" : "";
-        const label = "STÖRSÄNDARE ≈ " + (m.peak_mgrs ? m.peak_mgrs + " · " : "") + peak.lat.toFixed(3) + " N " + peak.lon.toFixed(3) + " E" + axes;
-        feats.push({ type: "Feature", properties: { kind: "peak", label }, geometry: { type: "Point", coordinates: [peak.lon, peak.lat] } });
+      for (const e of j.estimates || []) {
+        const el = e.ellipse;
+        if (el && el.a90_km) {
+          feats.push(orientedEllipse(el.lat, el.lon, Math.max(0.5, el.a90_km), Math.max(0.5, el.b90_km), el.bearing_deg, 90));
+          feats.push(orientedEllipse(el.lat, el.lon, Math.max(0.3, el.a50_km), Math.max(0.3, el.b50_km), el.bearing_deg, 50));
+        } else {
+          const r90 = Math.sqrt((e.area_90_km2 || 0) / Math.PI), r50 = Math.sqrt((e.area_50_km2 || 0) / Math.PI);
+          if (r90) feats.push(ellipseFeat(e.lat, e.lon, r90, 90));
+          if (r50) feats.push(ellipseFeat(e.lat, e.lon, r50, 50));
+        }
+        if (e.moving && e.track && e.track.length > 1) {
+          feats.push({ type: "Feature", properties: { kind: "track" }, geometry: { type: "LineString", coordinates: e.track.map((p) => [p[0], p[1]]) } });
+        }
+        if (e.show_point) {
+          feats.push({ type: "Feature", properties: { kind: "peak", label: e.label || "STÖRKÄLLA" }, geometry: { type: "Point", coordinates: [e.lon, e.lat] } });
+        }
       }
       if (map.getSource("jam")) map.getSource("jam").setData({ type: "FeatureCollection", features: feats });
+      if (window.STV && window.STV.jamStatus) window.STV.jamStatus(j);
     } catch (_) { /* ignore */ }
   }
 
@@ -2025,7 +2034,7 @@
     bringToFront, closeAllCards, toggleCards, cardsOpen: () => cards.length, openCard, toggleAtc, openDaily, closeDaily, toggleDaily, setAtcVisible, atcOn: () => atcOn,
     toggleDebug, openDebug, openReport, openArchive, openWizard, beep,
     toggleOsint, openOsint, toggleCases, openCases, toggleQuality, openQuality,
-    togglePairwise, toggleRinexLayer, toggleRadioLayer, isRadioOn: () => radioOn, setPhotosPref, paintPhoto, radioPrefs: () => ({ ...radioPrefs }), radioState: () => radioStateOf(radioActive), radioStates: () => [...radios.values()].map(radioStateOf), toggleMinAll, minimizeRadio: (key, on) => { const r = radios.get(key); if (r) minimize(r, on !== false); }, setRadioMuted: (key, on) => { const r = radios.get(key); if (r) setMuted(r, on); }, closeRadio: (key) => { const r = radios.get(key); if (r) closeOne(r); }, radioMax: RADIO_MAX, openRadioBox, playRadio, stopRadio, setRadioPlayerPref, loadPrefs, toggleSound, setSound, toggleFeed, loadFeeds, pressed, repaintControls,
+    togglePairwise, toggleRinexLayer, toggleRadioLayer, isRadioOn: () => radioOn, setPhotosPref, paintPhoto, radioPrefs: () => ({ ...radioPrefs }), radioState: () => radioStateOf(radioActive), radioStates: () => [...radios.values()].map(radioStateOf), toggleMinAll, minimizeRadio: (key, on) => { const r = radios.get(key); if (r) minimize(r, on !== false); }, setRadioMuted: (key, on) => { const r = radios.get(key); if (r) setMuted(r, on); }, closeRadio: (key) => { const r = radios.get(key); if (r) closeOne(r); }, radioMax: RADIO_MAX, openRadioBox, playRadio, stopRadio, setRadioPlayerPref, loadPrefs, toggleSound, setSound, toggleFeed, loadFeeds, pressed, repaintControls, paintJammer,
     CLOSE_ALL: CLOSE_ALL(),
   };
 })();

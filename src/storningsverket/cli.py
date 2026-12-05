@@ -98,6 +98,10 @@ def cmd_import_notam(args: argparse.Namespace) -> int:
 
 def cmd_serve(args: argparse.Namespace) -> int:
     settings = load_settings(args.config)
+    if args.config:
+        # uvicorn builds the app through the factory, which loads settings again without
+        # arguments: pass the explicit --config on so its database/data_dir are honoured.
+        os.environ["STV_CONFIG"] = str(Path(args.config).resolve())
     settings.resolved_data_dir.mkdir(parents=True, exist_ok=True)
     host = args.host or settings.host
     port = args.port or settings.port

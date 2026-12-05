@@ -37,6 +37,9 @@ POSITION_TYPES = ("PositionReport", "StandardClassBPositionReport", "ExtendedCla
 STATIC_TYPES = ("ShipStaticData", "StaticDataReport")
 
 
+IDLE_S = 180.0
+
+
 def resolve_key(settings: Any) -> str:
     """Saved in the app (keys.json) -> config.yaml -> AISSTREAM_API_KEY / STV_AISSTREAM_KEY."""
     try:
@@ -287,11 +290,16 @@ class AisStreamCollector:
                     self.connected = True
                     self.last_error = None
                     backoff = 5.0
+                    idle_since = time.monotonic()
                     while not self.stop_event.is_set():
                         try:
                             text = ws.recv(timeout=2.0)
                         except TimeoutError:
+                            # v0.5.0 watchdog: a half-open socket stays "connected" forever
+                            if time.monotonic() - idle_since > IDLE_S:
+                                raise TimeoutError("ingen data på 3 min, ansluter om") from None
                             continue
+                        idle_since = time.monotonic()
                         if isinstance(text, bytes):
                             text = text.decode("utf-8", "replace")
                         self.store.feed(text)

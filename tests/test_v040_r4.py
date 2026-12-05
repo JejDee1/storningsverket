@@ -77,7 +77,7 @@ def test_no_healthy_hex_drawn():
     i = APP.index('id: "hex-fill"')
     block = APP[i:APP.index('id: "rings-line"')]
     assert block.count('filter: ["match", ["get", "band"], ["red", "yellow"], true, false]') == 2
-    assert "return z >= 8.5 ? 7 : 6" in APP
+    assert "return z >= 8.5 ? 6 : z >= 6.5 ? 5 : 4" in APP  # v0.5.0 live layer: coarser cells
 
 
 def test_reglage_labels():

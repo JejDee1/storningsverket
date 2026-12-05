@@ -107,6 +107,23 @@ def ingest_ais_once(settings: Settings) -> dict[str, Any]:
             from storningsverket.ais.aisstream import redact as _redact
 
             errors.append(_redact(f"aisstream: {type(exc).__name__}: {str(exc)[:160]}", resolve_key(settings)))
+    try:  # v0.5.0 feed health (status bar)
+        from storningsverket.feedhealth import note
+
+        errs = {e.split(":", 1)[0].strip().lower(): e for e in errors}
+        seen = set()
+        for u in used:
+            name, _, n = u.partition(":")
+            fid = "egna" if name.startswith("egen") else name
+            seen.add(fid)
+            err = errs.get("egen mottagare" if fid == "egna" else fid)
+            note(fid, int(n or 0), err.split(":", 1)[1].strip() if err else None)
+        for k, e in errs.items():
+            fid = "egna" if k.startswith("egen") else k
+            if fid not in seen:
+                note(fid, 0, e.split(":", 1)[1].strip() if ":" in e else e)
+    except Exception:  # noqa: BLE001 - health is cosmetic
+        pass
     merged = _merge(batches)
     _carry_static(settings, merged)
     ts = utcnow_iso()

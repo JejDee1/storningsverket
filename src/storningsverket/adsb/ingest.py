@@ -194,6 +194,16 @@ def ingest_once(settings: Settings, *, prefer_readsb: bool = True) -> dict[str, 
             # network down: the own receiver alone keeps the picture alive
             payload, source, error = None, "none", f"nätkällor: {exc}"
     net_source = source
+    try:  # v0.5.0 feed health (status bar)
+        from storningsverket.feedhealth import note
+
+        if feed_on(settings, "adsb"):
+            n_net = len((payload or {}).get("ac") or []) if net_source not in ("none", "pausad") else 0
+            note("adsb", n_net, error if n_net == 0 else None)
+        if local_label or (feed_on(settings, "egna") and local):
+            note("egna", len(local), None)
+    except Exception:  # noqa: BLE001
+        pass
     if local_label:
         payload = merge_local(payload, local)
         source = (local_label if source == "none" else f"{source}+{local_label}")
