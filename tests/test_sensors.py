@@ -94,7 +94,7 @@ def test_sensor_and_owner_ui_wiring():
     terms = (STATIC / "terms.js").read_text(encoding="utf-8")
     assert 'id="ctx-sensor-btn"' in html and 'id="ctx-sub"' in html and "NY ${TERMS.sensor} HÄR" in js
     assert html.count('data-ract="center"') == 1 and "KARTANS MITT" in html  # one template row, cloned per sensor
-    assert 'data-act="sensors"' in html and 'data-act="owner-filter"' in html and 'id="st-owner"' in html
+    assert 'id="sensors-btn"' in html and '"n": "sensors"' in js and 'data-act="owner-filter"' in html and 'id="st-owner"' in html
     assert '"j": "owner-filter"' in js and '"o": "settings"' in js
     assert "/api/settings/sensor-position" in js and "/api/sensors" in js and "sensor-pt" in js
     assert "renderSensors" in alt and "STV_ICONS" in alt and "ownerPass" in alt

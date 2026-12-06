@@ -2,8 +2,8 @@
 paused sources are hidden.
 
 Aircraft: fade from 60 s without a new position, gone at 120 s (ADS-B is polled every 60 s).
-Ships (AIS, by the source's own position time): underway fade from 5 min, gone at 10 min;
-anchored/moored (nav status 1/5) and other slow statuses fade from 10 min, gone at 20 min.
+Ships (AIS, by the source's own position time): fade from 60 s (v0.6.0), gone at 10 min underway
+and at 20 min for anchored/moored (nav status 1/5) and other slow statuses.
 """
 
 from __future__ import annotations
@@ -14,6 +14,7 @@ from typing import Any
 
 AC_FADE_S, AC_GONE_S = 60.0, 120.0
 SHIP_GONE_S = {"underway": 600.0, "still": 1200.0}
+SHIP_FADE_S = 60.0  # v0.6.0: every target starts to fade at 60 s age and is faintest just before removal
 STILL_NAV = {1, 5, 6}  # at anchor, moored, aground
 
 AIS_FEEDS = ("digitraffic", "kystverket", "aisstream", "aishub", "barentswatch")
@@ -83,6 +84,6 @@ def vessels_fresh(rows: list[dict[str, Any]], feeds: dict[str, bool], now: float
         if age > gone or not source_visible(r.get("source"), feeds, ais=True):
             continue
         r["age_s"] = round(max(0.0, age))
-        r["stale"] = round(min(1.0, max(0.0, (age - gone / 2) / (gone / 2))), 2)
+        r["stale"] = round(min(1.0, max(0.0, (age - SHIP_FADE_S) / (gone - SHIP_FADE_S))), 2)
         out.append(r)
     return out

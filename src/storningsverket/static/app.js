@@ -398,6 +398,9 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
       }
     }
   }
+  /* v0.6.0 age fade: the API sends stale 0..1 (0 up to 60 s without a new position, 1 just before the
+     target is removed: aircraft 120 s, ships 600/1200 s). Symbol and label fade together to 20 %. */
+  const FADE_OPACITY = ["-", 1, ["*", 0.8, ["coalesce", ["get", "stale"], 0]]];
   const acImage = (st, sz) => ["concat", "ac-", ["coalesce", ["get", "icon"], "unknown"], "-", st, "-", ["coalesce", ["get", "owner"], "civ"], "-", sz];
   function acSymbolLayer(id, state, extraFilter) {
     return {
@@ -415,7 +418,7 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
         "icon-ignore-placement": true,
       },
       // v0.5.0: no new position for 60–120 s → fades before it is removed
-      paint: { "icon-opacity": ["-", 1, ["*", 0.7, ["coalesce", ["get", "stale"], 0]]] },
+      paint: { "icon-opacity": FADE_OPACITY },
     };
   }
 
@@ -541,7 +544,7 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
         "icon-ignore-placement": true,
         "symbol-sort-key": ["case", ["==", ["get", "moving"], true], 1, 0],
       },
-      paint: { "icon-opacity": ["-", 1, ["*", 0.7, ["coalesce", ["get", "stale"], 0]]] },
+      paint: { "icon-opacity": FADE_OPACITY },
     });
     map.addLayer({
       id: "ac-lbl", type: "symbol", source: "aircraft", minzoom: 5,
@@ -551,7 +554,7 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
         "text-font": ["Noto Sans Regular"], "text-size": 10.5, "text-offset": [0, 1.25], "text-anchor": "top",
         "text-letter-spacing": 0.04, "text-optional": true,
       },
-      paint: { "text-color": "#bfe8cf", "text-halo-color": "#070908", "text-halo-width": 1.3 },
+      paint: { "text-opacity": FADE_OPACITY, "text-color": "#bfe8cf", "text-halo-color": "#070908", "text-halo-width": 1.3 },
     });
     map.addLayer({
       id: "vs-lbl", type: "symbol", source: "vessels", minzoom: 6.5,
@@ -561,7 +564,7 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
         "text-field": ["get", "name"],
         "text-font": ["Noto Sans Regular"], "text-size": 10, "text-offset": [0, 1.15], "text-anchor": "top", "text-optional": true,
       },
-      paint: { "text-color": ["match", ["get", "vclass"], ...Object.entries(VS_COLORS).flat(), VS_COLORS.unknown], "text-halo-color": "#070908", "text-halo-width": 1.3 },
+      paint: { "text-opacity": FADE_OPACITY, "text-color": ["match", ["get", "vclass"], ...Object.entries(VS_COLORS).flat(), VS_COLORS.unknown], "text-halo-color": "#070908", "text-halo-width": 1.3 },
     });
     /* SPÅR: last 2/5/10 min per aircraft, one segment per fix, coloured by that fix's NIC, fading with age */
     map.addLayer({
@@ -2125,6 +2128,7 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
     "layer-spoof": () => toggleLayer("spoof"),
     "layer-heat": () => toggleHeat(),
     "heat-recompute": () => recomputeHeat(),
+    "heat-smooth": () => window.STV40 && window.STV40.setHeatSmoothPref(!window.STV40.heatSmooth()),
     "alert-next": () => cycle(1),
     "alert-prev": () => cycle(-1),
     "alert-detail": () => openDetail(),
@@ -2208,6 +2212,7 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
     const k = raw.length === 1 ? raw.toLowerCase() : raw;
     if (raw === "?" || (raw === "/" && e.shiftKey)) return "help";
     if (k === "k" && e.shiftKey) return "heat-recompute";
+    if (k === "u" && e.shiftKey) return "heat-smooth";
     if (k === "e" && e.shiftKey) return "export-kml";
     if (k === "h" && e.shiftKey) return "home-set";
     if (k === "r" && e.shiftKey) return "report-archive";
@@ -2649,6 +2654,6 @@ function snapPx(v) { const d = window.devicePixelRatio || 1; return Math.round(v
   });
 
   document.querySelectorAll("#status-bar > span[id]").forEach((el) => { if (el.id !== "st-hint" && el.textContent) setText(el, el.textContent); });
-  window.STV = { jamStatus, loadTracks, pickFeature, anchorBox, unanchorBox, placeAnchors, statusFull, fitStatus, VIEWS, VIEW_LABEL, map, state, home, setView, cycleView, setRange, ACTIONS, runAction, setControlsOpen, hoverHtml, setRingMode, regionView, openHomeDialog, openCtxMenu, openSettings, closeSettings, openSensors, closeSensors, sensorHere, setPlayback, stepPlayback, togglePlay, cycleSpeed, loadFrame, playbackTick, paintClock, paintPlayback, tsMs, ownerPass, cycleOwnerFilter, setSensors, sensorLabels, fmtSource, openCtxAtCenter };
+  window.STV = { jamStatus, recomputeHeat, loadTracks, pickFeature, anchorBox, unanchorBox, placeAnchors, statusFull, fitStatus, VIEWS, VIEW_LABEL, map, state, home, setView, cycleView, setRange, ACTIONS, runAction, setControlsOpen, hoverHtml, setRingMode, regionView, openHomeDialog, openCtxMenu, openSettings, closeSettings, openSensors, closeSensors, sensorHere, setPlayback, stepPlayback, togglePlay, cycleSpeed, loadFrame, playbackTick, paintClock, paintPlayback, tsMs, ownerPass, cycleOwnerFilter, setSensors, sensorLabels, fmtSource, openCtxAtCenter };
   window.dispatchEvent(new Event("stv:ready"));
 })();

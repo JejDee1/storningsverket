@@ -14,19 +14,19 @@ Allt är avsett att köras på **en vanlig Windows-PC** (t.ex. i Fotskäl), med 
 
 Du behöver **inte** installera Python eller Inno Setup. Hämta den färdiga Windows-versionen från [senaste utgåvan](https://github.com/JejDee1/storningsverket/releases/latest):
 
-1. Ladda ner **StorningsverketPejl-Setup-0.5.0.exe**.
+1. Ladda ner **StorningsverketPejl-Setup-0.6.0.exe**.
 2. Dubbelklicka på filen. Om Windows SmartScreen varnar: välj *Mer information* och sedan *Kör ändå*.
 3. Installera (ingen administratör behövs). Starta **Störningsverket – Pejl m/26** från Start-menyn.
 4. Instrumentpanelen öppnas på [http://127.0.0.1:8000](http://127.0.0.1:8000).
 5. Konfiguration, databas och loggar ligger i `%LOCALAPPDATA%\Storningsverket`.
 
-Som alternativ finns den portabla zip-filen **StorningsverketPejl-portable-0.5.0.zip**. Packa upp hela mappen och dubbelklicka på `StorningsverketPejl.exe` — exe-filen fungerar inte ensam utan katalogen `_internal`.
+Som alternativ finns den portabla zip-filen **StorningsverketPejl-portable-0.6.0.zip**. Packa upp hela mappen och dubbelklicka på `StorningsverketPejl.exe` — exe-filen fungerar inte ensam utan katalogen `_internal`.
 
 Utvecklare som vill bygga från källkod: se [docs/windows-installer.md](docs/windows-installer.md).
 
 The English description follows the Swedish sections below.
 
-## Uppgradera från 0.4.0 eller 0.3.2
+## Uppgradera från 0.5.0, 0.4.0 eller 0.3.2
 
 Kör den nya installationsfilen ovanpå den gamla – avinstallera inte först. Inställningar, nycklar, sensorer, pejlplats och databas i `%LOCALAPPDATA%\Storningsverket` behålls; databasen uppgraderas på plats (ny tabell för störkällor) och all historik finns kvar. Det gamla blocket `receivers:` flyttas automatiskt till listan `sensors:` och en kopia av den gamla filen sparas som `config.yaml.fore-0.4.0.bak`. Startguiden visas inte automatiskt efter en uppgradering (den finns under `Shift+G`).
 
@@ -113,16 +113,27 @@ Mörk C2-/radar-yta, tangentbordsstyrd. `1`–`6` zoomar 5/20/50/100/200/500 km 
 
 **REGLAGE (knappanel, v0.2.1):** ett eget flytande fönster med stora knappar för allt som annars görs med tangentbordet, så att mus eller pekskärm räcker:
 
-- **VY** — C2, RUTNÄT, DELAD, VÄXLA VY (`V`)
-- **ZOOM** — 5/20/50/100/200/500 KM (`1`–`6`), REGION (`7`), ZOOMA IN (`+`), ZOOMA UT (`-`), PEJLPLATS (`H`), RINGCENTRUM: PEJLPLATS / KARTA (`C`), ANGE PEJLPLATS (`Shift+H`), PEJLPLATS: FOTSKÄL (STANDARD)
-- **PANORERA** — UPP, VÄNSTER, HÖGER, NER (pilar, `W`/`A`/`S`/`D`)
-- **LAGER** — LUFTFARTYG (`Q`), FARTYG (AIS) (`F`), H3-HEX (`X`), RINGAR (`R`), SVEP / RUTNÄT (`G`), LARMMARKÖRER (`L`), SPOOFING (`P`), SANNOLIKHET (`K`), VISA: ALLA / MILITÄRA / STATLIGA / CIVILA (`J`), RÄKNA OM (`Shift+K`)
+- **VISNING** — C2, RUTNÄT, DELAD, VÄXLA VY (`V`), NAMNETIKETTER (`Shift+N`), MÅLRUTA AV/PÅ (`Shift+Esc`), KARTMENY (`M`)
+- **ZOOM OCH PANORERING** — 5/20/50/100/200/500 KM (`1`–`6`), REGION (`7`), ZOOMA IN (`+`), ZOOMA UT (`-`), PEJLPLATS (`H`), UPP/VÄNSTER/HÖGER/NER (pilar, `W`/`A`/`S`/`D`), RINGCENTRUM (`C`), ANGE PEJLPLATS (`Shift+H`), PEJLPLATS: FOTSKÄL (STANDARD)
+- **KARTLAGER** — LUFTFARTYG (`Q`), FARTYG (AIS) (`F`), SPÅR (`Shift+T`), H3-HEX (`X`), RINGAR (`R`), SVEP / RUTNÄT (`G`), LARMMARKÖRER (`L`), ATC-SEKTORER (`Z`), FLYGPLATSER (`Shift+F`), REFERENSSTATIONER (`Shift+S`)
+- **FILTER FLYG** — VISA: ALLA / MILITÄRA / STATLIGA / CIVILA (`J`)
+- **FILTER FARTYG** — stega fartygstyp (`Shift+J`), ALLA TYPER och en knapp per typ
+- **STÖRNING OCH PEJL** — SANNOLIKHET (`K`), UTJÄMNAD KARTA (`Shift+U`), RÄKNA OM (`Shift+K`), SPOOFING (`P`), SKÄRNINGAR (`Ä`), STÖRPLATSER (OSINT) (`Shift+P`), REDIGERA STÖRPLATSER (`Shift+O`), LOKALISERING (`Shift+L`)
 - **LARM OCH MÅL** — FÖREGÅENDE (`Shift+Tab`), NÄSTA (`Tab`), DETALJ (`Enter`), STÄNG (`Esc`)
 - **UPPSPELNING** — HISTORIK (`Y`), SPELA/PAUSA (mellanslag), HAST 1×/10×/60× (`M`), FÖRSTA (`Home`), -10 STEG (`[`), -1 STEG (`,`), +1 STEG (`.`), +10 STEG (`]`), SISTA (`End`)
-- **DATA** — HÄMTA NU (`I`), LÄGESSTATISTIK (`T`), GEOJSON (`E`), KML (`Shift+E`), HJÄLP (`?`), SENSORER (`N`), DEBUG (`U`), ATC-SEKTORER (`Z`), DYGNSRAPPORT (`Shift+D`), RAPPORTARKIV (`Shift+R`), OSINT (`Å`), HÄNDELSEARKIV (`Shift+C`), LOKALISERING (`Shift+L`), LJUD (`Ö`), STARTGUIDE (`Shift+G`), STÄNG MÅLRUTOR (`Shift+Esc`), KARTMENY (`M`), INSTÄLLNINGAR (`O`)
+- **RAPPORTER OCH DATA** — DYGNSRAPPORT (`Shift+D`), RAPPORTARKIV (`Shift+R`), HÄNDELSER (`Shift+C`), LÄGESSTATISTIK (`T`), OSINT (`Å`), HÄMTA NU (`I`), GEOJSON (`E`), KML (`Shift+E`)
+- **FLYGRADIO** — FLYGRADIO (`Shift+M`), RADIODOCKA (`Shift+A`)
+- **SYSTEM** — INSTÄLLNINGAR (`O`), STARTGUIDE (`Shift+G`), DEBUG (`U`), LJUD (`Ö`), HJÄLP (`?`)
 - **KÄLLOR** — pausa eller starta varje dataflöde: ADS-B NÄT, AIS DIGITRAFFIC, AIS KYSTVERKET, AIS AISSTREAM, AIS AISHUB, AIS BARENTSWATCH, EGNA SENSORER, OSINT, GNSS-REFERENS, NOTAM
 
 Knapparna och tangenterna anropar samma funktioner, så av/på-lägen (lager, vy, zoomförval, uppspelning, trend, hjälp) visas alltid lika oavsett väg. Uppspelningsknapparna är gråa tills HISTORIK är på. Dra i rubriken för att flytta panelen; den håller sig inom fönstret och kommer ihåg både läge och om den var öppen (webbläsarens `localStorage`).
+
+### Nytt i v0.6.0
+
+- **REGLAGE i nya grupper** med tydliga rubriker i fast ordning: VISNING, ZOOM OCH PANORERING, KARTLAGER, FILTER FLYG, FILTER FARTYG, STÖRNING OCH PEJL, LARM OCH MÅL, UPPSPELNING, RAPPORTER OCH DATA, FLYGRADIO, SYSTEM och KÄLLOR. Varje knapp visar sin tangent. SENSORER har flyttats ut ur REGLAGE och nås med knappen SENSORER i topplisten eller tangenten `N`.
+- **UTJÄMNAD KARTA** (`Shift+U`, knapp under STÖRNING OCH PEJL, på som standard, sparas i `prefs.json`). PÅ väljer störsändarens räckvidd steglöst per ruta i stället för i fasta steg, dämpar avvikande gränspassager mjukt i stället för med ett hårt tak och jämnar ut sannolikhetsytan lätt innan 50/90 %-områdena tas fram, så att bandmönstret försvinner. Vilka källor som visas och deras kvalitet avgörs alltid av samma beräkning som i v0.5.0, och punkten får bara flytta sig inom källans 50 %-område (annars behålls v0.5.0-resultatet för den källan). AV ger exakt v0.5.0-utseendet. På inspelad data flyttade sig punkterna 0–29 km.
+- **Åldersblekning på kartan:** ett mål som inte fått ny position på 60 s bleknar gradvis (symbol och namnetikett) ned till 20 % precis innan det tas bort — flygplan efter 120 s, fartyg efter 10 min (förtöjda/ankrade 20 min).
+- **Dygnsrapporten: militär uppehållsflygning över 30 min.** Ny del i rapportfönstret, TXT och PDF som listar varje militärt luftfartyg som uppehåller sig i samma område i mer än 30 minuter med lufttankning, signalspaning/telekrig, luftburen radarspaning, havsövervakning/ubåtsjakt eller liknande spaning (t.ex. KC-135, KC-46, A330 MRTT, RC-135, GlobalEye, RQ-4, MQ-9, P-8, P-3, Atlantique). Även typer utan känd roll tas med om de är militära och flyger racetrack, orbit eller lågt sökmönster över hav. För varje: anrop/hex/typ, område (centrum, havsområde och närmaste ort), start, slut, varaktighet och aktiviteten tydligt märkt **bedömning** med grund (typ och mönster). Stridsflyg, skolflyg och låg flygning vid flygplatser tas inte med.
 
 ### Nytt i v0.5.0 (etapp 1)
 

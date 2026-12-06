@@ -13,6 +13,8 @@ DEFAULTS: dict[str, Any] = {
     # INSTÄLLNINGAR → "Flygplansfoton (Planespotters)": photo in the aircraft målruta, looked up on click.
     "aircraft_photos": True,
     "track_minutes": 5,
+    # v0.6.0 REGLAGE → UTJÄMNAD KARTA (Shift+U): smooth jammer likelihood surface (OFF = v0.5.0 bands)
+    "heat_smooth": True,
 }
 
 

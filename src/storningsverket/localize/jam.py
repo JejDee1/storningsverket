@@ -212,7 +212,12 @@ def _thin(lst: list[dict[str, Any]], n: int) -> list[dict[str, Any]]:
 
 
 def fit_cluster(members: list[dict[str, Any]], boundary: list[dict[str, Any]], jammed: list[dict[str, Any]],
-                clean: list[dict[str, Any]], *, step_km: float = 20.0, pad_km: float = 350.0) -> dict[str, Any]:
+                clean: list[dict[str, Any]], *, step_km: float = 20.0, pad_km: float = 350.0,
+                smooth: bool = False) -> dict[str, Any]:
+    """smooth=False: v0.5.0 behaviour (best of the fixed RP_KM steps, hard truncation).
+    smooth=True (v0.6.0 UTJÄMNAD KARTA): stepless power range per cell (golden-section search between
+    the bracketing RP_KM steps), soft (bounded, Cauchy-like) truncation and a light Gaussian blur of
+    the likelihood surface before the 50/90 % areas are taken. Removes the 'wave' bands."""
     lat0 = sum(m["lat"] for m in members) / len(members)
     lon0 = sum(m["lon"] for m in members) / len(members)
     kx = 111.320 * max(0.2, math.cos(math.radians(lat0)))
@@ -235,7 +240,59 @@ def fit_cluster(members: list[dict[str, Any]], boundary: list[dict[str, Any]], j
     n = max(3, int(2 * span / step_km))
     xs = [-span + step_km * (i + 0.5) for i in range(n)]
 
+    def _rho(e2: float) -> float:
+        return e2 if e2 < TRUNC2 else TRUNC2
+
+    def _rho_soft(e2: float) -> float:
+        # Soft cap: ~e² near zero, bends smoothly into the same TRUNC2 ceiling as the hard cap
+        # (p-norm soft-min, p=4). An unbounded Cauchy/Huber term let far outliers drag the fit.
+        if e2 <= 0.0:
+            return 0.0
+        return (e2 ** -4 + TRUNC2 ** -4) ** -0.25
+
+    def cost_rp(db: list, dj: list, dc: list, rp: float, rho: Any) -> float:
+        acc = 0.0
+        for d, h in db:
+            e = d - (h if h < rp else rp)
+            acc += rho(e * e)
+        for d, h in dj:
+            e = d - (h if h < rp else rp)
+            if e > 0:
+                acc += rho(e * e)
+        for d, h in dc:
+            e = (h if h < rp else rp) - d - 20.0
+            if e > 0:
+                acc += 0.3 * e * e
+        return acc
+
+    def cost_smooth(x: float, y: float) -> tuple[float, float]:
+        db = [(math.hypot(px - x, py - y), h) for px, py, h in B]
+        dj = [(math.hypot(px - x, py - y), h) for px, py, h in J]
+        dc = [(math.hypot(px - x, py - y), h) for px, py, h in C]
+        vals = [cost_rp(db, dj, dc, rp, _rho_soft) for rp in RP_KM]
+        k = min(range(len(RP_KM)), key=lambda i: vals[i])
+        lo = math.log(RP_KM[max(0, k - 1)])
+        hi = math.log(RP_KM[min(len(RP_KM) - 1, k + 1)])
+        g = (math.sqrt(5) - 1) / 2
+        a, b = hi - g * (hi - lo), lo + g * (hi - lo)
+        fa, fb = cost_rp(db, dj, dc, math.exp(a), _rho_soft), cost_rp(db, dj, dc, math.exp(b), _rho_soft)
+        for _ in range(10):
+            if fa < fb:
+                hi, b, fb = b, a, fa
+                a = hi - g * (hi - lo)
+                fa = cost_rp(db, dj, dc, math.exp(a), _rho_soft)
+            else:
+                lo, a, fa = a, b, fb
+                b = lo + g * (hi - lo)
+                fb = cost_rp(db, dj, dc, math.exp(b), _rho_soft)
+        best, brp = (fa, math.exp(a)) if fa < fb else (fb, math.exp(b))
+        if vals[k] < best:
+            best, brp = vals[k], RP_KM[k]
+        return best / max(1.0, wsum), round(brp, 1)
+
     def cost_at(x: float, y: float) -> tuple[float, float]:
+        if smooth:
+            return cost_smooth(x, y)
         db = [(math.hypot(px - x, py - y), h) for px, py, h in B]
         dj = [(math.hypot(px - x, py - y), h) for px, py, h in J]
         dc = [(math.hypot(px - x, py - y), h) for px, py, h in C]
@@ -279,6 +336,21 @@ def fit_cluster(members: list[dict[str, Any]], boundary: list[dict[str, Any]], j
     ll = [-0.5 * n_eff * (s[2] - cmin) / sigma2 for s in surf]
     top = max(ll)
     w = [math.exp(v - top) for v in ll]
+    if smooth:  # light Gaussian blur (sigma ≈ 0.6 cell = 12 km, 3×3) of the likelihood before the HPD areas
+        kern = ((0.0277, 0.1110, 0.0277), (0.1110, 0.4452, 0.1110), (0.0277, 0.1110, 0.0277))
+        bw = [0.0] * len(w)
+        for iy in range(n):
+            for ix in range(n):
+                acc_w = 0.0
+                for dy in (-1, 0, 1):
+                    yy = iy + dy
+                    if 0 <= yy < n:
+                        for dx in (-1, 0, 1):
+                            xx = ix + dx
+                            if 0 <= xx < n:
+                                acc_w += kern[dy + 1][dx + 1] * w[yy * n + xx]
+                bw[iy * n + ix] = acc_w
+        w = bw
     tot = sum(w)
     mass = [v / tot for v in w]
     order = sorted(range(len(mass)), key=lambda i: -mass[i])
@@ -311,7 +383,8 @@ def fit_cluster(members: list[dict[str, Any]], boundary: list[dict[str, Any]], j
     }
 
 
-def estimate(rows: list[dict[str, Any]], *, now: float | None = None, minutes: float = 45.0) -> dict[str, Any]:
+def estimate(rows: list[dict[str, Any]], *, now: float | None = None, minutes: float = 45.0,
+             smooth: bool = False) -> dict[str, Any]:
     """Full pipeline on window rows -> {state, text, estimates[...]} (no DB access)."""
     from storningsverket.localize.ellipse import ellipse_from_cells
 
@@ -337,7 +410,7 @@ def estimate(rows: list[dict[str, Any]], *, now: float | None = None, minutes: f
     cands.sort(key=lambda r: -(r["n_boundary"] + 1) / math.sqrt(r["area_50_km2"] or 1e9))
     ests = []
     for r in cands:
-        mem = r.pop("_members")
+        mem = r["_members"]
         if ests:
             expl = 0
             for m in mem:
@@ -357,6 +430,27 @@ def estimate(rows: list[dict[str, Any]], *, now: float | None = None, minutes: f
         r["show_point"] = r["quality"] != "sökområde"
         ests.append(r)
     ests = merge_close(ests)
+    # Candidate selection, ranking and quality always come from the v0.5.0 banded fit, so the set of
+    # sources is identical in both modes. UTJÄMNAD KARTA then redraws each kept source's surface with
+    # the smooth fit; if its peak would move outside the banded 50 % radius (another local optimum),
+    # the banded result is kept for that source (smooth_fallback).
+    for r in ests:
+        mem = r.pop("_members", None)
+        if not smooth or mem is None:
+            continue
+        rs = fit_cluster(mem, prep["boundary"], prep["jammed"], prep["clean"], smooth=True)
+        lim = max(25.0, math.sqrt((r.get("area_50_km2") or 0) / math.pi))
+        shift = _hav_km(r["lat"], r["lon"], rs["lat"], rs["lon"])
+        if shift > lim or not rs["cells"]:
+            r["smooth_fallback"] = True
+            continue
+        for k in ("lat", "lon", "r_power_km", "rms_km", "area_50_km2", "area_90_km2", "cells"):
+            r[k] = rs[k]
+        r["ellipse"] = ellipse_from_cells(rs["cells"])
+        r["smooth_shift_km"] = round(shift, 1)
+    for r in cands:
+        r.pop("_members", None)
+    out["smooth"] = bool(smooth)
     out["estimates"] = ests
     out["state"] = "ok"
     out["text"] = (f"1 störkälla uppskattad" if len(ests) == 1 else f"{len(ests)} störkällor uppskattade") + f" ({nj} störda flygplan, {len(prep['boundary'])} gränspassager, {int(minutes)} min)"

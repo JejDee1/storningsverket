@@ -87,6 +87,7 @@ Tangenten `F` växlar AIS-fartygslagret i C2-vyn (`V` är reserverad för vyväx
 | --- | --- | --- |
 | `P` | Spoofing-lager | Ihåliga rosa ringar (`--spoof: #FF4F9A`) och streckade hopplinjer. Egen färg så att spoofing aldrig förväxlas med störning (fyllt bärnsten/orange). Larm i listan får rosa titel och vänsterkant. |
 | `K` / `Shift+K` | Sannolikhetskarta för störkällan / räkna om | 10 km-rutor i bärnstensskala efter relativ sannolikhet, låg opacitet, tunn kontur runt 50 %-området. Ritas under hexlagret. |
+| `Shift+U` | Utjämnad sannolikhetskarta på/av | PÅ: steglös räckvidd, mjuk avskärning, lätt gaussisk utjämning. AV: v0.5.0-banden. Sparas i prefs.json. |
 | `Y` | Uppspelning | Ram med cyan kant längst ned i kartytan: läge, hastighet, tidslinje, tid (UTC), bild n/N. Uppspelningsklockan drivs av samma 100 ms-tick som alla avläsningar — ingen egen timer, inget flimmer. Kartdata byts bara när en ny bild nås. |
 
 Statusraden har fått `XS` (korsvalidering överens/jämförda), `SANNOLIKHET` (50/90 %-yta) och `SPF` (luftfartyg med spoofingindikation).

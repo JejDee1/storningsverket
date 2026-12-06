@@ -44,7 +44,8 @@ TRUTH = {
     "quality": (f"({OPEN})('qual-dlg')", None),
     "daily-report": (f"({OPEN})('dr-win')", None),
     "settings": ("!!window.STV.state.setDlg", None),
-    "sensors": ("!!window.STV.state.snDlg", None),
+    "sensors": ("!!window.STV.state.snDlg", None),  # v0.6.0: top bar SENSORER + N only (not in REGLAGE)
+    "heat-smooth": ("window.STV40.heatSmooth()", "Shift+U"),
     "pb-toggle": ("window.STV.state.playback.active", None),
     "radio-player": ("window.STV40.radioPrefs().radio_player", "Shift+M"),
     "layer-tracks": (f"({VIS})('tracks-line')", "Shift+T"),
@@ -88,6 +89,10 @@ def main() -> int:
             n += 1
             truth = bool(page.evaluate(f"() => !!({truth_js})"))
             st = page.evaluate(LIT, act)
+            if st is None and act == "sensors":  # v0.6.0: only on the top bar; it must still open
+                if how == "klick 1" and not truth:
+                    fails.append("sensors: SENSORER i topplisten öppnar inte")
+                return
             if st is None:
                 fails.append(f"{act}: knappen saknas"); return
             want = "true" if truth else "false"
@@ -114,7 +119,8 @@ def main() -> int:
 
         for act, (truth_js, key) in TRUTH.items():
             for i in range(2):  # on/off and back
-                page.evaluate("(act) => document.querySelector('#reglage button[data-act=\"' + act + '\"]').click()", act)
+                page.evaluate("""(act) => (document.querySelector('#reglage button[data-act="' + act + '"]')
+                  || (act === 'sensors' ? document.getElementById('sensors-btn') : null)).click()""", act)
                 settle()
                 check(act, truth_js, f"klick {i + 1}")
                 if act in ("debug", "osint", "cases", "quality", "daily-report", "settings", "sensors", "help", "trend"):

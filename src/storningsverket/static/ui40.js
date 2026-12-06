@@ -555,7 +555,7 @@
      address is resolved per click (/api/radio/resolve reads their page); nothing is proxied,
      recorded or cached. One stream at a time; closing the window stops it and drops the
      connection. */
-  const radioPrefs = { radio_player: true, aircraft_photos: true, track_minutes: 5 };
+  const radioPrefs = { radio_player: true, aircraft_photos: true, track_minutes: 5, heat_smooth: true };
   async function loadPrefs() {
     try { Object.assign(radioPrefs, await (await fetch("/api/prefs")).json()); } catch (_) { /* ignore */ }
     paintPrefButton();
@@ -613,6 +613,19 @@
     toast40("INBYGGD FLYGRADIO: " + (radioPrefs.radio_player ? "PÅ — LYSSNA spelar i STV" : "AV — LYSSNA öppnar flygradiolive.se"));
   }
   if ($("set-radio-player")) $("set-radio-player").addEventListener("click", () => setRadioPlayerPref(!radioPrefs.radio_player));
+  /* v0.6.0 UTJÄMNAD KARTA (Shift+U): smooth vs v0.5.0 banded jammer likelihood surface. Saved in
+     prefs.json (the background localizer reads it) and recomputed at once so the map changes now. */
+  async function setHeatSmoothPref(on) {
+    radioPrefs.heat_smooth = !!on;
+    repaintControls();
+    try {
+      const r = await fetch("/api/prefs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ heat_smooth: !!on }) });
+      Object.assign(radioPrefs, await r.json());
+    } catch (_) { /* ignore */ }
+    repaintControls();
+    toast40("UTJÄMNAD KARTA: " + (radioPrefs.heat_smooth ? "PÅ — steglös räckvidd, mjuk avskärning" : "AV — banden som i v0.5.0") + " · räknar om…");
+    if (window.STV && window.STV.recomputeHeat) window.STV.recomputeHeat();
+  }
   /* ---- MOTTAGARE: several radio windows at once (one per station, max 6) ----
      Root cause of "only buffers / falsely down" (2026-12-04): flygradiolive.se sends
      Access-Control-Allow-Origin twice ("*, *"), so Chromium/Edge block fetch()/MSE from
@@ -1965,6 +1978,7 @@
     if (id === "layer-rinex") return rinexOn;
     if (id === "layer-radio") return radioOn;
     if (id === "radio-player") return !!radioPrefs.radio_player;
+    if (id === "heat-smooth") return !!radioPrefs.heat_smooth;
     if (id === "sound") return !audio.mute;
     if (id.startsWith("feed-")) return feeds[id.slice(5)] !== false;
     return undefined;
@@ -2084,6 +2098,18 @@
             "</td><td>" + fmtPct(c.max_pct_bad) + "</td><td>" + escapeHtml(String(c.first || "").slice(11, 16)) + "–" + escapeHtml(String(c.last || "").slice(11, 16)) + "</td></tr>").join("") + "</tbody></table>"
         : "<p class='dr-note'>Cellista per område finns i rapporter som skapats av v0.4.0.</p>");
     }
+    if (Array.isArray(m.loiter)) {
+      // v0.6.0: military loiter > 30 min; the activity is always an assessment (type + pattern)
+      const lo = m.loiter.filter((r) => !dr.area || r.region === dr.area);
+      html += "<h3>MILITÄR UPPEHÅLLSFLYGNING &gt; 30 MIN · BEDÖMNING</h3>" + (lo.length
+        ? "<table class='dr-table dr-loiter'><thead><tr><th>ANROP / HEX / TYP</th><th>OMRÅDE</th><th>TID (UTC)</th><th>BEDÖMNING (GRUND)</th></tr></thead><tbody>" +
+          lo.map((r) => "<tr><td class='mono'>" + escapeHtml([r.flight, String(r.icao || "").toUpperCase(), r.type].filter(Boolean).join(" · ")) +
+            "</td><td>" + escapeHtml(r.region) + "<br><span class='dr-note'>" + escapeHtml(r.place) + " · " + Number(r.lat).toFixed(2) + "N " + Number(r.lon).toFixed(2) + "E</span>" +
+            "</td><td>" + escapeHtml(String(r.start).slice(11, 16)) + "–" + escapeHtml(String(r.end).slice(11, 16)) + "<br>" + r.duration_min + " min" +
+            "</td><td><b>BEDÖMNING: " + escapeHtml(r.activity_sv) + "</b><br><span class='dr-note'>Grund: " + escapeHtml(r.basis) + "</span></td></tr>").join("") +
+          "</tbody></table><p class='dr-note'>Bedömningen bygger enbart på typkod/militärflagga och flygmönster (racetrack, orbit, lågt sökmönster över hav). Inte bekräftad.</p>"
+        : "<p class='dr-note'>Ingen militär uppehållsflygning över 30 min" + (dr.area ? " i " + escapeHtml(dr.area) : "") + ".</p>");
+    }
     html += "<h3>SAMMANFATTNING</h3><pre class='dr-sum'>" + escapeHtml(m.summary || "") + "</pre>";
     box.innerHTML = html;
     box.querySelectorAll("tr[data-area]").forEach((tr) => tr.addEventListener("click", () => { dr.area = dr.area === tr.dataset.area ? "" : tr.dataset.area; drRender(); }));
@@ -2176,7 +2202,7 @@
     bringToFront, closeAllCards, toggleCards, cardsOpen: () => cards.length, openCard, toggleAtc, openDaily, closeDaily, toggleDaily, setAtcVisible, atcOn: () => atcOn,
     toggleDebug, openDebug, openReport, openArchive, openWizard, beep,
     toggleOsint, openOsint, toggleCases, openCases, toggleQuality, openQuality,
-    togglePairwise, toggleRinexLayer, toggleRadioLayer, isRadioOn: () => radioOn, setPhotosPref, paintPhoto, radioPrefs: () => ({ ...radioPrefs }), radioState: () => radioStateOf(radioActive), radioStates: () => [...radios.values()].map(radioStateOf), toggleMinAll, minimizeRadio: (key, on) => { const r = radios.get(key); if (r) minimize(r, on !== false); }, setRadioMuted: (key, on) => { const r = radios.get(key); if (r) setMuted(r, on); }, closeRadio: (key) => { const r = radios.get(key); if (r) closeOne(r); }, radioMax: RADIO_MAX, openRadioBox, playRadio, stopRadio, setRadioPlayerPref, loadPrefs, toggleSound, setSound, toggleFeed, loadFeeds, pressed, repaintControls, paintJammer, toggleJamSites, toggleJamSitesEdit, paintJamSites, jamCard,
+    togglePairwise, toggleRinexLayer, toggleRadioLayer, isRadioOn: () => radioOn, setPhotosPref, paintPhoto, radioPrefs: () => ({ ...radioPrefs }), radioState: () => radioStateOf(radioActive), radioStates: () => [...radios.values()].map(radioStateOf), toggleMinAll, minimizeRadio: (key, on) => { const r = radios.get(key); if (r) minimize(r, on !== false); }, setRadioMuted: (key, on) => { const r = radios.get(key); if (r) setMuted(r, on); }, closeRadio: (key) => { const r = radios.get(key); if (r) closeOne(r); }, radioMax: RADIO_MAX, openRadioBox, playRadio, stopRadio, setRadioPlayerPref, setHeatSmoothPref, heatSmooth: () => !!radioPrefs.heat_smooth, loadPrefs, toggleSound, setSound, toggleFeed, loadFeeds, pressed, repaintControls, paintJammer, toggleJamSites, toggleJamSitesEdit, paintJamSites, jamCard,
     CLOSE_ALL: CLOSE_ALL(),
   };
 })();

@@ -682,6 +682,12 @@ a.ext-link { font-size: 10.5px; text-transform: uppercase; white-space: nowrap; 
 .dr-table tr.red td:first-child { box-shadow: inset 2px 0 0 #ff5c5c; }
 .dr-table tr.yellow td:first-child { box-shadow: inset 2px 0 0 #ffd84a; }
 .dr-table td.mono { font-variant-numeric: tabular-nums; }
+/* v0.6.0 MILITÄR UPPEHÅLLSFLYGNING: long assessment text wraps instead of being cut */
+.dr-table.dr-loiter th, .dr-table.dr-loiter td { white-space: normal; overflow: visible; text-overflow: clip; vertical-align: top; }
+.dr-table.dr-loiter th:nth-child(1), .dr-table.dr-loiter td:nth-child(1) { width: 18%; }
+.dr-table.dr-loiter th:nth-child(2), .dr-table.dr-loiter td:nth-child(2) { width: 26%; }
+.dr-table.dr-loiter th:nth-child(3), .dr-table.dr-loiter td:nth-child(3) { width: 12%; }
+.dr-table.dr-loiter th:nth-child(4), .dr-table.dr-loiter td:nth-child(4) { width: 44%; }
 .dr-sum { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: 11.5px; line-height: 1.5; color: #d6e8da; }
 .dr-note { color: rgba(212,232,214,0.66); font-size: 11px; margin: 6px 0; }
 .dr-empty { padding: 18px 6px; line-height: 1.55; }

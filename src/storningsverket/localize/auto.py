@@ -59,7 +59,14 @@ def run_once(settings: Any, *, now: float | None = None, store: bool = True, min
             vessels = _recent_vessels(conn, now)
         finally:
             conn.close()
-        res = jam.estimate(rows, now=now, minutes=minutes)
+        try:
+            from storningsverket import prefs as _prefs
+
+            smooth = bool(_prefs.load(settings).get("heat_smooth", True))
+        except Exception:  # noqa: BLE001
+            smooth = True
+        res = jam.estimate(rows, now=now, minutes=minutes, smooth=smooth)
+        res["smooth"] = smooth
         try:  # v0.5.0 (c): OSINT site list as a prior that the data can override
             from storningsverket.localize.sites import apply_prior, load as load_sites
 

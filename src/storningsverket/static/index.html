@@ -148,17 +148,20 @@
       <button type="button" class="dlg-x" data-act="controls" aria-label="Stäng" title="Stäng (Esc)"><svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><path d="M1.5 1.5L8.5 8.5M8.5 1.5L1.5 8.5" stroke="currentColor" stroke-width="1.5" fill="none"/></svg></button>
     </div>
     <div class="reglage-body">
-      <section class="reglage-group" aria-label="Vy">
-        <h3>VY</h3>
+      <section class="reglage-group" aria-label="Visning">
+        <h3>VISNING</h3>
         <div class="reglage-grid grid-4">
           <button type="button" data-act="view-c2" aria-pressed="false"><span class="lbl">C2</span></button>
           <button type="button" data-act="view-alt" aria-pressed="false"><span class="lbl">RUTNÄT</span></button>
           <button type="button" data-act="view-split" aria-pressed="false"><span class="lbl">DELAD</span></button>
           <button type="button" data-act="view-cycle"><span class="lbl">VÄXLA VY</span><kbd>V</kbd></button>
+          <button type="button" data-act="labels" aria-pressed="false" title="Namnetiketter: anropssignal/registrering på luftfartyg, namn på fartyg"><span class="lbl">NAMNETIKETTER</span><kbd>Shift+N</kbd></button>
+          <button type="button" data-act="close-cards" aria-pressed="false" title="Målrutor av/på: döljer öppna målrutor, och visar samma igen vid nästa tryck (Shift+Esc)"><span class="lbl">MÅLRUTA AV/PÅ</span><kbd>Shift+Esc</kbd></button>
+          <button type="button" data-act="map-menu" title="Kartmeny i kartans mitt: ange pejlplats eller sensorplats (M)"><span class="lbl">KARTMENY</span><kbd>M</kbd></button>
         </div>
       </section>
-      <section class="reglage-group" aria-label="Zoom">
-        <h3>ZOOM</h3>
+      <section class="reglage-group" aria-label="Zoom och panorering">
+        <h3>ZOOM OCH PANORERING</h3>
         <div class="reglage-grid">
           <button type="button" data-act="zoom-1" aria-pressed="false"><span class="lbl">5 KM</span><kbd>1</kbd></button>
           <button type="button" data-act="zoom-2" aria-pressed="false"><span class="lbl">20 KM</span><kbd>2</kbd></button>
@@ -170,46 +173,38 @@
           <button type="button" data-act="zoom-in"><span class="lbl">ZOOMA IN</span><kbd>+</kbd></button>
           <button type="button" data-act="zoom-out"><span class="lbl">ZOOMA UT</span><kbd>-</kbd></button>
           <button type="button" data-act="home" title="Centrera på pejlplatsen"><span class="lbl" data-t="place">PEJLPLATS</span><kbd>H</kbd></button>
+          <button type="button" data-act="pan-up"><span class="lbl">UPP</span><kbd>W / Pil upp</kbd></button>
+          <button type="button" data-act="pan-left"><span class="lbl">VÄNSTER</span><kbd>A / Pil vänster</kbd></button>
+          <button type="button" data-act="pan-right"><span class="lbl">HÖGER</span><kbd>D / Pil höger</kbd></button>
+          <button type="button" data-act="pan-down"><span class="lbl">NER</span><kbd>S / Pil ner</kbd></button>
           <button type="button" class="wide" data-act="ring-mode" aria-pressed="false"><span class="lbl" id="ctl-ring-label">RINGCENTRUM: PEJLPLATS</span><kbd>C</kbd></button>
           <button type="button" class="wide" data-act="home-set" title="Ange pejlplats (Shift+H)"><span class="lbl" id="ctl-home-label">ANGE PEJLPLATS</span><kbd>Shift+H</kbd></button>
           <button type="button" class="wide" data-act="home-reset" title="Återställ pejlplatsen till Fotskäl"><span class="lbl">PEJLPLATS: FOTSKÄL (STANDARD)</span></button>
         </div>
       </section>
-      <section class="reglage-group" aria-label="Panorera">
-        <h3>PANORERA</h3>
-        <div class="reglage-grid grid-4">
-          <button type="button" data-act="pan-up"><span class="lbl">UPP</span><kbd>W / Pil upp</kbd></button>
-          <button type="button" data-act="pan-left"><span class="lbl">VÄNSTER</span><kbd>A / Pil vänster</kbd></button>
-          <button type="button" data-act="pan-right"><span class="lbl">HÖGER</span><kbd>D / Pil höger</kbd></button>
-          <button type="button" data-act="pan-down"><span class="lbl">NER</span><kbd>S / Pil ner</kbd></button>
-        </div>
-      </section>
-      <section class="reglage-group" aria-label="Lager">
-        <h3>LAGER</h3>
+      <section class="reglage-group" aria-label="Kartlager">
+        <h3>KARTLAGER</h3>
         <div class="reglage-grid">
           <button type="button" data-act="layer-aircraft" aria-pressed="false"><span class="lbl">LUFTFARTYG</span><kbd>Q</kbd></button>
           <button type="button" data-act="layer-vessels" aria-pressed="false"><span class="lbl">FARTYG (AIS)</span><kbd>F</kbd></button>
-          <button type="button" data-act="layer-hex" aria-pressed="false" title="H3-hex: bara störda celler (gul/röd)"><span class="lbl">H3-HEX</span><kbd>X</kbd></button>
           <button type="button" data-act="layer-tracks" aria-pressed="true" title="Spår bakom varje luftfartyg, färgat efter NIC (längd i INSTÄLLNINGAR)"><span class="lbl">SPÅR</span><kbd>Shift+T</kbd></button>
+          <button type="button" data-act="layer-hex" aria-pressed="false" title="H3-hex: bara störda celler (gul/röd)"><span class="lbl">H3-HEX</span><kbd>X</kbd></button>
           <button type="button" data-act="layer-rings" aria-pressed="false"><span class="lbl">RINGAR</span><kbd>R</kbd></button>
           <button type="button" data-act="layer-grid" aria-pressed="false"><span class="lbl">SVEP / RUTNÄT</span><kbd>G</kbd></button>
           <button type="button" data-act="layer-alerts" aria-pressed="false"><span class="lbl">LARMMARKÖRER</span><kbd>L</kbd></button>
-          <button type="button" data-act="layer-spoof" aria-pressed="false"><span class="lbl">SPOOFING</span><kbd>P</kbd></button>
-          <button type="button" data-act="layer-heat" aria-pressed="false"><span class="lbl">SANNOLIKHET</span><kbd>K</kbd></button>
-          <button type="button" data-act="labels" aria-pressed="false" title="Namnetiketter: anropssignal/registrering på luftfartyg, namn på fartyg"><span class="lbl">NAMNETIKETTER</span><kbd>Shift+N</kbd></button>
-          <button type="button" class="wide" data-act="owner-filter" title="Visa alla, militära, statliga eller civila luftfartyg"><span class="lbl" id="ctl-owner-label">VISA: ALLA</span><kbd>J</kbd></button>
-          <button type="button" data-act="heat-recompute"><span class="lbl">RÄKNA OM</span><kbd>Shift+K</kbd></button>
-          <button type="button" data-act="layer-pairwise" aria-pressed="false" title="Parvisa horisontskärningar per 10 km-ruta"><span class="lbl">SKÄRNINGAR</span><kbd>Ä</kbd></button>
-          <button type="button" data-act="layer-jamsites" aria-pressed="true" title="Kända/misstänkta störplatser från öppna källor (tips, inte fakta)"><span class="lbl">STÖRPLATSER (OSINT)</span><kbd>Shift+P</kbd></button>
-          <button type="button" data-act="jamsites-edit" aria-pressed="false" title="Visa och redigera listan över störplatser med källor och säkerhet"><span class="lbl">REDIGERA STÖRPLATSER</span><kbd>Shift+O</kbd></button>
-          <button type="button" data-act="layer-rinex" aria-pressed="false" title="GNSS-referensstationer (EUREF/IGS) i hela Norden och Östersjön"><span class="lbl">REFERENSSTATIONER</span><kbd>Shift+S</kbd></button>
+          <button type="button" data-act="atc" aria-pressed="false" title="ATC-sektorer och CTR (LFV)"><span class="lbl">ATC-SEKTORER</span><kbd>Z</kbd></button>
           <button type="button" data-act="layer-radio" aria-pressed="true" title="Flygplatser i grundkartan (alltid på från start, oberoende av ATC-sektorer). Shift+F döljer dem tillfälligt."><span class="lbl">FLYGPLATSER</span><kbd>Shift+F</kbd></button>
-          <button type="button" data-act="radio-player" aria-pressed="true" title="Inbyggd flygradio: LYSSNA spelar i STV:s MOTTAGARE (PÅ) eller öppnar flygradiolive.se (AV). Samma inställning som i INSTÄLLNINGAR."><span class="lbl">FLYGRADIO</span><kbd>Shift+M</kbd></button>
-          <button type="button" data-act="radio-min-all" aria-pressed="false" title="Mottagarfönster: minimera alla till dockan ovanför statusraden / återställ alla (ljudet fortsätter)"><span class="lbl">RADIODOCKA</span><kbd>Shift+A</kbd></button>
+          <button type="button" data-act="layer-rinex" aria-pressed="false" title="GNSS-referensstationer (EUREF/IGS) i hela Norden och Östersjön"><span class="lbl">REFERENSSTATIONER</span><kbd>Shift+S</kbd></button>
         </div>
       </section>
-      <section class="reglage-group" aria-label="Fartygstyper">
-        <h3>FARTYGSTYPER</h3>
+      <section class="reglage-group" aria-label="Filter flyg">
+        <h3>FILTER FLYG</h3>
+        <div class="reglage-grid">
+          <button type="button" class="wide" data-act="owner-filter" title="Visa alla, militära, statliga eller civila luftfartyg"><span class="lbl" id="ctl-owner-label">VISA: ALLA</span><kbd>J</kbd></button>
+        </div>
+      </section>
+      <section class="reglage-group" aria-label="Filter fartyg">
+        <h3>FILTER FARTYG</h3>
         <div class="reglage-grid">
           <button type="button" class="wide" data-act="vs-type-cycle" title="Bläddra: alla typer, sedan en typ i taget"><span class="lbl" id="ctl-vstype-label">FARTYG: ALLA</span><kbd>Shift+J</kbd></button>
           <button type="button" data-act="vs-type-all" aria-pressed="true" title="Visa alla fartygstyper"><span class="lbl">ALLA TYPER</span></button>
@@ -226,7 +221,20 @@
           <button type="button" data-act="vs-type-unknown" aria-pressed="true" title="Visa/dölj okänd typ"><span class="lbl">OKÄND TYP</span></button>
         </div>
       </section>
-      <section class="reglage-group" aria-label="Larm Och Mål">
+      <section class="reglage-group" aria-label="Störning och pejl">
+        <h3>STÖRNING OCH PEJL</h3>
+        <div class="reglage-grid">
+          <button type="button" data-act="layer-heat" aria-pressed="false"><span class="lbl">SANNOLIKHET</span><kbd>K</kbd></button>
+          <button type="button" data-act="heat-smooth" aria-pressed="false" title="Utjämnad sannolikhetskarta: steglös räckvidd, mjuk avskärning och lätt utjämning (AV = v0.5.0-utseende med band)"><span class="lbl" id="ctl-smooth-label">UTJÄMNAD KARTA</span><kbd>Shift+U</kbd></button>
+          <button type="button" data-act="heat-recompute"><span class="lbl">RÄKNA OM</span><kbd>Shift+K</kbd></button>
+          <button type="button" data-act="layer-spoof" aria-pressed="false"><span class="lbl">SPOOFING</span><kbd>P</kbd></button>
+          <button type="button" data-act="layer-pairwise" aria-pressed="false" title="Parvisa horisontskärningar per 10 km-ruta"><span class="lbl">SKÄRNINGAR</span><kbd>Ä</kbd></button>
+          <button type="button" data-act="layer-jamsites" aria-pressed="true" title="Kända/misstänkta störplatser från öppna källor (tips, inte fakta)"><span class="lbl">STÖRPLATSER (OSINT)</span><kbd>Shift+P</kbd></button>
+          <button type="button" data-act="jamsites-edit" aria-pressed="false" title="Visa och redigera listan över störplatser med källor och säkerhet"><span class="lbl">REDIGERA STÖRPLATSER</span><kbd>Shift+O</kbd></button>
+          <button type="button" data-act="quality" aria-pressed="false" title="Lokaliseringsmetoder och geometrikvalitet"><span class="lbl">LOKALISERING</span><kbd>Shift+L</kbd></button>
+        </div>
+      </section>
+      <section class="reglage-group" aria-label="Larm och mål">
         <h3>LARM OCH MÅL</h3>
         <div class="reglage-grid grid-4">
           <button type="button" data-act="alert-prev"><span class="lbl">FÖREGÅENDE</span><kbd>Shift+Tab</kbd></button>
@@ -249,27 +257,34 @@
           <button type="button" data-act="pb-last"><span class="lbl">SISTA</span><kbd>End</kbd></button>
         </div>
       </section>
-      <section class="reglage-group" aria-label="Data">
-        <h3>DATA</h3>
+      <section class="reglage-group" aria-label="Rapporter och data">
+        <h3>RAPPORTER OCH DATA</h3>
         <div class="reglage-grid">
-          <button type="button" data-act="ingest"><span class="lbl">HÄMTA NU</span><kbd>I</kbd></button>
-          <button type="button" data-act="trend" aria-pressed="false"><span class="lbl" data-t="statsPanel">LÄGESSTATISTIK</span><kbd>T</kbd></button>
-          <button type="button" data-act="export-geojson"><span class="lbl">GEOJSON</span><kbd>E</kbd></button>
-          <button type="button" data-act="export-kml"><span class="lbl">KML</span><kbd>Shift+E</kbd></button>
-          <button type="button" data-act="help" aria-pressed="false"><span class="lbl">HJÄLP</span><kbd>?</kbd></button>
-          <button type="button" data-act="sensors" aria-pressed="false" title="Sensorer och sensorplatser"><span class="lbl" data-t="sensors">SENSORER</span><kbd>N</kbd></button>
-          <button type="button" data-act="debug" aria-pressed="false" title="Live diagnostik"><span class="lbl">DEBUG</span><kbd>U</kbd></button>
-          <button type="button" data-act="atc" aria-pressed="false" title="ATC-sektorer och CTR (LFV)"><span class="lbl">ATC-SEKTORER</span><kbd>Z</kbd></button>
           <button type="button" data-act="daily-report" aria-pressed="false" title="Dygnsrapport per område, bläddra mellan dygn"><span class="lbl">DYGNSRAPPORT</span><kbd>Shift+D</kbd></button>
           <button type="button" data-act="report-archive" title="Arkiv med dygnsrapporter"><span class="lbl">RAPPORTARKIV</span><kbd>Shift+R</kbd></button>
-          <button type="button" data-act="osint" aria-pressed="false" title="OSINT-tips (aldrig faktum)"><span class="lbl">OSINT</span><kbd>Å</kbd></button>
           <button type="button" data-act="cases" aria-pressed="false" title="HÄNDELSEARKIV – störningsfall med start, slut, berörda mål och export"><span class="lbl">HÄNDELSER</span><kbd>Shift+C</kbd></button>
-          <button type="button" data-act="quality" aria-pressed="false" title="Lokaliseringsmetoder och geometrikvalitet"><span class="lbl">LOKALISERING</span><kbd>Shift+L</kbd></button>
-          <button type="button" data-act="sound" aria-pressed="true" title="Ljudsignaler vid nya larm"><span class="lbl" id="ctl-sound-label">LJUD PÅ</span><kbd>Ö</kbd></button>
-          <button type="button" data-act="wizard" aria-pressed="false" title="Första start-guiden: nycklar och källor"><span class="lbl">STARTGUIDE</span><kbd>Shift+G</kbd></button>
-          <button type="button" data-act="close-cards" aria-pressed="false" title="Målrutor av/på: döljer öppna målrutor, och visar samma igen vid nästa tryck (Shift+Esc)"><span class="lbl">MÅLRUTA AV/PÅ</span><kbd>Shift+Esc</kbd></button>
-          <button type="button" data-act="map-menu" title="Kartmeny i kartans mitt: ange pejlplats eller sensorplats (M)"><span class="lbl">KARTMENY</span><kbd>M</kbd></button>
+          <button type="button" data-act="trend" aria-pressed="false"><span class="lbl" data-t="statsPanel">LÄGESSTATISTIK</span><kbd>T</kbd></button>
+          <button type="button" data-act="osint" aria-pressed="false" title="OSINT-tips (aldrig faktum)"><span class="lbl">OSINT</span><kbd>Å</kbd></button>
+          <button type="button" data-act="ingest"><span class="lbl">HÄMTA NU</span><kbd>I</kbd></button>
+          <button type="button" data-act="export-geojson"><span class="lbl">GEOJSON</span><kbd>E</kbd></button>
+          <button type="button" data-act="export-kml"><span class="lbl">KML</span><kbd>Shift+E</kbd></button>
+        </div>
+      </section>
+      <section class="reglage-group" aria-label="Flygradio">
+        <h3>FLYGRADIO</h3>
+        <div class="reglage-grid">
+          <button type="button" data-act="radio-player" aria-pressed="true" title="Inbyggd flygradio: LYSSNA spelar i STV:s MOTTAGARE (PÅ) eller öppnar flygradiolive.se (AV). Samma inställning som i INSTÄLLNINGAR."><span class="lbl">FLYGRADIO</span><kbd>Shift+M</kbd></button>
+          <button type="button" data-act="radio-min-all" aria-pressed="false" title="Mottagarfönster: minimera alla till dockan ovanför statusraden / återställ alla (ljudet fortsätter)"><span class="lbl">RADIODOCKA</span><kbd>Shift+A</kbd></button>
+        </div>
+      </section>
+      <section class="reglage-group" aria-label="System">
+        <h3>SYSTEM</h3>
+        <div class="reglage-grid">
           <button type="button" class="wide" data-act="settings" aria-pressed="false" title="Nycklar och inställningar"><span class="lbl">INSTÄLLNINGAR</span><kbd>O</kbd></button>
+          <button type="button" data-act="wizard" aria-pressed="false" title="Första start-guiden: nycklar och källor"><span class="lbl">STARTGUIDE</span><kbd>Shift+G</kbd></button>
+          <button type="button" data-act="debug" aria-pressed="false" title="Live diagnostik"><span class="lbl">DEBUG</span><kbd>U</kbd></button>
+          <button type="button" data-act="sound" aria-pressed="true" title="Ljudsignaler vid nya larm"><span class="lbl" id="ctl-sound-label">LJUD PÅ</span><kbd>Ö</kbd></button>
+          <button type="button" data-act="help" aria-pressed="false"><span class="lbl">HJÄLP</span><kbd>?</kbd></button>
         </div>
       </section>
       <section class="reglage-group" aria-label="Källor">
@@ -412,7 +427,7 @@
           <tr><td>SENSORER (N)</td><td>Egna mottagare, se nedan.</td></tr>
           <tr><td>REGLAGE (B)</td><td>Flyttbar knappanel med alla funktioner och källorna.</td></tr>
           <tr><td>? </td><td>Denna hjälp.</td></tr>
-          <tr><td>DYGNSRAPPORT (Shift+D)</td><td>Dygnsrapporten (kl. 21:00 UTC) i ett eget flyttbart fönster: nivå, röda/gula celler, störda luftfartyg och spoofing, tabell <b>per område</b> och sammanfattning. Bläddra med ◀ FÖREGÅENDE / NÄSTA ▶ eller ← / →, välj dygn i DATUM och område i OMRÅDE (klick på en rad i tabellen väljer också området och visar dess celler). KOPIERA, EXPORTERA TXT/PDF. ✕ eller Esc stänger.</td></tr>
+          <tr><td>DYGNSRAPPORT (Shift+D)</td><td>Dygnsrapporten (kl. 21:00 UTC) i ett eget flyttbart fönster: nivå, röda/gula celler, störda luftfartyg och spoofing, tabell <b>per område</b> och sammanfattning. Bläddra med ◀ FÖREGÅENDE / NÄSTA ▶ eller ← / →, välj dygn i DATUM och område i OMRÅDE (klick på en rad i tabellen väljer också området och visar dess celler). KOPIERA, EXPORTERA TXT/PDF. ✕ eller Esc stänger. Delen <b>MILITÄR UPPEHÅLLSFLYGNING &gt; 30 MIN</b> listar militära luftfartyg som stannat över 30 min i samma område (tankning, signalspaning, havsövervakning, spaning); aktiviteten är alltid en <b>bedömning</b> utifrån typ och flygmönster.</td></tr>
           <tr><td>STÄNG MÅLRUTOR / MÅLRUTA AV/PÅ (Shift+Esc)</td><td>Stänger alla fastnålade infokort (i REGLAGE: ett tryck till visar samma igen). Alla fönster har ✕ och stängs med Esc.</td></tr>
         </table>
         <h2 id="h-sens">Sensorer (N)</h2>
@@ -507,6 +522,7 @@
           <tr><td>Shift+N</td><td>Namnetiketter på luftfartyg och fartyg av/på</td></tr>
           <tr><td>Shift+J</td><td>Fartygstyper: alla, sedan en typ i taget (välj flera i REGLAGE → FARTYGSTYPER)</td></tr>
           <tr><td>Shift+K</td><td>Räkna om störkällorna nu (annars automatiskt var 5:e minut)</td></tr>
+          <tr><td>Shift+U</td><td>Utjämnad sannolikhetskarta på/av (sparas; AV = banden som i v0.5.0)</td></tr>
           <tr><td>P</td><td>Lager: spoofing (falsk position, rosa ringar)</td></tr>
           <tr><td>I</td><td>Hämta en ny ADS-B-snapshot nu</td></tr>
           <tr><td>T</td><td>LÄGESSTATISTIK: störning per område över tid (6/24/72 h)</td></tr>
@@ -540,7 +556,7 @@
           <p><span class="k">Kartmodeller.</span> C2 aggregerar unika luftfartyg i H3-hexar med GPSJAM-formeln 100 × max(0, n_dåliga - 1) / (n_bra + n_dåliga). Upplösningen följer zoomen (H3 5 över regionen, 6 och 7 inzoomat, samma tidsfönster); friska celler ritas bara som en svag ton inzoomat och utan kantlinjer, celler med för få flygplan ritas inte. RUTNÄT (rutnätsvy, GPSJAM-liknande andel störda) använder rektangulära lat/lon-rutor och andelen unika flaggade flygplan: låg &lt; 2 %, medel 2–10 %, hög &gt; 10 %. DELAD visar båda, med synkad mitt och zoom.</p>
           <p><span class="k">AIS.</span> Fartyg hämtas gratis från Fintraffic Digitraffic, Norges Kystverket (där anslutningen når) och, med nyckel, aisstream.io – över hela bevakningsområdet (Östersjön, Nordsjöns östra del och norska kusten, se docs/coverage.md).</p>
           <p><span class="k">Lokalisering.</span> Störkällan skattas ur geometrin hos berörda luftfartyg och fartyg. Resultatet är ett sökområde, inte en exakt koordinat. Underlaget är typiskt GPS L1 (civil ADS-B/AIS). L2 och övriga band kan bara infereras, inte bekräftas — ingen radiohårdvara används.</p>
-          <p><span class="k">Störkällor (automatiskt).</span> Var 5:e minut räknas störkällorna fram ur de senaste 45 minuternas flygplan. Metoden använder punkterna där ett flygplan går från ren (NIC ≥ 7) till störd (NIC < 7) eller tillbaka. De ligger på störsändarens radiohorisont, som växer med flyghöjden. Varje källa får en egen uppskattning: en ellips för 50 % och 90 % och, när den är skarp nog (GOD/OSÄKER), en punkt med etikett. SÖKOMRÅDE visas bara som yta. En källa som flyttar sig stadigt markeras som rörlig, trolig fartygsburen, och får ett spår. Statusfältet STÖRKÄLLOR visar antal och orsak, t.ex. för få störda flygplan. Lager K visar sannolikheten per ruta; ljusare bärnsten är mer sannolikt. Det är en modellbaserad uppskattning, inte en kalibrerad sannolikhet. Shift+K räknar om direkt.</p>
+          <p><span class="k">Störkällor (automatiskt).</span> Var 5:e minut räknas störkällorna fram ur de senaste 45 minuternas flygplan. Metoden använder punkterna där ett flygplan går från ren (NIC ≥ 7) till störd (NIC < 7) eller tillbaka. De ligger på störsändarens radiohorisont, som växer med flyghöjden. Varje källa får en egen uppskattning: en ellips för 50 % och 90 % och, när den är skarp nog (GOD/OSÄKER), en punkt med etikett. SÖKOMRÅDE visas bara som yta. En källa som flyttar sig stadigt markeras som rörlig, trolig fartygsburen, och får ett spår. Statusfältet STÖRKÄLLOR visar antal och orsak, t.ex. för få störda flygplan. Lager K visar sannolikheten per ruta; ljusare bärnsten är mer sannolikt. Det är en modellbaserad uppskattning, inte en kalibrerad sannolikhet. Shift+K räknar om direkt. <span class="k">UTJÄMNAD KARTA</span> (Shift+U, på som standard) väljer räckvidden steglöst per ruta i stället för i fasta steg, dämpar avvikande mätpunkter mjukt och jämnar ut ytan lätt innan 50/90 %-områdena tas fram, så att bandmönstret försvinner. Vilka källor som visas och deras kvalitet avgörs alltid av samma beräkning som i v0.5.0, och punkten flyttas bara inom källans 50 %-område. AV ger exakt v0.5.0-utseendet.</p>
           <p><span class="k">Uppspelning.</span> Y växlar till historikläge: kartan visar då lagrade hämtningar ur den lokala SQLite-databasen i stället för live. Spola med tidslinjen eller tangenterna, pausa med mellanslag och välj 1×, 10× eller 60× realtid. Larmlistan, spoofing, hexar och sannolikhetskartan följer den valda tidpunkten. Y igen återgår till live.</p>
           <p><span class="k">Konfidens.</span> Varje händelse får en siffra 0–1 som väger urval, metodöverensstämmelse, NOTAM, EW-klass och persistens. Det är en indikation, inte ett facit.</p>
           <p><span class="k">Tysta perioder.</span> Systemet flaggar när inga röda eller gula H3-buckor synts på 24 eller 48 timmar. Ett avbrott i störningen är i sig en signal.</p>

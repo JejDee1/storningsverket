@@ -71,7 +71,10 @@ def test_every_button_maps_to_a_registered_action_and_back():
     registered = set(re.findall(r'^\s+"([a-z0-9-]+)": \(\) =>', _registry("ACTIONS"), re.M))
     assert acts, "no buttons parsed"
     assert acts <= registered, acts - registered
-    assert registered <= acts, registered - acts  # every action has a button
+    # v0.6.0: SENSORER moved out of REGLAGE; it stays on the top bar (#sensors-btn) and key N.
+    assert "sensors" not in acts
+    assert 'id="sensors-btn"' in HTML
+    assert registered - {"sensors"} <= acts, registered - acts  # every action has a button
 
 
 def test_keyboard_uses_the_same_registry():
