@@ -327,6 +327,10 @@ def summary_text(rep: dict[str, Any]) -> str:
                 + _d("n_red_cells", rep.get("n_red_cells") or 0)
                 + " röda celler."
             )
+    if "loiter" in rep:
+        from storningsverket.report_loiter import summary_lines
+
+        lines += summary_lines(rep.get("loiter") or [])
     hours = rep.get("hourly") or []
     if hours:
         top = max(hours, key=lambda h: h.get("n_red", 0) * 10 + h.get("n_yellow", 0) * 3 + h.get("n_degraded", 0))

@@ -202,5 +202,12 @@ def enrich(conn: sqlite3.Connection, settings: Settings, day: str, rep: dict[str
     rep["traffic"] = tr
     rep["jammers"] = jammer_positions(conn, settings, start, end)
     rep["hourly"] = hourly_timeline(conn, start, end)
+    try:  # v0.6.0: military loiter > 30 min (tanker / SIGINT / MPA / ISR), always marked as an assessment
+        from storningsverket.report_loiter import loitering
+
+        rep["loiter"] = loitering(conn, start, end)
+    except Exception as exc:  # noqa: BLE001 — never lose the rest of the report
+        rep["loiter"] = []
+        rep["loiter_error"] = type(exc).__name__
     rep["week_avg"] = compare_week(conn, settings, day)
     return rep

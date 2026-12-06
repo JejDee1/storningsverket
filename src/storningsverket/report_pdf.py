@@ -58,6 +58,35 @@ def write_pdf(rep: dict[str, Any], path: Path) -> Path:
     story.append(Spacer(1, 3 * mm))
     text = (rep.get("summary") or "").replace("\n", "<br/>")
     story.append(Paragraph(text, styles["SvBody"]))
+    loiter = rep.get("loiter")
+    if loiter is not None:
+        story.append(Spacer(1, 3 * mm))
+        story.append(Paragraph("Militär uppehållsflygning över 30 min – BEDÖMNING", styles["SvH"]))
+        story.append(Paragraph(
+            "Lufttankning, signalspaning/telekrig, havsövervakning/ubåtsjakt och liknande spaning. Aktiviteten är en "
+            "<b>bedömning</b> enbart utifrån typkod/militärflagga och flygmönster (racetrack, orbit, lågt sökmönster över hav).",
+            styles["SvSmall"]))
+        if loiter:
+            cell = ParagraphStyle(name="SvCell", parent=styles["SvSmall"], fontSize=7, leading=8.6)
+            head = ["Anrop / hex / typ", "Område (centrum)", "Tid UTC", "Bedömning (grund)"]
+            data = [[Paragraph(f"<b>{h}</b>", cell) for h in head]]
+            for r in loiter:
+                who = "<br/>".join(x for x in (r.get("flight"), (r.get("icao") or "").upper(), r.get("type")) if x)
+                data.append([
+                    Paragraph(who, cell),
+                    Paragraph(f"{r['region']}<br/>{r['place']}<br/>{r['lat']:.2f}N {r['lon']:.2f}E", cell),
+                    Paragraph(f"{r['start'][11:16]}–{r['end'][11:16]}<br/>{r['duration_min']} min", cell),
+                    Paragraph(f"<b>Bedömning: {r['activity_sv']}</b><br/>Grund: {r['basis']}", cell),
+                ])
+            t = Table(data, colWidths=[30 * mm, 48 * mm, 22 * mm, 78 * mm], repeatRows=1)
+            t.setStyle(TableStyle([
+                ("GRID", (0, 0), (-1, -1), 0.3, HexColor("#8a99a8")),
+                ("BACKGROUND", (0, 0), (-1, 0), HexColor("#dfe6ee")),
+                ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ]))
+            story.append(t)
+        else:
+            story.append(Paragraph("Ingen militär uppehållsflygning över 30 min i området.", styles["SvBody"]))
     story.append(Spacer(1, 4 * mm))
     story.append(Paragraph(
         "Färgskala som LARM: P1 orange (röd cell eller P1-spoof), P2 gul (gul cell eller spoofing), "
